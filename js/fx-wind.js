@@ -142,6 +142,35 @@
       }
       return cand.reduce(function (best, m) { return score(m) > score(best) ? m : best; });
     }
+    // (2026-12-02, 형이 실제 아이폰에서: 스킬이 제멋대로 — at the owner's attack speed ×2 a skill goes every 0.6 s and every
+    // monster falls to the first blow, so the field is a few monsters spread all round the wizard, the next ones still
+    // walking in from every edge of the picture; the scenes were built for a crowd standing together.) The pictures are now
+    // laid where the monsters are on the screen; ones off the picture are struck all the same.
+    // onScreen(m, top): its middle inside the picture, under top (the top bar's lower edge, barLine())
+    function onScreen(m, top) { var p = V(m.x, 0.6, m.z).project(sc.camera); return Math.abs(p.x) <= 1 && p.y >= -1 && p.y <= (top === undefined ? 1 : top); }
+    // how far along d (a screen-plane way) from P the picture reaches on either side: [back (≤ 0), ahead (≥ 0)]
+    function screenSpan(P, d) {
+      function out(s) { var q = P.clone().addScaledVector(d, s).project(sc.camera); return Math.abs(q.x) > 1.05 || Math.abs(q.y) > 1.05; }
+      var a = 0, b = 0;
+      while (a > -30 && !out(a)) a -= 0.25;
+      while (b < 30 && !out(b)) b += 0.25;
+      return [a, b];
+    }
+    // the monster standing nearest (x, z), within r; null if none
+    function nearLive(x, z, r) { var best = null, bd = r; sc.mobs().forEach(function (m) { if (!m.alive) return; var d = Math.hypot(m.x - x, m.z - z); if (d <= bd) { bd = d; best = m; } }); return best; }
+    // (2026-12-02 3rd, 형: 스킬이 몬스터에 맞추는 게 제각각) a blow a cast hands on after its picture has gone by — to the next
+    // monster to step onto an emptied field (fx.js carry) — showed only a number on some newcomer anywhere: now a gust of
+    // the wind strikes it where it is. carryShow(c) wraps the cast's hit; the function it returns marks the picture as gone
+    function carryShow(c) {
+      var hit0 = c.hit, late = false;
+      c.hit = function (m) { if (late && m && m.alive) { windHit(m, 1.2); airRing(V(m.x, 0, m.z), 0.2, 1.3, 0.3, WHITE, 0.4); } return hit0.apply(this, arguments); };
+      return function () { late = true; };
+    }
+    // the point at height h under the screen point (nx, ny), each -1..1 (a picture laid at a fixed place on the screen)
+    function groundAt(nx, ny, h) {
+      var cam = sc.camera, o = cam.getWorldPosition ? cam.getWorldPosition(new T.Vector3()) : cam.position.clone(), d = V(nx, ny, 0.5).unproject(cam).sub(o).normalize();
+      return o.clone().addScaledVector(d, (h - o.y) / Math.min(-0.05, d.y));
+    }
     // the reach of the 30% share round 소닉붐 화살's target: fixed like 물방울 감옥's (1.8) — c.hitScale grows with the skill
     // level and at 50 would reach the whole field
     var SPLASH_R = 1.8;
@@ -313,18 +342,23 @@
     }
     S.galeSlash = function (c) {
       var list = c.pool(); if (!list.length) return;
-      c.plain = true;
-      // (2026-12-02, 형: 잘 안 보인다 — the blade flies slower (0.2 → 0.28 s), the seams are twice as thick, the cut lasts
-      // longer and the field is darker under it)
-      var WIND = c.D(0.2), GAP = c.D(0.06), CUT = c.D(0.72);
+      c.plain = true; after(c.D(0.6), carryShow(c));
+      // (2026-12-02, 형: 잘 안 보인다 — the seams twice as thick, the field darker under it.) The whole of it comes within
+      // about half a second, the cut at 0.44 s (it was 0.72): at the owner's attack speed ×2 the next skill goes every 0.6 s,
+      // and a cut that came after it found its monsters already fallen to the one before and struck whoever had walked in
+      // since, here and there — the blades of two or three casts piled over the screen (형: 영상 봤는데 엉망, 제각각)
+      var WIND = c.D(0.1), GAP = c.D(0.04), CUT = c.D(0.44);
       sc.heroPose('gale', WIND, c.col);
-      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.3, CUT + c.D(0.35));
+      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.3, CUT + c.D(0.25));
       var dir = sc.heroState && sc.heroState().faceT < 0 ? -1 : 1, cam = sc.camera;
-      // the rows of the crowd as the screen shows them (up to three): each gets one stroke through its middle
-      var rows = [], scr = list.map(function (m) { var p = sc.mobPos(m); return { m: m, p: p, y: p.clone().project(cam).y }; }).sort(function (a, b) { return a.y - b.y; });
-      var span = scr[scr.length - 1].y - scr[0].y, nR = span < 0.18 ? 1 : span < 0.45 ? 2 : 3;
-      for (var r = 0; r < nR; r++) rows.push(scr.slice(Math.floor(r * scr.length / nR), Math.floor((r + 1) * scr.length / nR)));
-      rows = rows.filter(function (g) { return g.length; });
+      // (2026-12-02 3rd, 형: 칼바람 일섬 나가는 게 개판 — the strokes went through wherever the few monsters spread round the
+      // wizard happened to stand, at a different height and slant every cast, and a little blade flashed on each monster here
+      // and there.) The same picture every time: three strokes right across the field — its top, its middle and its
+      // bottom — parallel, 샥-샥-샥 one after another from the side the wizard faces; at the cut every monster on the field
+      // is cut at once, each with a mark in the same slant as the strokes.
+      var top0 = barLine(), ANG = dir * 0.1, Y = [Math.min(0.5, top0 - 0.16), 0, -0.42];
+      Y[1] = (Y[0] + Y[2]) / 2;
+      var rows = Y.map(function (y) { return { P: groundAt(0, y, 0.6) }; });
       // wind drawn into the staff while it winds up, a star swelling at its tip, blade shards drawn in
       var tw = 0, FANCY = [0xffffff, 0xe8eeff, 0xffd6f0, 0xfff1b8, 0xd9d2ff];
       tick(function (dt) {
@@ -339,18 +373,18 @@
       var seams = [];
       rows.forEach(function (g, i) {
         after(WIND + GAP * i, function () {
-          var now = g.filter(function (o) { return o.m.alive; }); if (!now.length) return;
-          var P = now.reduce(function (s, o) { return s.add(sc.mobPos(o.m)); }, V(0, 0, 0)).multiplyScalar(1 / now.length);
-          var ang = dir * (0.16 - 0.1 * i), L = 26;
-          // the blade: a whole blade of wind (shorter than the screen so its points show) flying across it fast, the cut
-          // seam drawn on behind its point and staying
-          var fly = ang + (dir > 0 ? 0 : Math.PI), BL = 5.2, blade = bladeLine(P, fly, BL, 1.15, { bend: 0.34 }), seam = cutLine(P, fly, L, 0.15), tb = 0, FLY = c.D(0.28), A0 = -L / 2 - BL / 2, A1 = L / 2 + BL / 2 + 1.8;
-          var ghosts = [bladeLine(P, fly, BL * 0.92, 1.0, { bend: 0.34 }), bladeLine(P, fly, BL * 0.84, 0.9, { bend: 0.34 })], dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
-          var wings = [bladeLine(P, fly, BL * 0.55, 0.6, { bend: 0.24 }), bladeLine(P, fly, BL * 0.5, 0.55, { bend: 0.24, flip: true })];
-          seams.push({ seam: seam, P: P, ang: ang, rows: now.map(function (o) { return o.m; }) });
+          var P = g.P, ang = ANG, L = 26;
+          // the blade: a whole blade of wind (shorter than the screen so its points show) flying across it, the cut seam drawn
+          // on behind its point and staying. It flies from just outside one edge of the picture to just outside the other
+          // (2026-12-02: it ran 13 off the picture on either side, so in its 0.28 s it was on the picture for 2-3 frames)
+          var fly = ang + (dir > 0 ? 0 : Math.PI), BL = 4.6, blade = bladeLine(P, fly, BL, 1.0, { bend: 0.3 }), seam = cutLine(P, fly, L, 0.15), tb = 0, FLY = c.D(0.22);
+          var span = screenSpan(P, blade.d), A0 = Math.max(-L / 2, span[0]) - BL / 2, A1 = Math.min(L / 2, span[1]) + BL / 2 + 0.6;
+          var ghosts = [bladeLine(P, fly, BL * 0.92, 0.88, { bend: 0.3 }), bladeLine(P, fly, BL * 0.84, 0.78, { bend: 0.3 })], dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
+          var wings = [bladeLine(P, fly, BL * 0.55, 0.52, { bend: 0.22 }), bladeLine(P, fly, BL * 0.5, 0.48, { bend: 0.22, flip: true })];
+          seams.push({ seam: seam, P: P, ang: ang });
           sc.shake(0.16); if (sc.punch) sc.punch(0.04);
           // speed lines along it
-          for (var q = 0; q < N(8, c); q++) { var off = rr(-0.45, 0.45), sp = P.clone().addScaledVector(blade.n, off).addScaledVector(blade.d, rr(-3, 3));
+          for (var q = 0; q < N(5, c); q++) { var off = rr(-0.45, 0.45), sp = P.clone().addScaledVector(blade.n, off).addScaledVector(blade.d, rr(-3, 3));
             streak(sp.clone().addScaledVector(blade.d, -dir * 3), sp.clone().addScaledVector(blade.d, dir * 3), { w: rr(0.06, 0.095), life: c.D(0.22), tail: 0.6, col: WHITE }); }   // (under 0.1: no dark band, they are many)
           tick(function (dt) {
             tb += dt; var k = Math.min(1, tb / FLY), al = A0 + (A1 - A0) * k;
@@ -365,8 +399,12 @@
             if (Math.random() < 0.6) E({ sys: 'norm', pos: V(mid.x, 0.08, mid.z), vel: V(blade.d.x * 3, rr(0.6, 1.6), blade.d.z * 3), frame: 'smoke', color: dustC, size: [0.25, 0.75], ease: 1, life: rr(0.3, 0.5), drag: 3, alpha: 0.4, fadeOut: 0.4 });
             if (k < 1) return false; blade.kill(); ghosts.concat(wings).forEach(function (g) { g.kill(); }); return true;
           });
-          now.forEach(function (o) {
-            var m = o.m, mp0 = sc.mobPos(m), at0 = mp0.clone().sub(P).dot(blade.d), when = Math.max(0, (at0 + BL / 2 - A0) / (A1 - A0)) * FLY;
+          // the monsters nearest this stroke stop dead as its blade goes by them
+          c.pool().forEach(function (m) {
+            var my = V(m.x, 0.6, m.z).project(cam).y, best = 0;
+            for (var j = 1; j < Y.length; j++) if (Math.abs(my - Y[j]) < Math.abs(my - Y[best])) best = j;
+            if (best !== i) return;
+            var mp0 = sc.mobPos(m), at0 = mp0.clone().sub(P).dot(blade.d), when = Math.max(0, (at0 + BL / 2 - A0) / (A1 - A0)) * FLY;
             after(when, function () {
               if (!m.alive) return; if (!m.boss) m.stun = Math.max(m.stun || 0, CUT - WIND + c.D(0.1));
               E({ sys: 'norm', pos: sc.mobPos(m), frame: 'star', color: [WHITE, PALE], size: [0.3, 0.9], ease: 1, life: 0.1, spin: 6, alpha: 0.9 });
@@ -388,43 +426,45 @@
       // 착 — every seam bursts open and every monster is cut at once
       after(CUT, function () {
         var now = c.pool();
-        if (!now.length) { seams.forEach(function (s) { s.seam.kill(); }); c.recover(); return; }
+        if (!now.length) c.recover();   // (nobody left: the cut is drawn all the same — the strokes used to vanish without it)
         sc.hitStop(0.12); sc.shake(0.65); if (sc.punch) sc.punch(0.12); if (sc.climax) sc.climax(0.4, c.D(0.26));
         seams.forEach(function (s) {
           s.seam.kill();
           // the air above and below the seam peels apart, a broad flash between, blades of wind thrown out all along it
-          var hi = bladeLine(s.P, s.ang, 7.5, 0.8, { bend: 0.24 }), lo = bladeLine(s.P, s.ang, 7.5, 0.8, { bend: 0.24, flip: true }), fl = cutLine(s.P, s.ang, 26, 0.45), tc = 0;
+          var hi = bladeLine(s.P, s.ang, 4.6, 0.46, { bend: 0.18 }), lo = bladeLine(s.P, s.ang, 4.6, 0.46, { bend: 0.18, flip: true }), fl = cutLine(s.P, s.ang, 26, 0.3), tc = 0;   // (2026-12-02 3rd: smaller — three rows of them covered the whole screen)
           tick(function (dt) {
-            tc += dt; var k = Math.min(1, tc / c.D(0.4)), e = ease3(k);
-            hi.set({ apart: 0.9 * e, alpha: 1 - k * k, glint: 0.5 + 0.5 * k }); lo.set({ apart: -0.9 * e, alpha: 1 - k * k, glint: 0.5 - 0.5 * k });
+            tc += dt; var k = Math.min(1, tc / c.D(0.26)), e = ease3(k);
+            hi.set({ apart: 0.65 * e, alpha: 1 - k * k, glint: 0.5 + 0.5 * k }); lo.set({ apart: -0.65 * e, alpha: 1 - k * k, glint: 0.5 - 0.5 * k });
             fl.set({ grow: 1 + 0.6 * e, alpha: Math.max(0, 1 - k * 2.2), white: 1.6 * (1 - k) });
             if (k < 1) return false; hi.kill(); lo.kill(); fl.kill(); return true;
           });
-          for (var q = 0; q < N(9, c); q++) { var bp = s.P.clone().addScaledVector(V(1, 0, 0).applyQuaternion(sc.camera.quaternion), rr(-4, 4)), sgn = q % 2 ? 1 : -1, vv = V(rr(-2, 2), sgn * rr(3, 6), rr(-1, 1));
+          for (var q = 0; q < N(5, c); q++) { var bp = s.P.clone().addScaledVector(V(1, 0, 0).applyQuaternion(sc.camera.quaternion), rr(-4, 4)), sgn = q % 2 ? 1 : -1, vv = V(rr(-2, 2), sgn * rr(3, 6), rr(-1, 1));
             E({ sys: 'norm', pos: bp, vel: vv, frame: 'shard', color: WHITE, size: [0.3, 0.08], life: rr(0.18, 0.28), drag: 2, spin: rr(-14, 14), alpha: 0.9 }); }
         });
         var hit = [];
         var flashes = 0;
         now.forEach(function (m) {
           hit.push(m); c.hit(m, 1, 2.2); windHit(m, 1.3);
-          var mp = sc.mobPos(m), sm = seams.reduce(function (b, s) { return !b || Math.abs(mp.clone().sub(s.P).dot(s.seam.n)) < Math.abs(mp.clone().sub(b.P).dot(b.seam.n)) ? s : b; }, null);
-          if (sm && flashes++ < 14) { var gl = bladeLine(mp, sm.ang + rr(-0.1, 0.1), m.boss ? 2.8 : 1.9, m.boss ? 0.7 : 0.5, { bend: 0.12 }), tg = 0;
-            tick(function (dt) { tg += dt; var kk = Math.min(1, tg / c.D(0.26)); gl.set({ alpha: 1 - kk * kk, grow: 1 + 0.5 * kk, glint: kk, t: tg }); if (kk < 1) return false; gl.kill(); return true; }); }
+          // its cut mark lies in the same slant as the strokes (it was jittered, and read as blades flying about)
+          var mp = sc.mobPos(m);
+          if (flashes++ < 14) { var gl = bladeLine(mp, ANG, m.boss ? 2.8 : 1.9, m.boss ? 0.7 : 0.5, { bend: 0.12 }), tg = 0;
+            tick(function (dt) { tg += dt; var kk = Math.min(1, tg / c.D(0.2)); gl.set({ alpha: 1 - kk * kk, grow: 1 + 0.5 * kk, glint: kk, t: tg }); if (kk < 1) return false; gl.kill(); return true; }); }
           E({ sys: 'norm', pos: V(m.x, 0.08, m.z), vel: V(rr(-1, 1), 0.6, rr(-0.5, 0.5)), frame: 'smoke', color: K.dustCol ? K.dustCol() : 0xd8c8a8, size: [0.4, 1.0], ease: 1, life: 0.45, drag: 3, alpha: 0.45, fadeOut: 0.4 });
         });
         seams.forEach(function (s) {
           var mc = s.P.clone(), ax = V(1, 0, 0).applyQuaternion(sc.camera.quaternion), ay = V(0, 1, 0).applyQuaternion(sc.camera.quaternion);
           E({ sys: 'norm', pos: mc.clone(), frame: 'flare', color: [WHITE, 0xe8eeff], size: [1.2, 3.0], ease: 1, life: 0.2, alpha: 0.9 });
-          for (var rq = 0, RN = N(10, c); rq < RN; rq++) { var ra = rq / RN * 6.283 + rr(-0.12, 0.12), rv = ax.clone().multiplyScalar(Math.cos(ra)).addScaledVector(ay, Math.sin(ra) * 0.8).multiplyScalar(rr(9, 14));
+          for (var rq = 0, RN = N(6, c); rq < RN; rq++) { var ra = rq / RN * 6.283 + rr(-0.12, 0.12), rv = ax.clone().multiplyScalar(Math.cos(ra)).addScaledVector(ay, Math.sin(ra) * 0.8).multiplyScalar(rr(9, 14));
             E({ sys: 'norm', pos: mc.clone(), vel: rv, frame: 'streak', color: [WHITE, pick(FANCY)], size: [1.3, 0.2], life: rr(0.16, 0.24), drag: 4, rot: Math.atan2(-rv.dot(ay), rv.dot(ax)), alpha: 0.95 }); }
-          for (var gq = 0; gq < N(22, c); gq++) { var gp = mc.clone().addScaledVector(ax, rr(-5, 5)).addScaledVector(ay, rr(-0.3, 0.9));
-            E({ sys: 'norm', pos: gp, vel: V(rr(-0.4, 0.4), rr(-1.4, -0.5), 0), frame: gq % 3 ? 'star' : 'dot', color: [pick(FANCY), WHITE], size: [rr(0.14, 0.26), 0.04], life: rr(0.6, 0.95), delay: rr(0, 0.15), spin: rr(-6, 6), alpha: 0.95 }); }
+          for (var gq = 0; gq < N(10, c); gq++) { var gp = mc.clone().addScaledVector(ax, rr(-5, 5)).addScaledVector(ay, rr(-0.3, 0.9));
+            E({ sys: 'norm', pos: gp, vel: V(rr(-0.4, 0.4), rr(-1.4, -0.5), 0), frame: gq % 3 ? 'star' : 'dot', color: [pick(FANCY), WHITE], size: [rr(0.14, 0.26), 0.04], life: rr(0.35, 0.55), delay: rr(0, 0.08), spin: rr(-6, 6), alpha: 0.95 }); }
         });
-        seams.forEach(function (s) { for (var q = 0; q < N(8, c); q++) { var cp = s.P.clone().addScaledVector(V(1, 0, 0).applyQuaternion(sc.camera.quaternion), rr(-4.5, 4.5)), cv = V(rr(-1.5, 1.5), rr(0.8, 2.2) * (q % 2 ? 1 : -1), 0);
+        seams.forEach(function (s) { for (var q = 0; q < N(4, c); q++) { var cp = s.P.clone().addScaledVector(V(1, 0, 0).applyQuaternion(sc.camera.quaternion), rr(-4.5, 4.5)), cv = V(rr(-1.5, 1.5), rr(0.8, 2.2) * (q % 2 ? 1 : -1), 0);
           E({ sys: 'norm', pos: cp, vel: cv, frame: 'crescent', color: [WHITE, PALE], size: [0.35, 0.6], ease: 1, life: rr(0.22, 0.32), drag: 2.5, spin: rr(-12, 12), alpha: 0.85 }); } });
-        // whoever comes onto the field just after is caught by a short stroke of its own
-        K.lateComers(c, hit, c.D(0.3), function (m) {
-          var p = sc.mobPos(m), ln = cutLine(p, dir * 0.12, 2.4, 0.3), tl = 0;
+        // whoever comes onto the field just after is caught by a short stroke of its own (a moment only: at speed ×2 the
+        // next skill is already on its way, and a long window struck ones walking in all round the edges)
+        K.lateComers(c, hit, c.D(0.12), function (m) {
+          var p = sc.mobPos(m), ln = cutLine(p, ANG, 2.4, 0.3), tl = 0;
           tick(function (dt) { tl += dt; var k = Math.min(1, tl / c.D(0.14)); ln.set({ head: Math.min(1, k * 3), alpha: 1 - k, white: 1 - k }); if (k < 1) return false; ln.kill(); return true; });
           c.hit(m, 1, 1.4); windHit(m);
         });
@@ -553,21 +593,26 @@
     var c0D = function (t) { return t; };   // (ornateBow's rings keep their own time)
     S.sonicArrow = function (c) {
       var first = c.pool()[0]; if (!first) return;
-      c.plain = true;
-      // (2026-12-02, 형: 잘 안 보인다 — the flight 0.12 → 0.2 s and the beat on landing 0.07 → 0.12 s so the eye can follow
-      // it, a longer, thicker arrow, the field darker while it flies)
-      var DRAW = c.D(0.3), FLY = c.D(0.2), HOLD = c.D(0.12);
+      c.plain = true; after(c.D(0.6), carryShow(c));
+      // (2026-12-02, 형: 잘 안 보인다 — a longer, thicker arrow, the field darker while it flies.) It strikes within 0.4 s:
+      // drawn 0.18, flying 0.14, a beat of 0.06 (it was 0.3 + 0.2 + 0.12 — at attack speed ×2 the next skill went before it
+      // landed, and its monster had often fallen to that one: 형, 실제 아이폰에서 엉망)
+      var DRAW = c.D(0.18), FLY = c.D(0.14), HOLD = c.D(0.06);
       sc.heroPose('bow', DRAW, c.col);
       if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.24, DRAW + FLY + HOLD + c.D(0.3));
       // drawing the bow: the bow of wind grows in, the string is pulled back to the paw, the arrow nocked and drawn with it,
       // wind gathering into its head
-      var t = 0, drawn = false, tip0 = sc.heroTip(), m0 = first;
-      var ang0 = screenAng(tip0, sc.mobPos(m0)), AL = 2.4, BOW = 1.35, PULL = 0.8;
+      var t = 0, drawn = false, tip0 = sc.heroTip(), m0 = first, last = sc.mobPos(m0).clone();
+      var ang0 = screenAng(tip0, last), AL = 2.4, BOW = 1.35, PULL = 0.8;
       var bow = ornateBow(tip0, ang0, BOW), arrow = arrowShape(tip0.clone(), ang0, AL), ad = arrow.d, strs = bow.ends.map(function () { return liveLine(0.045); });
       tick(function (dt) {
         t += dt; if (drawn) return true;
-        var k = Math.min(1, t / DRAW), m = m0.alive ? m0 : c.pool()[0];
-        if (!m) { drawn = true; arrow.kill(); bow.kill(); strs.forEach(function (q) { q.kill(); }); c.hit(null, 1, 1.6); return true; }   // nobody left to aim at: the blow waits for the next one
+        // the arrow keeps the monster it was drawn at (2026-12-02, 형: 화살이 이상한 방향으로 — when that one fell to another
+        // skill while the bow was drawn, the arrow was turned to whichever monster came first in the list, anywhere on the
+        // field, and flew off away from the drawn bow); if it falls, the arrow still flies to where it stood and the blow
+        // goes to the one standing nearest it (c.hit hands a fallen one's blow over)
+        var k = Math.min(1, t / DRAW), m = m0;
+        if (m0.alive) last.copy(sc.mobPos(m0));
         var g = ease3(Math.min(1, t / (DRAW * 0.5))), pull = PULL * ease(k);
         bow.set(g, t);
         arrow.move(ad.clone().multiplyScalar(-pull), { alpha: g, t: t });
@@ -585,7 +630,8 @@
         return false;
       });
       function loose(m) {
-        var from = sc.heroTip(), to = sc.mobPos(m), d = to.clone().sub(from); d.normalize();
+        // from where the bow was drawn, to the monster (or where it stood)
+        var from = tip0.clone(), to = m.alive ? sc.mobPos(m) : last.clone(), d = to.clone().sub(from); d.normalize();
         var end = to.clone().addScaledVector(d, 0.9), ang = screenAng(from, end);
         // the sonic boom round the bow as it goes
         sc.shake(0.2); if (sc.punch) sc.punch(0.05); sc.hitStop(0.03);
@@ -603,7 +649,7 @@
           var tp = fa.tipAt();
           E({ sys: 'norm', pos: tp, frame: 'star', color: WHITE, size: [0.55, 0.15], life: 0.05, spin: 9, alpha: 1 });
           // rings of air peeling off behind it, widening: the cone
-          if ((next -= dt) <= 0) { next = c.D(0.03); ringAt(P.clone(), d, 0.12, 1.0, c.D(0.34), (Math.random() < 0.5 ? WHITE : PALE)); }
+          if ((next -= dt) <= 0) { next = c.D(0.025); ringAt(P.clone(), d, 0.12, 1.0, c.D(0.26), (Math.random() < 0.5 ? WHITE : PALE)); }
           // wind threads wound round it (a helix seen from the side), sparkles, the dust on the ground split along the way
           for (var h = 0; h < 2; h++) { var ph = ft * 60 + h * Math.PI, hp = P.clone().addScaledVector(fa.n, Math.sin(ph) * 0.25).addScaledVector(d, -0.4 - h * 0.3);
             E({ sys: 'norm', pos: hp, vel: d.clone().multiplyScalar(-2), frame: 'streak', color: [WHITE, pick(SPARK)], size: [0.26, 0.03], life: 0.16, rot: Math.atan2(-d.y, d.x), alpha: 0.85 }); }
@@ -611,33 +657,35 @@
           if (Math.random() < 0.8) { var gp = V(P.x, 0.06, P.z), sdv = V(-d.z, 0, d.x).multiplyScalar(rr(1.3, 3.0) * (Math.random() < 0.5 ? -1 : 1));
             E({ sys: 'norm', pos: gp, vel: sdv.add(V(0, rr(0.3, 0.9), 0)), frame: 'smoke', color: dustC, size: [0.25, 0.7], ease: 1, life: 0.35, drag: 3, alpha: 0.45 }); }
           if (k < 1) return false;
-          fa.kill(); land(m, d); return true;
+          fa.kill(); land(m, d, to); return true;
         });
       }
-      function land(m0, d) {
+      function land(m0, d, at) {
         var tgt = m0.alive ? m0 : null;
-        // through it: a held beat and a flash
+        // through it: a held beat and a flash (where it stood, if it has fallen)
         sc.hitStop(0.08); sc.shake(0.25);
-        if (tgt) { var p0 = sc.mobPos(tgt); E({ sys: 'norm', pos: p0, frame: 'star', color: [WHITE, PALE], size: [0.7, 2.1], ease: 1, life: 0.16, spin: 4, alpha: 1 }); ringAt(p0.clone(), d, 0.15, 1.1, c.D(0.22), WHITE); }
+        var p0 = tgt ? sc.mobPos(tgt) : at.clone(); E({ sys: 'norm', pos: p0, frame: 'star', color: [WHITE, PALE], size: [0.7, 2.1], ease: 1, life: 0.16, spin: 4, alpha: 1 }); ringAt(p0.clone(), d, 0.15, 1.1, c.D(0.22), WHITE);
         after(HOLD, function () {
           var m = tgt && tgt.alive ? tgt : null;
           // 펑 — the air bursts
           sc.shake(0.5); if (sc.punch) sc.punch(0.1); sc.hitStop(0.06);
-          // (its monster fell while it flew: the fallen one is handed over, so the blow goes to the one standing nearest it —
-          // a bare null would share the cast's one carried blow with every other arrow whose monster fell)
-          c.hit(m || m0, 1, 2.2);
-          if (!m) return;
-          var p = sc.mobPos(m), ax = V(1, 0, 0).applyQuaternion(sc.camera.quaternion), ay = V(0, 1, 0).applyQuaternion(sc.camera.quaternion), toCam = sc.camera.position.clone().sub(p).normalize();
-          windHit(m, 1.6);
-          ringAt(p.clone(), toCam, 0.3, 2.3, c.D(0.4), WHITE);
-          ringAt(p.clone(), toCam, 0.15, 1.5, c.D(0.32), PALE);
+          // its monster fell while it flew: the blow goes to one standing close by the burst (within the reach of its share),
+          // shown struck; with nobody close it waits for the next monster (2026-12-02 3rd: it went to the nearest one anywhere
+          // on the field, struck with nothing reaching it)
+          var got = m || nearLive(p0.x, p0.z, SPLASH_R * 1.4);
+          if (got) { c.hit(got, 1, 2.2); if (!m) windHit(got, 1.3); } else c.recover();
+          // the burst shows where the arrow struck either way (it was left out when the monster had fallen)
+          var p = m ? sc.mobPos(m) : p0.clone(), ax = V(1, 0, 0).applyQuaternion(sc.camera.quaternion), ay = V(0, 1, 0).applyQuaternion(sc.camera.quaternion), toCam = sc.camera.position.clone().sub(p).normalize();
+          if (m) windHit(m, 1.6);
+          ringAt(p.clone(), toCam, 0.3, 2.3, c.D(0.3), WHITE);
+          ringAt(p.clone(), toCam, 0.15, 1.5, c.D(0.24), PALE);
           for (var q = 0, RN = N(10, c); q < RN; q++) { var ra = q / RN * 6.283 + rr(-0.15, 0.15), rv = ax.clone().multiplyScalar(Math.cos(ra)).addScaledVector(ay, Math.sin(ra)).multiplyScalar(rr(8, 12));
             E({ sys: 'norm', pos: p.clone(), vel: rv, frame: 'streak', color: [WHITE, pick(SPARK)], size: [1.0, 0.15], life: rr(0.14, 0.22), drag: 4, rot: Math.atan2(-rv.dot(ay), rv.dot(ax)), alpha: 0.95 }); }
           for (var s2 = 0; s2 < N(10, c); s2++) { var sv = V(rr(-5, 5), rr(1, 5), rr(-2, 2));
             E({ sys: 'norm', pos: p.clone(), vel: sv, frame: 'shard', color: WHITE, size: [0.28, 0.08], life: rr(0.2, 0.3), drag: 2, spin: rr(-14, 14), alpha: 0.95 }); }
           for (var g2 = 0; g2 < N(12, c); g2++) E({ sys: 'norm', pos: p.clone().add(V(rr(-0.8, 0.8), rr(0, 1.2), 0)), vel: V(rr(-0.3, 0.3), rr(-1.2, -0.4), 0), frame: g2 % 3 ? 'star' : 'dot', color: [pick(SPARK), WHITE], size: [rr(0.12, 0.22), 0.04], life: rr(0.5, 0.8), delay: rr(0, 0.1), spin: rr(-6, 6), alpha: 0.95 });
-          airRing(V(m.x, 0, m.z), 0.3, SPLASH_R, c.D(0.36), PALE, 0.5);
-          c.splash(m, SPLASH_R, 0.9);
+          airRing(V(p.x, 0, p.z), 0.3, SPLASH_R, c.D(0.28), PALE, 0.5);
+          if (m) c.splash(m, SPLASH_R, 0.9);
         });
       }
     };
@@ -710,10 +758,15 @@
     }
     S.downdraft = function (c) {
       var list = c.pool(); if (!list.length) return;
-      c.plain = true;
+      c.plain = true; after(c.D(0.6), carryShow(c));
       sc.heroPose('raise', c.D(0.2), c.col);
-      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.3, c.D(1.25));   // (2026-12-02, 잘 안 보인다: 0.18 → 0.3, the spears show on the darker field)
-      var cm = crowdCentre(list), cam = sc.camera;
+      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.3, c.D(0.8));   // (2026-12-02, 잘 안 보인다: 0.18 → 0.3, the spears show on the darker field)
+      // the gate: over the thick of the monsters on the picture, and over its middle part — a lone one near an edge draws it
+      // no further out than about a third of the way, toward the wizard (2026-12-02, 형이 실제 아이폰에서: 문이 너무 높아
+      // 안 보이고 창이 제멋대로 — it opened over one monster up at the edge, cut off, and the spears crossed the screen)
+      var cam = sc.camera, top0 = barLine(), seen = list.filter(function (m) { return onScreen(m, top0); }), cm0 = crowdCentre(seen.length ? seen : list), H1 = sc.heroState ? sc.heroState() : null;
+      var cm = { x: cm0.x, z: cm0.z };
+      for (var pk = 0; pk < 12 && H1 && Math.abs(V(cm.x, 0, cm.z).project(cam).x) > 0.3; pk++) { cm.x += (H1.x - cm.x) * 0.25; cm.z += (H1.z - cm.z) * 0.25; }
       // the gate's height: over the crowd, kept below the top bar of the screen (as 하늘 폭포 does) — and the whole disc too,
       // not only its middle: held sideways the screen is short and the bar takes much more of it, so there the gate comes
       // lower (2026-11-26, 가로 화면에서 문 가운데가 「3-8」 칸 뒤에 가려지고 위가 잘림). Upright it comes out as before (the
@@ -722,7 +775,8 @@
       // sideways (LAND) the gate starts a little smaller, 2.1 against 2.6 upright — there the whole picture is drawn about
       // twice as big, and at 2.6 it took more than half the height of the screen (2026-11-26 3rd, 형: 문 조금 작게)
       var LAND = !!(CW.isLand && CW.isLand());
-      var SKY = 6 * Math.max(0.45, Math.min(1, (Math.min(0.42, line) - floorY) / Math.max(0.1, maxY - floorY))), GR = LAND ? 2.1 : 2.6, SH = 0;
+      // upright its middle comes about a third of the way up the picture (it came to 0.42 — 형: 너무 높아서 안 보인다)
+      var SKY = 6 * Math.max(0.45, Math.min(1, (Math.min(LAND ? 0.42 : 0.26, line) - floorY) / Math.max(0.1, maxY - floorY))), GR = LAND ? 2.1 : 2.6, SH = 0;
       // first lower (never down among their heads); then, at that size, slide it toward the viewer (SH) — still over the
       // crowd, just in front of its middle, so it comes lower on the screen; only if that is still not enough, smaller
       // (2026-11-26 2nd, 형: 가로 문 더 크게 — sideways the crowd sits right under the bar, and shrinking it made the gate
@@ -739,8 +793,12 @@
         for (var a = 0, top = -9; a < 16; a++) top = Math.max(top, V(cm.x + tx * s + Math.cos(a * 0.3927) * R, h, cm.z + tz * s + Math.sin(a * 0.3927) * R).project(cam).y);
         return top;
       }
-      var GC = V(cm.x + tx * SH, SKY, cm.z + tz * SH), OPEN = c.D(0.3), GK = 0.4 + 0.6 * GR / 2.6;   // GK: the clouds and flashes round a smaller gate
-      var CN = LAND ? 2 : 3, CS = LAND ? 0.8 : 1, CA = LAND ? 0.85 : 0.95;                        // the cloud ring: how many a frame, size, alpha
+      var GC = V(cm.x + tx * SH, SKY, cm.z + tz * SH), OPEN = c.D(0.16), GK = 0.4 + 0.6 * GR / 2.6;   // GK: the clouds and flashes round a smaller gate
+      // (2026-12-02, 형이 실제 아이폰에서: 엉망) the whole of it comes within about half a second — the gate open at 0.16 s
+      // (it was 0.3), every spear down by about 0.45 s (it was up to 0.76), the gate gone at 0.62 s (it was 1.0): at attack
+      // speed ×2 the next skill goes every 0.6 s, and two gates and their clouds lay over each other in the middle of the
+      // screen while spears came down here and there. The cloud ring lighter upright too (3 → 2 a frame, shorter-lived)
+      var CN = 2, CS = LAND ? 0.8 : 1, CA = LAND ? 0.85 : 0.9;                                   // the cloud ring: how many a frame, size, alpha
       var BK = 0.75;                                                                              // how far back in the gate a spear leaves, sideways (drop)
       // wind rushing up from the staff into the sky, toward the gate
       var tip = sc.heroTip();
@@ -749,7 +807,7 @@
       ringAt(GC.clone(), UPV, 0.3, GR, OPEN, WHITE);
       after(OPEN * 0.3, function () { ringAt(GC.clone(), UPV, 0.2, GR * 0.72, OPEN * 0.8, PALE); });
       after(OPEN * 0.55, function () { ringAt(GC.clone(), UPV, 0.1, GR * 0.45, OPEN * 0.7, WHITE); });
-      var tg = 0, gateLife = c.D(1.0), shut = false, disc = gateDisc(GC, GR);
+      var tg = 0, gateLife = c.D(0.62), shut = false, disc = gateDisc(GC, GR);
       tick(function (dt) {
         tg += dt;
         if (shut || tg > gateLife) { disc.kill(); return true; }
@@ -758,7 +816,7 @@
         // a ring of thick white cloud round the gate (drawn plain, not as light, so it shows on bright ground too); sideways
         // fewer, smaller and fainter — there the gate lies over the crowd and the clouds hid it (2026-11-26 3rd, 형: 둘레 구름 가볍게)
         for (var cq = 0; cq < CN; cq++) { var ca = rr(0, 6.283), cr = GR * ease1 * rr(0.95, 1.18), cpp = GC.clone().add(V(Math.cos(ca) * cr, rr(-0.1, 0.25), Math.sin(ca) * cr * 0.85));
-          E({ sys: 'norm', pos: cpp, vel: V(Math.cos(ca) * 0.3 * GK, rr(0.05, 0.2), Math.sin(ca) * 0.25 * GK), frame: 'smoke', color: [WHITE, 0xe8f6ff], size: [1.0 * GK * CS, 1.7 * GK * CS], ease: 1, life: rr(0.5, 0.75), drag: 1, alpha: CA, fadeOut: 0.4 }); }
+          E({ sys: 'norm', pos: cpp, vel: V(Math.cos(ca) * 0.3 * GK, rr(0.05, 0.2), Math.sin(ca) * 0.25 * GK), frame: 'smoke', color: [WHITE, 0xe8f6ff], size: [1.0 * GK * CS, 1.7 * GK * CS], ease: 1, life: rr(0.3, 0.45), drag: 1, alpha: CA, fadeOut: 0.4 }); }
         if (Math.random() < 0.35) { var a2 = rr(0, 6.283), r2 = GR * open * rr(0.1, 0.8), rs = GC.clone().add(V(Math.cos(a2) * r2, 0, Math.sin(a2) * r2 * 0.85));
           streak(rs, V(rs.x, 0.3, rs.z), { w: rr(0.04, 0.08), life: c.D(0.3), tail: 0.7, col: WHITE, alpha: 0.5 }); }
         if (Math.random() < 0.6) E({ sys: 'norm', pos: GC.clone().add(V(rr(-GR, GR) * open, rr(-0.3, 0.3), rr(-1, 1))), frame: Math.random() < 0.5 ? 'star' : 'dot', color: [pick(SPARK), WHITE], size: [0.16, 0.03], life: rr(0.25, 0.4), spin: rr(-6, 6), alpha: 0.95 });
@@ -766,35 +824,69 @@
       });
       var hit = [], H0 = sc.heroState ? sc.heroState() : null, hx = H0 ? H0.x : 0, hz = H0 ? H0.z : 0;
       var order = list.slice().sort(function (a, b) { return Math.hypot(a.x - hx, a.z - hz) - Math.hypot(b.x - hx, b.z - hz); });
-      var STEP = Math.min(0.045, 0.3 / Math.max(1, order.length - 1));
-      // the mark on the ground under each: a ring closing in while the gate opens
-      // (the first eight get the full spear and rings with their navy line; the rest, lighter ones — see drop)
-      order.forEach(function (m, i) { var sz = m.boss ? 1.5 : 1; airRing(V(m.x, 0, m.z), 0.75 * sz, 0.2 * sz, OPEN + c.D(0.05), PALE, i < 8 ? 0.3 : 0); });
-      order.forEach(function (m, i) { after(OPEN + c.D(i * STEP), function () { drop(m, i === order.length - 1); }); });
-      after(OPEN + c.D(0.2), function () { K.lateComers(c, hit.concat(order), c.D(0.4), function (m) { drop(m, false); }); });
-      // anyone the spears missed (moved, or came in late) is struck before the end
-      after(c.D(0.95), function () { order.forEach(function (m) { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); windHit(m); } }); });
+      // (2026-12-02 3rd, 형: 위에서 떨어지는 게 우르르가 아니고 뿔뿔이 흩어진다 — a spear went to every monster, so with a few
+      // spread round the wizard they came down all over the screen, one by one.) Now the spears pour out of the gate
+      // together, within a tenth of a second, onto the ground under it: one onto each monster standing under the gate, the
+      // rest onto the ground about, seven at least. Where they land a ring of air rolls out over the field and strikes the
+      // monsters further off as it reaches them.
+      var GG = V(GC.x, 0, GC.z), FALL0 = c.D(0.13);
+      var under = order.filter(function (m) { return onScreen(m) && Math.hypot(m.x - GC.x, (m.z - GC.z) / 0.85) <= GR * 1.1; });
+      var vol = under.slice(), VN = Math.max(7, under.length);
+      while (vol.length < VN) { var va = rr(0, 6.283), vr = GR * 0.85 * Math.sqrt(Math.random()); vol.push({ x: GC.x + Math.cos(va) * vr, z: GC.z + Math.sin(va) * vr * 0.85, alive: true, fake: true }); }
+      // the mark on the ground under each monster the spears will strike: a ring closing in while the gate opens
+      under.forEach(function (m) { var sz = m.boss ? 1.5 : 1; airRing(V(m.x, 0, m.z), 0.75 * sz, 0.2 * sz, OPEN + c.D(0.05), PALE, 0.3); });
+      var when = vol.map(function () { return rr(0, 0.1); }).sort();
+      vol.forEach(function (m, i) { after(OPEN + c.D(when[i]), function () { drop(m, i === vol.length - 1); }); });
+      // the ring of air the volley sends over the field
+      after(OPEN + FALL0 + c.D(0.05), function () { shock(); });
+      after(OPEN + c.D(0.12), function () { K.lateComers(c, hit.concat(order), c.D(0.15), function (m) { if (onScreen(m) && Math.hypot(m.x - GC.x, (m.z - GC.z) / 0.85) <= GR * 1.1) drop(m, false); }); });
+      // anyone neither a spear nor the ring reached (moved, or came in late) is struck before the end
+      after(c.D(0.56), function () { order.forEach(function (m) { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); windHit(m); } }); });
       // every one of them fell to something else before a spear came down (a wide spell swept the field just before): the
       // blow is not lost — it waits for the next monster to come (fx.js c.recover; nothing if any spear landed)
-      after(c.D(1.1), function () { c.recover(); });
+      after(c.D(0.7), function () { c.recover(); });
+      function shock() {
+        var far = 3; order.forEach(function (m) { if (onScreen(m)) far = Math.max(far, Math.hypot(m.x - GG.x, (m.z - GG.z) / 0.8)); });
+        far = Math.min(12, far + 0.6);
+        airRing(GG, 0.8, far, c.D(0.24), WHITE, 0.6); airRing(GG, 0.5, far * 0.7, c.D(0.2), PALE, 0.4);
+        K.ringHits(c, GG, far / c.D(0.2), far, function (m) {
+          if (hit.indexOf(m) >= 0 || under.indexOf(m) >= 0) return;
+          hit.push(m); c.hit(m, 1, 1.3); windHit(m, 1.1);
+          var gd = m.group && m.group.userData; if (gd && gd.sq) gd.sq.v -= m.boss ? 2.5 : 5;
+        });
+      }
       function drop(m, last) {
-        if (!m.alive || hit.indexOf(m) >= 0) return;
-        var p = sc.mobPos(m), sz = m.boss ? 1.5 : 1, G = V(m.x, 0, m.z), FALL = c.D(0.16), tf = 0, landed = false;   // (0.12 → 0.16, 2026-12-02)
-        // where it leaves the gate: over the monster, drawn in toward the gate's middle
-        var ox = (m.x - GC.x) * 0.55, oz = (m.z - GC.z) * 0.55, ol = Math.hypot(ox, oz / 0.85), lim = GR * 0.8;
-        if (ol > lim) { ox *= lim / ol; oz *= lim / ol; }
-        // (2026-11-26 3rd, 형: 창 더 길게 떨어지게) sideways the gate lies over the crowd, so from there the spear had only a
-        // short way down the screen: it leaves from further back in the gate instead (straight away from the viewer, BK of
-        // the way to 0.8 of the rim) — higher on the screen, about over the same place across it — and falls further
-        if (LAND) { var ux = -tx, uz = -tz, pu = ox * ux + oz * uz, rb = GR * 0.8, sb = -pu + Math.sqrt(Math.max(0, pu * pu - (ox * ox + oz * oz - rb * rb)));
-          ox += ux * sb * BK; oz += uz * sb * BK; }
-        var S0 = V(GC.x + ox, SKY, GC.z + oz), A = V(m.x, SKY, m.z), pY = p.clone().project(cam).y;
+        if (hit.indexOf(m) >= 0) return;
+        if (!m.alive) m = { x: m.x, z: m.z, alive: true, fake: true };   // (fallen before its spear left: the spear still comes down there, in the volley)
+        var p = m.fake ? V(m.x, 0.5, m.z) : sc.mobPos(m), sz = m.boss ? 1.5 : 1, G = V(m.x, 0, m.z), FALL = FALL0, tf = 0, landed = false;   // (2026-12-02: 0.12 → 0.16 → 0.13, all down within half a second)
+        // one off the picture (still walking in) is struck when its spear would land, with no spear (2026-12-02: its spear
+        // flew from the gate right across the screen to the edge)
+        if (!m.fake && !onScreen(m)) { after(FALL, function () { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); } }); return; }
+        var S0, A;
+        if (Math.hypot(m.x - GC.x, (m.z - GC.z) / 0.85) <= GR * 1.1) {
+          // under the gate: it leaves the gate over the monster, drawn in toward the gate's middle
+          var ox = (m.x - GC.x) * 0.55, oz = (m.z - GC.z) * 0.55, ol = Math.hypot(ox, oz / 0.85), lim = GR * 0.8;
+          if (ol > lim) { ox *= lim / ol; oz *= lim / ol; }
+          // (2026-11-26 3rd, 형: 창 더 길게 떨어지게) sideways the gate lies over the crowd, so from there the spear had only a
+          // short way down the screen: it leaves from further back in the gate instead (straight away from the viewer, BK of
+          // the way to 0.8 of the rim) — higher on the screen, about over the same place across it — and falls further
+          if (LAND) { var ux = -tx, uz = -tz, pu = ox * ux + oz * uz, rb = GR * 0.8, sb = -pu + Math.sqrt(Math.max(0, pu * pu - (ox * ox + oz * oz - rb * rb)));
+            ox += ux * sb * BK; oz += uz * sb * BK; }
+          S0 = V(GC.x + ox, SKY, GC.z + oz); A = V(m.x, SKY, m.z);
+        } else {
+          // away from the gate: the sky opens right above it (the ripple and flash below) and the spear comes straight down
+          // (2026-12-02: from the gate it crossed the screen sideways — 형: 떨어지는 창이 제멋대로), kept under the top bar
+          S0 = V(m.x, SKY, m.z);
+          for (var lk = 0; lk < 14 && S0.y > 1.8 && S0.clone().project(cam).y > line; lk++) S0.y -= 0.25;
+          A = S0.clone();
+        }
+        var pY = p.clone().project(cam).y;
         // (2026-11-26 2nd) when the gate has slid toward the viewer, for one at the back (right under the bar) that point
         // can be no higher on the screen than the monster — a spear flying up or sideways; then it leaves from further back,
         // over the monster itself, so it always comes down the screen
         for (var fk = 0; fk < 10 && S0.clone().project(cam).y - pY < 0.12; fk++) S0.lerp(A, 0.25);
-        var dd = p.clone().sub(S0).normalize(), ang = screenAng(S0, p), CLIP = SKY - 0.02;
-        var big = order.indexOf(m) < 8 || last, L = (big ? 3.2 : 2.5) * sz, spear = windSpear(S0.clone(), ang, L, big ? sz : sz * 0.8, !big);
+        var dd = p.clone().sub(S0).normalize(), ang = screenAng(S0, p), CLIP = S0.y - 0.02;
+        var big = (m.fake ? vol.indexOf(m) % 2 === 0 : order.indexOf(m) < 8) || last, L = (big ? 3.2 : 2.5) * sz, spear = windSpear(S0.clone(), ang, L, big ? sz : sz * 0.8, !big);
         // (the far ones' trail stays under 0.1 wide: drawn without the dark band — one draw each instead of two, many at once)
         streak(S0.clone(), p.clone(), { w: (big ? 0.14 : 0.09) * sz, life: FALL + c.D(0.2), tail: 0.7, col: WHITE });
         // the disc ripples and flashes where it comes through
@@ -820,7 +912,7 @@
           // it stands in the ground a moment and breaks into glitter
           var stand = 0, gone = false;
           tick(function (dt2) {
-            stand += dt2; var f = Math.min(1, stand / c.D(0.26)); spear.move(off, tf + stand, 1 - f * f, CLIP);   // (0.14 → 0.26: it stays standing in the ground longer)
+            stand += dt2; var f = Math.min(1, stand / c.D(0.18)); spear.move(off, tf + stand, 1 - f * f, CLIP);   // (0.14 → 0.18: it stays standing in the ground a moment)
             if (f < 1) return false;
             if (!gone) { gone = true; var a0 = spear.tailAt(), a1 = spear.tipAt();
               for (var g = 0; g < N(6, c); g++) E({ sys: 'norm', pos: a0.clone().lerp(a1, Math.random()), vel: V(rr(-0.8, 0.8), rr(0.2, 1.2), 0), frame: g % 2 ? 'star' : 'dot', color: [pick(SPARK), WHITE], size: [0.14, 0.03], life: rr(0.3, 0.5), spin: rr(-8, 8), alpha: 0.95 });
@@ -831,12 +923,20 @@
         });
         // 쿵 — squashed flat, the ground rings out
         function thud() {
-          if (!m.alive) { c.hit(m, 1, 1.2); return; }
-          hit.push(m); c.hit(m, 1, last ? 2.0 : 1.5); windHit(m, 1.2);
-          var gd = m.group && m.group.userData; if (gd && gd.sq) gd.sq.v -= m.boss ? 4.5 : 9;
+          // (a spear onto the bare ground strikes nobody: only its landing shows)
+          if (!m.fake) {
+            if (!m.alive) {
+              // its monster fell while the spear came down: the blow goes to one standing right by where it lands, if any (it
+              // went to the nearest one anywhere on the field, struck with nothing reaching it — 2026-12-02 3rd)
+              var nb = nearLive(G.x, G.z, 2.0); if (nb && hit.indexOf(nb) < 0) { hit.push(nb); c.hit(nb, 1, 1.2); windHit(nb); }
+            } else {
+              hit.push(m); c.hit(m, 1, last ? 2.0 : 1.5); windHit(m, 1.2);
+              var gd = m.group && m.group.userData; if (gd && gd.sq) gd.sq.v -= m.boss ? 4.5 : 9;
+            }
+          }
           if (last) { sc.hitStop(0.1); sc.shake(0.6); if (sc.punch) sc.punch(0.12); if (sc.climax) sc.climax(0.4, c.D(0.24)); shutGate(); }
           else { sc.hitStop(0.025); sc.shake(0.14); }
-          airRing(G, 0.2, 1.4 * sz, c.D(0.36), WHITE, big ? 0.5 : 0); if (last) airRing(G, 0.4, 4.5, c.D(0.44), PALE, 0.4);
+          airRing(G, 0.2, 1.4 * sz, c.D(0.32), WHITE, last ? 0.5 : 0);   // (one dark-edged ring, the last's: the ground was all rings)
           for (var q = 0, CN = N(7, c); q < CN; q++) { var ca = q / CN * 6.283 + rr(-0.2, 0.2);
             E({ sys: 'gadd', white: true, pos: V(G.x + Math.cos(ca) * 0.55 * sz, 0.04, G.z + Math.sin(ca) * 0.45 * sz), frame: 'streak', color: [WHITE, 0xe8eeff], size: [1.0 * sz, 0.2 * sz], life: c.D(0.3), rot: -ca, alpha: 0.9 }); }
           var dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
@@ -866,12 +966,17 @@
     // away. Monsters are not pulled in (that is 블랙홀). (2nd, 형: 작아졌다 커지면서 터지는 모습을 좀 더 임팩트 있게)
     S.airBomb = function (c) {
       var list = c.pool(); if (!list.length) return;
-      c.plain = true;
-      sc.heroPose('raise', c.D(0.5), c.col);
-      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.3, c.D(1.4));   // (2026-12-02, 잘 안 보인다: 0.2 → 0.3)
+      c.plain = true; after(c.D(0.6), carryShow(c));
+      sc.heroPose('raise', c.D(0.25), c.col);
+      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.3, c.D(0.9));   // (2026-12-02, 잘 안 보인다: 0.2 → 0.3)
       var S0 = Math.min(1.6, c.s) * 0.6;   // the gathered paw's half-width
-      var GROW = c.D(0.28), SHRINK = c.D(0.27), FLY = c.D(0.15), T1 = GROW, T2 = GROW + SHRINK, T3 = T2 + FLY;
-      var tip = sc.heroTip(), aim = crowdCentre(list), dir = V(aim.x - tip.x, 0, aim.z - tip.z);
+      // (2026-12-02, 형이 실제 아이폰에서: 발바닥이 이상한 데, 엉망) it bursts at about 0.45 s — grown 0.12, squeezed 0.13,
+      // flying 0.1, squeezed once more 0.08 (it was 0.28 + 0.27 + 0.15 + 0.2 = 0.9 s: at attack speed ×2 one or two more
+      // skills went first, the monsters it was aimed at had fallen, and paws hung over the screen one after another)
+      var GROW = c.D(0.12), SHRINK = c.D(0.13), FLY = c.D(0.1), T1 = GROW, T2 = GROW + SHRINK, T3 = T2 + FLY;
+      // aimed at the thick of the monsters on the picture (2026-12-02: one still walking in at the edge could be picked)
+      var top0 = barLine(), seen = list.filter(function (m) { return onScreen(m, top0); });
+      var tip = sc.heroTip(), aim = crowdCentre(seen.length ? seen : list), aimX = aim.x, aimZ = aim.z, dir = V(aim.x - tip.x, 0, aim.z - tip.z);
       if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1); dir.normalize();
       var home = V(tip.x + dir.x * 0.5, tip.y + 1.5, tip.z + dir.z * 0.5);
       var paw = pawPlane(false, 6.5), t = 0, ball = new T.Vector3(), G = null, landed = false, ringT = 0;
@@ -879,7 +984,7 @@
       for (var i = 0; i < N(10, c); i++) {
         var a = rr(0, 6.283), d = rr(2.0, 3.0) * S0;
         streak(V(home.x + Math.cos(a) * d, home.y + Math.sin(a) * d * 0.6, home.z + rr(-0.4, 0.4)), home.clone(),
-          { w: rr(0.07, 0.14), life: c.D(0.32), delay: c.D(rr(0, 0.18)), bend: V(rr(-0.7, 0.7), rr(-0.4, 0.4), 0), tail: 0.5 });
+          { w: rr(0.07, 0.14), life: c.D(0.18), delay: c.D(rr(0, 0.06)), bend: V(rr(-0.7, 0.7), rr(-0.4, 0.4), 0), tail: 0.5 });
       }
       // a ring of air closing in on p (from wide to nothing)
       function inRing(p, r, life) { E({ sys: 'norm', pos: p.clone(), frame: 'ring', color: PALE, size: [r * 2, r * 0.15], ease: 2, life: life, alpha: 0.85 }); }
@@ -911,8 +1016,13 @@
           return false;
         }
         if (!G) {
-          // squeezed into a ball of light: it blinks once and is shot at the thick of the crowd as it stands now
-          var now = c.pool(), gm = now.length ? crowdCentre(now) : aim; G = V(gm.x, 0, gm.z);
+          // squeezed into a ball of light: it blinks once and is shot where it was aimed — at that monster as it stands now,
+          // or, if it has fallen, at the ones on the picture close round where it stood, or that spot itself (2026-12-02, 형:
+          // 발바닥 스킬이 이상한 데 공격 — it was aimed again here at the thick of whatever was left anywhere on the field,
+          // and with everything falling at once that was one monster walking in somewhere else)
+          if (aim.alive) { aimX = aim.x; aimZ = aim.z; }
+          var near = aim.alive ? [] : c.pool().filter(function (m) { return onScreen(m) && Math.hypot(m.x - aimX, (m.z - aimZ) / 0.8) <= 2.5; });
+          var gm = aim.alive ? aim : near.length ? crowdCentre(near) : { x: aimX, z: aimZ }; G = V(gm.x, 0, gm.z);
           paw.kill(); sc.shake(0.18); sc.hitStop(0.04);
           E({ sys: 'norm', pos: home.clone(), frame: 'glow', color: PALE, size: [0.9, 0.3], ease: 1, life: 0.12, alpha: 0.8 });
           E({ sys: 'norm', pos: home.clone(), frame: 'star', color: [WHITE, PALE], size: [1.4, 0.2], ease: 1, life: 0.12, spin: 6, alpha: 1 });
@@ -931,7 +1041,7 @@
       // where it lands it squeezes once more: a tiny paw throbbing white-hot, the air and dust round it drawn in
       function squeeze(G) {
         sc.shake(0.2); if (sc.punch) sc.punch(0.06);
-        var tiny = pawPlane(false, 6.7), P = V(G.x, 0.85, G.z), ts = 0, HOLD = c.D(0.2), rt = 0, R0 = 0.8;   // (2026-12-02: 0.55 → 0.8, a beat longer)
+        var tiny = pawPlane(false, 6.7), P = V(G.x, 0.85, G.z), ts = 0, HOLD = c.D(0.08), rt = 0, R0 = 0.8;   // (2026-12-02: the tiny paw 0.55 → 0.8)
         dustRing(G, 2.2, true);
         tick(function (dt) {
           ts += dt;
@@ -944,8 +1054,9 @@
         });
       }
       function boom(G) {
+        // (with nobody left it bursts all the same — the paw used to vanish without bursting — and the rings, reaching no
+        // one, hand the blow on: fx.js ringHits → c.recover)
         var now = c.pool();
-        if (!now.length) { c.recover(); return; }
         // the paw covers the crowd round where it landed (the ones further off are struck by the rings of air)
         var R = 1.5; now.forEach(function (m) { var dd = Math.hypot(m.x - G.x, (m.z - G.z) / 0.8); if (dd < 3.2) R = Math.max(R, dd + 0.7); });
         R = Math.min(R, 3.0);
@@ -955,13 +1066,18 @@
         now.forEach(function (m) { if (Math.hypot(m.x - G.x, (m.z - G.z) / 0.8) <= R) { hit.push(m); c.hit(m, 1, 3.0); windHit(m, 1.4); } });
         // the ones outside the paw are struck as the ring of air reaches them (about the speed the drawn ring rolls out), and
         // only once it has rolled past everyone do the ones that come in late get theirs (before, they were caught at once)
-        K.ringHits(c, G, 40, 14, function (m) { if (hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.8); windHit(m); } },
-          function () { K.lateComers(c, hit, c.D(0.3), function (m) { c.hit(m, 1, 1.4); windHit(m); }); });
+        // (2026-12-02 3rd) the drawn rings roll out as far as the furthest monster on the picture, and the blows go no further
+        // than the drawn rings: they went on to 14, past where the rings had faded, so monsters near the edges were struck
+        // with nothing reaching them; ones off the picture are struck when the rings are done, with nothing to see
+        var RR = 8; now.forEach(function (m) { if (onScreen(m)) RR = Math.max(RR, Math.hypot(m.x - G.x, m.z - G.z) + 0.6); }); RR = Math.min(12, RR);
+        K.ringHits(c, G, 40, RR, function (m) { if (hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.8); windHit(m); } },
+          function () { c.pool().forEach(function (m) { if (hit.indexOf(m) < 0 && !onScreen(m)) { hit.push(m); c.hit(m, 1, 1.4); } });
+            K.lateComers(c, hit, c.D(0.1), function (m) { c.hit(m, 1, 1.4); windHit(m); }); });
         // the blast in the shape of a paw: bursting out past its size and settling, standing over the crowd and lying on the
         // ground (then the print it leaves)
         var up = pawPlane(false, 6.6), down = pawPlane(true, 2.4), tb = 0, P = V(G.x, 0.9, G.z), F = V(G.x, 0.05, G.z);
         E({ sys: 'norm', pos: V(G.x, 0.8, G.z), frame: 'star', color: [WHITE, PALE], size: [0.6, 2.2], ease: 1, life: 0.16, spin: 4, alpha: 0.95 });
-        [0, 0.08].forEach(function (dl, n) { after(c.D(dl), function () { airRing(G, R * (0.6 + 0.2 * n), 8 + 2 * n, c.D(0.32 + 0.06 * n), n ? WHITE : PALE, 0.5); }); });
+        [0, 0.08].forEach(function (dl, n) { after(c.D(dl), function () { airRing(G, R * (0.6 + 0.2 * n), RR + 1.5 * n, c.D(0.3 + 0.06 * n), n ? WHITE : PALE, 0.5); }); });
         chips(V(G.x, 0.6, G.z), N(28, c), 9);
         dustRing(G, R, false);
         for (var i = 0, M = N(22, c); i < M; i++) {
@@ -969,7 +1085,7 @@
           streak(V(G.x + Math.cos(a) * r0, rr(0.15, 1.0), G.z + Math.sin(a) * r0 * 0.8), V(G.x + Math.cos(a) * r1, rr(0.1, 0.7), G.z + Math.sin(a) * r1 * 0.8),
             { w: rr(0.14, 0.3), life: c.D(0.32), delay: c.D(rr(0, 0.05)), tail: 0.55 });
         }
-        var OUT = c.D(0.07), SET = c.D(0.2), UPL = c.D(0.46), MARK = c.D(0.75);   // (2026-12-02: the standing paw 0.34 → 0.46 s)
+        var OUT = c.D(0.07), SET = c.D(0.16), UPL = c.D(0.34), MARK = c.D(0.4);   // (2026-12-02: the print fades by about 0.55 s, not 1)
         // size over time: out fast past the full size (1.2), back to it (1.0)
         function swell(x) { return x < OUT ? 0.15 + 1.0 * ease3(x / OUT) : x < SET ? 1.15 - 0.15 * ease((x - OUT) / (SET - OUT)) : 1.0; }
         tick(function (dt) {
