@@ -22,11 +22,59 @@ if ('serviceWorker' in navigator) (function () {
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     if (!had) { had = true; return; }
     if (done) return; done = true;
+    // the page already put the new version's files in place itself (the script below) and has restarted on them: the
+    // worker catching up with the same version needs no second restart
+    try { if (sessionStorage.getItem('cwPatched')) { sessionStorage.removeItem('cwPatched'); return; } } catch (e) {}
     try { sessionStorage.setItem('cwJustUpdated', '1'); } catch (e) {}
     try { dispatchEvent(new Event('pagehide')); } catch (e) {}
     var t = document.getElementById('toast'); if (t) { t.textContent = '새 버전을 받았어요. 다시 여는 중…'; t.classList.add('on'); }
     setTimeout(function () { location.reload(); }, 700);
   });
+})();
+</script>
+<script>
+// 새 판 바로 받기 (2026-12-02, 형: 다시 열어도 그대로) — on opening, a phone's browser puts off the worker's own update
+// check for about a minute (measured: no request for sw.js for 63 s; register() and update() wait behind it), so a game
+// looked at right after opening was always the old one. The page asks the site itself: it reads the new sw.js, compares
+// its file hashes with the ones stored on the phone, fetches only the files that changed (past the worker: the worker
+// lets these through, see the cwfresh and ops.html rules in sw.js), puts them into the stored version with its new hash
+// table, and restarts on them — a few seconds. When the worker's own update comes later it finds every file already the
+// same, copies, and takes over without a second restart. A big update (many files) is left to the worker's install.
+(function () {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller || window !== window.top || !window.caches || !window.fetch) return;
+  var busy = false, last = 0, NL = String.fromCharCode(10);
+  var base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
+  function between(t, a, b) { var i = t.indexOf(a); if (i < 0) return null; i += a.length; var j = t.indexOf(b, i); return j < 0 ? null : t.slice(i, j); }
+  function check() {
+    var now = Date.now(); if (busy || now - last < 30000) return; busy = true; last = now;
+    var fresh = function (u) { return fetch(base + u + (u.indexOf('?') < 0 ? '?' : '&') + 'cwfresh=' + now, { cache: 'no-store', referrer: base + 'ops.html' }); };
+    fresh('sw.js').then(function (r) { if (!r.ok) throw new Error('sw.js ' + r.status); return r.text(); }).then(function (t) {
+      var ver = between(t, "const VERSION = '", "'"), sums = JSON.parse(between(t, 'const SUMS = ', ';' + NL) || 'null');
+      if (!ver || !sums) return;
+      try { if (sessionStorage.getItem('cwPatched') === ver) return; } catch (e) {}
+      return caches.keys().then(function (ks) {
+        var names = ks.filter(function (k) { return k.indexOf('cw-') === 0 && k !== 'cw-cdn'; });
+        return Promise.all(names.map(function (n) { return caches.open(n).then(function (c) { return c.match('cw-sums.json').then(function (r) { return r ? r.json().then(function (s) { return { n: n, c: c, s: s }; }) : null; }); }); }));
+      }).then(function (list) {
+        list = list.filter(Boolean);
+        if (!list.length || list.some(function (x) { return x.n === 'cw-' + ver; })) return;
+        var cur = list[0], todo = Object.keys(sums).filter(function (u) { return cur.s[u] !== sums[u]; });
+        if (!todo.length || todo.length > 120) return;
+        return Promise.all(todo.map(function (u) { return fresh(u === './' ? '' : u).then(function (r) { if (!r.ok) throw new Error(u + ' ' + r.status); return r; }); }))
+          .then(function (rs) { return Promise.all(rs.map(function (r, i) { return cur.c.put(todo[i], r); })); })
+          .then(function () { return cur.c.put('cw-sums.json', new Response(JSON.stringify(sums), { headers: { 'content-type': 'application/json' } })); })
+          .then(function () {
+            try { sessionStorage.setItem('cwPatched', ver); sessionStorage.setItem('cwJustUpdated', '1'); } catch (e) {}
+            try { dispatchEvent(new Event('pagehide')); } catch (e) {}
+            var el = document.getElementById('toast'); if (el) { el.textContent = '새 버전을 받았어요. 다시 여는 중…'; el.classList.add('on'); }
+            setTimeout(function () { location.reload(); }, 400);
+            return true;
+          });
+      });
+    }).catch(function () {}).then(function (restarting) { if (!restarting) busy = false; });
+  }
+  check(); setInterval(check, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
 })();
 </script>
 </head>
