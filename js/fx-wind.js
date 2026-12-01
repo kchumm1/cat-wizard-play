@@ -1,14 +1,16 @@
 // Tier 12, 바람 냥법사 (2026-11-25, docs/superpowers/specs/2026-11-25-tier12-wind-design.md): the wind skills, drawn with
 // light ribbons, rings and particles (형 chose this over painted sheets or solid 3D: wind is see-through, and like the meteor
-// rain and the fire bomb it melts into the picture). Sharp, fast, see-through mint wind with a white core and a deep teal
-// edge — never a tornado, storm cloud, rain or lightning (the 13th, the typhoon, keeps those), never a swirl.
+// rain and the fire bomb it melts into the picture). Sharp, fast, see-through silver-white wind with a deep navy band under it (mint and teal until 2026-12-02)
+// — never a tornado, storm cloud, rain or lightning (the 13th, the typhoon, keeps those), never a swirl.
 // Every scene: gather → the body → the moment it lands (a jolt, a shake, a held beat) → what is left.
 // Whatever visibly lands is a real hit, and every monster ends up with the skill's whole damage.
 (function (root) {
   var CW = root.CW = root.CW || {};
   CW.fxWind = function (K, S) {
     var T = K.T, sc = K.sc, V = K.V, rr = K.rr, E = K.E, N = K.N, after = K.after, tick = K.tick, pick = K.pick;
-    var MINT = 0x4fe3b8, PALE = 0xbffff0, TEAL = 0x0d5a52, WHITE = 0xffffff;
+    // (2026-12-02, 형: 바람 색깔이 별로 → 시안 넷 중 A 은빛+남색: silver-white wind with a deep navy band under it, in place of
+    // mint with a deep teal edge, which on the green fields read as grass)
+    var SILVER = 0xdfe8ff, PALE = 0xf4f7ff, NAVY = 0x1c2452, WHITE = 0xffffff;
     var live = [];   // meshes made here (clear() takes them away with the rest of the effects)
     var PAW_VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
     var PLANE = new T.PlaneGeometry(2, 2);   // shared by the paws and the rings (never disposed)
@@ -18,8 +20,10 @@
     function kill(m) { var i = live.indexOf(m); if (i >= 0) live.splice(i, 1); if (m.parent) m.parent.remove(m); if (m.geometry && !m.userData.shareGeo) m.geometry.dispose(); if (m.material) m.material.dispose(); }
 
     // ---------- a wind streak: a ribbon of light whose bright head runs from one end to the other ----------
-    // aU: along it (0 → 1), aV: across it (0 → 1). The core pass adds mint-to-white light; the edge pass lays a thin deep teal
-    // line along both sides under it, so the streak still shows on bright ground and does not wash out to white where many cross.
+    // aU: along it (0 → 1), aV: across it (0 → 1). The core pass adds silver-to-white light; the halo pass lays a soft deep
+    // navy band under it, wider than the light (2026-12-02, 형: 인게임에서 스킬이 육안으로 잘 안 보인다 — the light alone,
+    // added onto the picture, all but vanished on bright ground such as 구름 섬 and its white sheep; the thin navy line that
+    // was there before was a couple of pixels on a phone). On the dark band the white core shows on any ground.
     var RIB_VS = 'attribute float aU;attribute float aV;varying float vU;varying float vV;varying float vWY;' +
       'void main(){vU=aU;vV=aV;vWY=(modelMatrix*vec4(position,1.0)).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
     // (uClipY: nothing above this world height is drawn — a spear coming out through the face of 짓누르는 바람's gate)
@@ -28,7 +32,14 @@
       'float ac=(1.0-abs(vV*2.0-1.0))-(1.0-w);if(ac<=0.0)discard;ac/=w;';
     var RIB_CORE = RIB_HEAD + 'float core=smoothstep(0.45,1.0,ac);vec3 col=mix(uCol,vec3(1.0),core*k);' +
       'float a=smoothstep(0.15,0.5,ac)*k*uAlpha;gl_FragColor=vec4(col,a);}';
-    var RIB_EDGE = RIB_HEAD + 'float a=(1.0-smoothstep(0.12,0.32,ac))*smoothstep(0.0,0.06,ac)*k*uAlpha*0.9;gl_FragColor=vec4(uCol,a);}';
+    // the halo is drawn on its own wider ribbon (uScale: how many times the light's width): x is the distance from the middle
+    // in the light's half-widths, so the band is solid under the light and fades out over the extra width
+    var HALO_A = '0.6';   // how dark the band is
+    var RIB_HALO = 'uniform vec3 uCol;uniform float uHead,uTail,uAlpha,uClipY,uScale;varying float vU;varying float vV;varying float vWY;' +
+      'void main(){if(vWY>uClipY)discard;float d=uHead-vU;if(d<0.0||d>uTail)discard;float k=1.0-d/uTail;float w=mix(0.2,1.0,k);' +
+      'float x=abs(vV*2.0-1.0)*uScale;float a=(1.0-smoothstep(w*0.6,max(uScale,w+0.1),x))*k*uAlpha*' + HALO_A + ';if(a<=0.004)discard;gl_FragColor=vec4(uCol,a);}';
+    // how far the band reaches past the light on each side, in world units (a fine line gets proportionally more)
+    function haloPad(w) { return 0.1 + 0.25 * w; }
     var UPV = new T.Vector3(0, 1, 0);
     function curvePts(from, to, bend, n) {
       // a quadratic curve bowed by bend (a vector added to the middle)
@@ -55,16 +66,23 @@
     function ribMat(fs, col, add) {
       return new T.ShaderMaterial({ vertexShader: RIB_VS, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
         blending: add ? T.AdditiveBlending : T.NormalBlending,
-        uniforms: { uCol: { value: new T.Color(col) }, uHead: { value: 0 }, uTail: { value: 0.35 }, uAlpha: { value: 1 }, uClipY: { value: 1e6 } } });
+        uniforms: { uCol: { value: new T.Color(col) }, uHead: { value: 0 }, uTail: { value: 0.35 }, uAlpha: { value: 1 }, uClipY: { value: 1e6 }, uScale: { value: 1 } } });
     }
-    // streak(from, to, o): o.w width (0.16), o.life seconds (0.4), o.col (mint), o.edge (deep teal), o.bend (Vector3),
+    // the halo's mesh for a ribbon along pts, w the light's width (its geometry wider by haloPad on each side)
+    function haloMesh(pts, w, order) {
+      var pad = haloPad(w), m = addMesh(new T.Mesh(ribbonGeo(pts, w + 2 * pad), ribMat(RIB_HALO, NAVY, false)), order);
+      m.material.uniforms.uScale.value = (w + 2 * pad) / w; return m;
+    }
+    // a geometry moved into its own frame about P (so the mesh can grow and slide about its middle)
+    function toLocal(geo, P) { var pos = geo.attributes.position; for (var k = 0; k < pos.count; k++) pos.setXYZ(k, pos.getX(k) - P.x, pos.getY(k) - P.y, pos.getZ(k) - P.z); }
+    // streak(from, to, o): o.w width (0.16), o.life seconds (0.4), o.col (silver), o.bend (Vector3),
     // o.tail (how much of the length is lit behind the head, 0.4), o.delay, o.order. Returns { kill }.
     function streak(from, to, o) {
       o = o || {};
       var pts = curvePts(from, to, o.bend, 18), geo = ribbonGeo(pts, o.w || 0.16), L = o.life || 0.4, tail = o.tail || 0.4, t = -(o.delay || 0);
-      // (a thin streak is drawn once, without the teal line: too thin for it to show, and every pass is a draw on the phone)
-      var ms = [addMesh(new T.Mesh(geo, ribMat(RIB_CORE, o.col || MINT, true)), (o.order || 6) + 0.01)];
-      if ((o.w || 0.16) >= 0.1) ms.unshift(addMesh(new T.Mesh(geo.clone(), ribMat(RIB_EDGE, o.edge || TEAL, false)), (o.order || 6)));
+      // (a thin streak is drawn once, without the dark band: every pass is a draw on the phone)
+      var ms = [addMesh(new T.Mesh(geo, ribMat(RIB_CORE, o.col || SILVER, true)), (o.order || 6) + 0.01)];
+      if ((o.w || 0.16) >= 0.1) ms.unshift(haloMesh(pts, o.w || 0.16, o.order || 6));
       ms.forEach(function (m) { m.visible = false; m.material.uniforms.uTail.value = tail; });
       var dead = false;
       function gone() { if (!dead) { ms.forEach(kill); dead = true; } }
@@ -79,17 +97,19 @@
     }
     // a ring of air rolling out on the ground at p (radius r0 → r1 over life): a clean thin line of the same width however wide
     // it grows (the sprite rings got thick and soft as they grew and washed the field green — 형: 녹색 번짐은 촌스럽다),
-    // a white-mint core over a fine deep teal line. col: the core colour (pale mint); shadow: how strong the teal line is
+    // a white-silver core over a fine deep navy line. col: the core colour (pale silver); shadow: how strong the navy line is
     var LR_FS = 'varying vec2 vUv;uniform float uR,uW,uAlpha;uniform vec3 uCol;' +
       'void main(){float r=length(vUv*2.0-1.0);float d=abs(r-uR);float a=1.0-smoothstep(uW*0.5,uW*0.5+0.004,d);if(a<=0.0)discard;gl_FragColor=vec4(uCol,a*uAlpha);}';
     function airRing(p, r0, r1, life, col, shadow) {
-      var L = life || 0.4, M = Math.max(r0, r1) + 0.3, t = 0, W = 0.07, sh = shadow === undefined ? 0.5 : shadow;
+      // (2026-12-02, 잘 안 보인다: the line 0.07 → 0.1 and its navy line much wider and darker under it)
+      var L = life || 0.4, M = Math.max(r0, r1) + 0.3, t = 0, W = 0.1, sh = shadow === undefined ? 0.5 : shadow;
+      sh = Math.min(0.9, sh * 1.6);
       function mkLine(add, c, w, order) {
         var m = addMesh(new T.Mesh(PLANE, new T.ShaderMaterial({ vertexShader: PAW_VS, fragmentShader: LR_FS, transparent: true, depthWrite: false, depthTest: false,
           blending: add ? T.AdditiveBlending : T.NormalBlending, uniforms: { uR: { value: 0 }, uW: { value: w / M }, uAlpha: { value: 1 }, uCol: { value: new T.Color(c) } } })), order);
         m.userData.shareGeo = true; m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.05, p.z); m.scale.setScalar(M); return m;
       }
-      var edge = sh > 0 ? mkLine(false, TEAL, W * 2.4, 2.3) : null, core = mkLine(true, col || PALE, W, 2.31);
+      var edge = sh > 0 ? mkLine(false, NAVY, W * 3.4, 2.3) : null, core = mkLine(true, col || PALE, W, 2.31);
       tick(function (dt) {
         t += dt; var k = Math.min(1, t / L), rad = r0 + (r1 - r0) * ease(k), a = 1 - k * k;
         if (edge) { edge.material.uniforms.uR.value = rad / M; edge.material.uniforms.uAlpha.value = a * sh; }
@@ -101,10 +121,10 @@
     function chips(p, n, spd, col) {
       for (var i = 0; i < n; i++) {
         var a = rr(0, 6.283), s = (spd || 4) * rr(0.5, 1.1), v = V(Math.cos(a) * s, rr(0.5, 2.5), Math.sin(a) * s * 0.7);
-        E({ sys: 'norm', pos: p.clone(), vel: v, frame: 'streak', color: [i % 3 ? (col || MINT) : WHITE, PALE], size: [0.5, 0.1], life: rr(0.18, 0.32), drag: 3, rot: Math.atan2(-v.y, v.x), alpha: 0.95 });
+        E({ sys: 'norm', pos: p.clone(), vel: v, frame: 'streak', color: [i % 3 ? (col || SILVER) : WHITE, PALE], size: [0.5, 0.1], life: rr(0.18, 0.32), drag: 3, rot: Math.atan2(-v.y, v.x), alpha: 0.95 });
       }
     }
-    // the mark a wind blow leaves on a monster: a mint flash, a ring and blades flung off it
+    // the mark a wind blow leaves on a monster: a silver flash, a ring and blades flung off it
     function windHit(m, k) {
       var p = sc.mobPos(m), b = (k || 1) * (m.boss ? 1.5 : 1);
       E({ sys: 'norm', pos: p, frame: 'star', color: [WHITE, PALE], size: [0.35 * b, 1.1 * b], ease: 1, life: 0.18, spin: rr(-6, 6), alpha: 1 });
@@ -128,9 +148,9 @@
     function blow(power, hold) { if (hold) sc.hitStop(hold); sc.shake(power); }
 
     // ---------- a cat's paw of wind (응축공기폭탄): one big pad and four toe pads, drawn by distance in a flat square ----------
-    // uv -1..1, toes toward +y. uFill: how full the inside is (see-through mint with streaks of wind running through it);
+    // uv -1..1, toes toward +y. uFill: how full the inside is (see-through silver with streaks of wind running through it);
     // uRim: the bright band just inside the outline; uRing: only the outline (the blast front); the edge pass lays the deep
-    // teal line just outside it. uT runs the streaks.
+    // navy line just outside it. uT runs the streaks.
     var PAW_SDF = 'varying vec2 vUv;uniform float uT,uAlpha,uFill,uRim,uRing,uW;uniform vec3 uCol;' +
       'float sdE(vec2 p,vec2 c,vec2 r){vec2 q=(p-c)/r;return (length(q)-1.0)*min(r.x,r.y);}' +
       'float paw(vec2 p){float d=sdE(p,vec2(0.0,-0.3),vec2(0.5,0.4));d=min(d,sdE(p,vec2(-0.62,0.2),vec2(0.18,0.22)));' +
@@ -144,8 +164,9 @@
       'vec3 col=mix(uCol,vec3(1.0),clamp(rim*uRim*0.35+ring*uRing*0.55+inside*uFill*wind*0.12,0.0,1.0));' +
       'gl_FragColor=vec4(col,clamp(a,0.0,1.0)*uAlpha);}';
     var PAW_EDGE = PAW_SDF + 'void main(){vec2 p=vUv*2.0-1.0;float d=paw(p);' +
-      'float band=smoothstep(0.0,0.008,d)*(1.0-smoothstep(uW*0.22,uW*0.45,d));' +
-      'gl_FragColor=vec4(uCol,band*uAlpha*0.7*min(1.0,max(uFill,max(uRim,uRing))));}';
+      // (2026-12-02, 잘 안 보인다: the navy band round the paw twice as wide and darker, so the paw shows on bright ground)
+      'float band=smoothstep(0.0,0.008,d)*(1.0-smoothstep(uW*0.5,uW*1.0,d));' +
+      'gl_FragColor=vec4(uCol,band*uAlpha*0.85*min(1.0,max(uFill,max(uRim,uRing))));}';
     // pawPlane(flat): a paw that stands facing the camera (flat false) or lies on the ground, toes away from the camera.
     // set(pos, radius, o): o.fill, o.rim, o.ring, o.alpha, o.w (band width in uv), o.t (time for the streaks)
     function pawPlane(flat, order) {
@@ -154,7 +175,7 @@
           blending: add ? T.AdditiveBlending : T.NormalBlending,
           uniforms: { uT: { value: 0 }, uAlpha: { value: 1 }, uFill: { value: 0 }, uRim: { value: 0 }, uRing: { value: 0 }, uW: { value: 0.1 }, uCol: { value: new T.Color(col) } } });
       }
-      var edge = addMesh(new T.Mesh(PLANE, mk(PAW_EDGE, false, TEAL)), order || 6), core = addMesh(new T.Mesh(PLANE, mk(PAW_CORE, true, MINT)), (order || 6) + 0.01);
+      var edge = addMesh(new T.Mesh(PLANE, mk(PAW_EDGE, false, NAVY)), order || 6), core = addMesh(new T.Mesh(PLANE, mk(PAW_CORE, true, SILVER)), (order || 6) + 0.01);
       edge.userData.shareGeo = core.userData.shareGeo = true;   // PLANE is shared: never disposed
       if (flat) { edge.rotation.x = core.rotation.x = -Math.PI / 2; }
       var dead = false;
@@ -187,11 +208,10 @@
       var pts = []; for (var i = 0; i <= 16; i++) pts.push(d.clone().multiplyScalar((i / 16 - 0.5) * len).add(P));
       var geo = ribbonGeo(pts, w);
       // the geometry in the line's own frame (so it can grow and slide about its middle)
-      var pos = geo.attributes.position; for (var k = 0; k < pos.count; k++) pos.setXYZ(k, pos.getX(k) - P.x, pos.getY(k) - P.y, pos.getZ(k) - P.z);
-      // (a very thin line — a needle of light, a thin shaft — is drawn once, without the teal line round it: too thin for
-      // it to show, and every pass is one more draw on the phone)
+      toLocal(geo, P);
+      // (a very thin line — a needle of light — is drawn once, without the dark band: every pass is one more draw on the phone)
       var core = addMesh(new T.Mesh(geo, ribMat(RIB_CORE, PALE, true)), 6.41), ms = [core];
-      if (w >= 0.05) ms.unshift(addMesh(new T.Mesh(geo.clone(), ribMat(RIB_EDGE, TEAL, false)), 6.4));
+      if (w >= 0.05) { var hm = haloMesh(pts, w, 6.4); toLocal(hm.geometry, P); ms.unshift(hm); }
       ms.forEach(function (m) { m.position.copy(P); m.material.uniforms.uTail.value = 4; m.material.uniforms.uHead.value = 0; });
       var dead = false;
       return {
@@ -228,8 +248,8 @@
       };
     }
     // a blade of wind: aU along it, aV across (1 = the cutting edge, or 0 with flip). Pointed at both ends, thickest in the
-    // middle; a crisp white edge, mint behind it fading out toward the back, a glint running along the edge (uGlint); the
-    // edge pass is a fine deep teal line round its outline so it holds on bright ground. uHead: drawn in from the tail.
+    // middle; a crisp white edge, silver behind it fading out toward the back, a glint running along the edge (uGlint); the
+    // edge pass is a fine deep navy line round its outline so it holds on bright ground. uHead: drawn in from the tail.
     var BLADE_HEAD = 'uniform vec3 uCol;uniform float uHead,uAlpha,uGlint,uFlip,uT,uStyle,uClipY;varying float vU;varying float vV;varying float vWY;' +
       'void main(){if(vWY>uClipY)discard;if(vU>uHead)discard;float u=vU/max(uHead,0.001);float th=0.9*pow(max(sin(3.14159*u),0.0),0.6);' +
       'float vv=mix(vV,1.0-vV,uFlip);float fe=(1.0-vv)-0.06;';
@@ -247,12 +267,16 @@
       'if(uStyle>1.5){float cc=abs(fract(u*8.0+0.5)-0.5)*2.0;float dia=1.0-smoothstep(0.0,0.07,abs(cc*0.8-abs(k-0.45)*1.6));' +
       'float stud=1.0-smoothstep(0.0,0.08,length(vec2((fract(u*8.0)-0.5)*2.6,(k-0.45)*1.4)));col+=vec3(dia*0.45+stud*0.9);a+=dia*0.35+stud*0.6;}' +
       'gl_FragColor=vec4(col,clamp(a,0.0,1.0)*uAlpha);}';
-    var BLADE_EDGE = BLADE_HEAD + 'float d=fe<0.0?-fe:(fe>th?fe-th:-1.0);if(d<0.0||d>0.05)discard;' +
-      'gl_FragColor=vec4(uCol,(1.0-d/0.05)*uAlpha*0.8*smoothstep(0.0,0.08,th));}';
+    // the blade's dark band (2026-12-02, as the streaks'): drawn on its own wider ribbon (uScale times the blade's width), solid
+    // under the blade and fading out round its outline; vv is mapped back into the blade's own measure first
+    var BLADE_HALO = 'uniform vec3 uCol;uniform float uHead,uAlpha,uFlip,uClipY,uScale;varying float vU;varying float vV;varying float vWY;' +
+      'void main(){if(vWY>uClipY)discard;if(vU>uHead)discard;float u=vU/max(uHead,0.001);float th=0.9*pow(max(sin(3.14159*u),0.0),0.6);' +
+      'float vv=(mix(vV,1.0-vV,uFlip)-0.5)*uScale+0.5;float fe=(1.0-vv)-0.06;float d=fe<0.0?-fe:(fe>th?fe-th:0.0);' +
+      'float a=(1.0-smoothstep(0.0,(uScale-1.0)*0.5,d))*smoothstep(0.0,0.1,th)*uAlpha*' + HALO_A + ';if(a<=0.004)discard;gl_FragColor=vec4(uCol,a);}';
     function bladeMat(fs, col, add) {
       return new T.ShaderMaterial({ vertexShader: RIB_VS, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
         blending: add ? T.AdditiveBlending : T.NormalBlending,
-        uniforms: { uCol: { value: new T.Color(col) }, uHead: { value: 0 }, uAlpha: { value: 1 }, uGlint: { value: -1 }, uFlip: { value: 0 }, uT: { value: 0 }, uStyle: { value: 0 }, uClipY: { value: 1e6 } } });
+        uniforms: { uCol: { value: new T.Color(col) }, uHead: { value: 0 }, uAlpha: { value: 1 }, uGlint: { value: -1 }, uFlip: { value: 0 }, uT: { value: 0 }, uStyle: { value: 0 }, uClipY: { value: 1e6 }, uScale: { value: 1 } } });
     }
     // bladeLine(P, ang, len, w, o): a blade on the screen plane through P along ang, w its greatest width; o.bend (how far
     // its middle bows toward its edge side), o.flip (its edge on the other side), o.style (1 feather, 2 engraved). set(o): o.head, o.alpha, o.glint (0..1
@@ -263,13 +287,16 @@
       var d = right.clone().multiplyScalar(Math.cos(ang)).addScaledVector(up, Math.sin(ang)), n = right.clone().multiplyScalar(-Math.sin(ang)).addScaledVector(up, Math.cos(ang));
       var sideN = o.flip ? -1 : 1, pts = [];
       for (var i = 0; i <= 24; i++) { var t = i / 24; pts.push(d.clone().multiplyScalar((t - 0.5) * len).addScaledVector(n, sideN * (o.bend || 0) * Math.sin(Math.PI * t)).add(P)); }
-      var geo = ribbonGeo(pts, w), pos = geo.attributes.position;
-      for (var k = 0; k < pos.count; k++) pos.setXYZ(k, pos.getX(k) - P.x, pos.getY(k) - P.y, pos.getZ(k) - P.z);
+      var geo = ribbonGeo(pts, w);
+      toLocal(geo, P);
       // ribbonGeo puts aV 1 on the side of cross(tangent, view): make that the side the edge faces (n, or -n with flip)
       var tan = d, view = cam.position.clone().sub(P).normalize(), side = new T.Vector3().crossVectors(tan, view), flipAV = side.dot(n) * sideN < 0 ? 1 : 0;
-      // (a narrow blade — a barb, the bow's fine outer lines — is drawn once, without the teal line round it)
+      // (a narrow blade — a barb, the bow's fine outer lines — is drawn once, without the dark band round it)
       var ms = [addMesh(new T.Mesh(geo, bladeMat(BLADE_CORE, PALE, true)), 6.46)];
-      if (w >= 0.12) ms.unshift(addMesh(new T.Mesh(geo.clone(), bladeMat(BLADE_EDGE, TEAL, false)), 6.45));
+      if (w >= 0.12) {
+        var hw = w + 2 * (0.08 + 0.2 * w), hg = ribbonGeo(pts, hw); toLocal(hg, P);
+        var hm = addMesh(new T.Mesh(hg, bladeMat(BLADE_HALO, NAVY, false)), 6.45); hm.material.uniforms.uScale.value = hw / w; ms.unshift(hm);
+      }
       ms.forEach(function (m) { m.position.copy(P); m.material.uniforms.uFlip.value = flipAV; m.material.uniforms.uStyle.value = o.style || 0; });
       var dead = false;
       return {
@@ -287,9 +314,11 @@
     S.galeSlash = function (c) {
       var list = c.pool(); if (!list.length) return;
       c.plain = true;
-      var WIND = c.D(0.2), GAP = c.D(0.06), CUT = c.D(0.62);
+      // (2026-12-02, 형: 잘 안 보인다 — the blade flies slower (0.2 → 0.28 s), the seams are twice as thick, the cut lasts
+      // longer and the field is darker under it)
+      var WIND = c.D(0.2), GAP = c.D(0.06), CUT = c.D(0.72);
       sc.heroPose('gale', WIND, c.col);
-      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.22, CUT + c.D(0.2));
+      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.3, CUT + c.D(0.35));
       var dir = sc.heroState && sc.heroState().faceT < 0 ? -1 : 1, cam = sc.camera;
       // the rows of the crowd as the screen shows them (up to three): each gets one stroke through its middle
       var rows = [], scr = list.map(function (m) { var p = sc.mobPos(m); return { m: m, p: p, y: p.clone().project(cam).y }; }).sort(function (a, b) { return a.y - b.y; });
@@ -297,7 +326,7 @@
       for (var r = 0; r < nR; r++) rows.push(scr.slice(Math.floor(r * scr.length / nR), Math.floor((r + 1) * scr.length / nR)));
       rows = rows.filter(function (g) { return g.length; });
       // wind drawn into the staff while it winds up, a star swelling at its tip, blade shards drawn in
-      var tw = 0, FANCY = [0xffffff, 0xcff8ff, 0xffd6f0, 0xfff1b8, 0xd9d2ff];
+      var tw = 0, FANCY = [0xffffff, 0xe8eeff, 0xffd6f0, 0xfff1b8, 0xd9d2ff];
       tick(function (dt) {
         tw += dt; var tip = sc.heroTip();
         E({ sys: 'norm', pos: tip.clone(), frame: 'star', color: WHITE, size: [0.3 + 0.9 * (tw / WIND), 0.2], life: 0.05, spin: 7, alpha: 0.95 });
@@ -315,14 +344,14 @@
           var ang = dir * (0.16 - 0.1 * i), L = 26;
           // the blade: a whole blade of wind (shorter than the screen so its points show) flying across it fast, the cut
           // seam drawn on behind its point and staying
-          var fly = ang + (dir > 0 ? 0 : Math.PI), BL = 4.6, blade = bladeLine(P, fly, BL, 0.95, { bend: 0.3 }), seam = cutLine(P, fly, L, 0.07), tb = 0, FLY = c.D(0.2), A0 = -L / 2 - BL / 2, A1 = L / 2 + BL / 2 + 1.8;
-          var ghosts = [bladeLine(P, fly, BL * 0.92, 0.85, { bend: 0.3 }), bladeLine(P, fly, BL * 0.84, 0.75, { bend: 0.3 })], dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
-          var wings = [bladeLine(P, fly, BL * 0.55, 0.5, { bend: 0.22 }), bladeLine(P, fly, BL * 0.5, 0.45, { bend: 0.22, flip: true })];
+          var fly = ang + (dir > 0 ? 0 : Math.PI), BL = 5.2, blade = bladeLine(P, fly, BL, 1.15, { bend: 0.34 }), seam = cutLine(P, fly, L, 0.15), tb = 0, FLY = c.D(0.28), A0 = -L / 2 - BL / 2, A1 = L / 2 + BL / 2 + 1.8;
+          var ghosts = [bladeLine(P, fly, BL * 0.92, 1.0, { bend: 0.34 }), bladeLine(P, fly, BL * 0.84, 0.9, { bend: 0.34 })], dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
+          var wings = [bladeLine(P, fly, BL * 0.55, 0.6, { bend: 0.24 }), bladeLine(P, fly, BL * 0.5, 0.55, { bend: 0.24, flip: true })];
           seams.push({ seam: seam, P: P, ang: ang, rows: now.map(function (o) { return o.m; }) });
           sc.shake(0.16); if (sc.punch) sc.punch(0.04);
           // speed lines along it
           for (var q = 0; q < N(8, c); q++) { var off = rr(-0.45, 0.45), sp = P.clone().addScaledVector(blade.n, off).addScaledVector(blade.d, rr(-3, 3));
-            streak(sp.clone().addScaledVector(blade.d, -dir * 3), sp.clone().addScaledVector(blade.d, dir * 3), { w: rr(0.04, 0.09), life: c.D(0.16), tail: 0.6, col: WHITE }); }
+            streak(sp.clone().addScaledVector(blade.d, -dir * 3), sp.clone().addScaledVector(blade.d, dir * 3), { w: rr(0.06, 0.095), life: c.D(0.22), tail: 0.6, col: WHITE }); }   // (under 0.1: no dark band, they are many)
           tick(function (dt) {
             tb += dt; var k = Math.min(1, tb / FLY), al = A0 + (A1 - A0) * k;
             blade.set({ along: al, glint: (tb * 7) % 1, alpha: 1, t: tb });
@@ -364,11 +393,11 @@
         seams.forEach(function (s) {
           s.seam.kill();
           // the air above and below the seam peels apart, a broad flash between, blades of wind thrown out all along it
-          var hi = bladeLine(s.P, s.ang, 6.5, 0.5, { bend: 0.2 }), lo = bladeLine(s.P, s.ang, 6.5, 0.5, { bend: 0.2, flip: true }), fl = cutLine(s.P, s.ang, 26, 0.3), tc = 0;
+          var hi = bladeLine(s.P, s.ang, 7.5, 0.8, { bend: 0.24 }), lo = bladeLine(s.P, s.ang, 7.5, 0.8, { bend: 0.24, flip: true }), fl = cutLine(s.P, s.ang, 26, 0.45), tc = 0;
           tick(function (dt) {
-            tc += dt; var k = Math.min(1, tc / c.D(0.26)), e = ease3(k);
-            hi.set({ apart: 0.9 * e, alpha: 1 - k, glint: 0.5 + 0.5 * k }); lo.set({ apart: -0.9 * e, alpha: 1 - k, glint: 0.5 - 0.5 * k });
-            fl.set({ grow: 1 + 0.6 * e, alpha: Math.max(0, 1 - k * 3), white: 1.6 * (1 - k) });
+            tc += dt; var k = Math.min(1, tc / c.D(0.4)), e = ease3(k);
+            hi.set({ apart: 0.9 * e, alpha: 1 - k * k, glint: 0.5 + 0.5 * k }); lo.set({ apart: -0.9 * e, alpha: 1 - k * k, glint: 0.5 - 0.5 * k });
+            fl.set({ grow: 1 + 0.6 * e, alpha: Math.max(0, 1 - k * 2.2), white: 1.6 * (1 - k) });
             if (k < 1) return false; hi.kill(); lo.kill(); fl.kill(); return true;
           });
           for (var q = 0; q < N(9, c); q++) { var bp = s.P.clone().addScaledVector(V(1, 0, 0).applyQuaternion(sc.camera.quaternion), rr(-4, 4)), sgn = q % 2 ? 1 : -1, vv = V(rr(-2, 2), sgn * rr(3, 6), rr(-1, 1));
@@ -379,13 +408,13 @@
         now.forEach(function (m) {
           hit.push(m); c.hit(m, 1, 2.2); windHit(m, 1.3);
           var mp = sc.mobPos(m), sm = seams.reduce(function (b, s) { return !b || Math.abs(mp.clone().sub(s.P).dot(s.seam.n)) < Math.abs(mp.clone().sub(b.P).dot(b.seam.n)) ? s : b; }, null);
-          if (sm && flashes++ < 14) { var gl = bladeLine(mp, sm.ang + rr(-0.1, 0.1), m.boss ? 2.4 : 1.5, m.boss ? 0.5 : 0.34, { bend: 0.1 }), tg = 0;
-            tick(function (dt) { tg += dt; var kk = Math.min(1, tg / c.D(0.16)); gl.set({ alpha: 1 - kk, grow: 1 + 0.5 * kk, glint: kk, t: tg }); if (kk < 1) return false; gl.kill(); return true; }); }
+          if (sm && flashes++ < 14) { var gl = bladeLine(mp, sm.ang + rr(-0.1, 0.1), m.boss ? 2.8 : 1.9, m.boss ? 0.7 : 0.5, { bend: 0.12 }), tg = 0;
+            tick(function (dt) { tg += dt; var kk = Math.min(1, tg / c.D(0.26)); gl.set({ alpha: 1 - kk * kk, grow: 1 + 0.5 * kk, glint: kk, t: tg }); if (kk < 1) return false; gl.kill(); return true; }); }
           E({ sys: 'norm', pos: V(m.x, 0.08, m.z), vel: V(rr(-1, 1), 0.6, rr(-0.5, 0.5)), frame: 'smoke', color: K.dustCol ? K.dustCol() : 0xd8c8a8, size: [0.4, 1.0], ease: 1, life: 0.45, drag: 3, alpha: 0.45, fadeOut: 0.4 });
         });
         seams.forEach(function (s) {
           var mc = s.P.clone(), ax = V(1, 0, 0).applyQuaternion(sc.camera.quaternion), ay = V(0, 1, 0).applyQuaternion(sc.camera.quaternion);
-          E({ sys: 'norm', pos: mc.clone(), frame: 'flare', color: [WHITE, 0xcff8ff], size: [1.2, 3.0], ease: 1, life: 0.2, alpha: 0.9 });
+          E({ sys: 'norm', pos: mc.clone(), frame: 'flare', color: [WHITE, 0xe8eeff], size: [1.2, 3.0], ease: 1, life: 0.2, alpha: 0.9 });
           for (var rq = 0, RN = N(10, c); rq < RN; rq++) { var ra = rq / RN * 6.283 + rr(-0.12, 0.12), rv = ax.clone().multiplyScalar(Math.cos(ra)).addScaledVector(ay, Math.sin(ra) * 0.8).multiplyScalar(rr(9, 14));
             E({ sys: 'norm', pos: mc.clone(), vel: rv, frame: 'streak', color: [WHITE, pick(FANCY)], size: [1.3, 0.2], life: rr(0.16, 0.24), drag: 4, rot: Math.atan2(-rv.dot(ay), rv.dot(ax)), alpha: 0.95 }); }
           for (var gq = 0; gq < N(22, c); gq++) { var gp = mc.clone().addScaledVector(ax, rr(-5, 5)).addScaledVector(ay, rr(-0.3, 0.9));
@@ -411,19 +440,20 @@
     // standing up, rays, shards and glitter, and the ring on the ground strikes the monsters close by (30%).
     // Unlike 7차 태양의 창 (a spear thrown, gold fire): drawn like a bow, much faster, rings of air, no gold or fire.
     // ringAt(P, n, r0, r1, life, col): a thin ring of air at P facing along n (its radius r0 → r1)
-    function ringAt(P, n, r0, r1, life, col, sh) {   // sh: how strong its teal line is (0.6)
+    function ringAt(P, n, r0, r1, life, col, sh) {   // sh: how strong its navy line is (0.6)
       var L = life || 0.25, M = Math.max(r0, r1) + 0.1, t = 0;
       function one(add, cl, w, order) {
         var m = addMesh(new T.Mesh(PLANE, new T.ShaderMaterial({ vertexShader: PAW_VS, fragmentShader: LR_FS, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
           blending: add ? T.AdditiveBlending : T.NormalBlending, uniforms: { uR: { value: 0 }, uW: { value: w / M }, uAlpha: { value: 1 }, uCol: { value: new T.Color(cl) } } })), order);
         m.userData.shareGeo = true; m.position.copy(P); m.lookAt(P.clone().add(n)); m.scale.setScalar(M); return m;
       }
-      // (sh 0: no teal line under it — one draw instead of two)
-      var edge = sh === 0 ? null : one(false, TEAL, 0.1, 6.2), core = one(true, col || WHITE, 0.05, 6.21);
+      // (sh 0: no navy line under it — one draw instead of two. 2026-12-02, 잘 안 보인다: the line 0.05 → 0.08 and the
+      // navy line under it 0.1 → 0.24 and darker)
+      var edge = sh === 0 ? null : one(false, NAVY, 0.24, 6.2), core = one(true, col || WHITE, 0.08, 6.21), sa = Math.min(0.9, (sh === undefined ? 0.6 : sh) * 1.5);
       tick(function (dt) {
         t += dt; var k = Math.min(1, t / L), rad = r0 + (r1 - r0) * ease(k), a = 1 - k;
         core.material.uniforms.uR.value = rad / M; core.material.uniforms.uAlpha.value = a;
-        if (edge) { edge.material.uniforms.uR.value = rad / M; edge.material.uniforms.uAlpha.value = a * (sh === undefined ? 0.6 : sh); }
+        if (edge) { edge.material.uniforms.uR.value = rad / M; edge.material.uniforms.uAlpha.value = a * sa; }
         if (t < L) return false; if (edge) kill(edge); kill(core); return true;
       });
     }
@@ -432,21 +462,22 @@
       var cam = sc.camera, right = V(1, 0, 0).applyQuaternion(cam.quaternion), up = V(0, 1, 0).applyQuaternion(cam.quaternion), d = b.clone().sub(a);
       return Math.atan2(d.dot(up), d.dot(right));
     }
-    var SPARK = [0xffffff, 0xcff8ff, 0xffd6f0, 0xfff1b8, 0xd9d2ff];
+    var SPARK = [0xffffff, 0xe8eeff, 0xffd6f0, 0xfff1b8, 0xd9d2ff];
     // arrowShape(P, ang, L): an arrow on the screen plane, its middle at P, pointing along ang — a thin shaft; a head of a
     // diamond blade with two barbs and a needle of light ahead of its point; four fletchings of wind at the tail.
     // move(v, o): shifted by v (o.alpha, o.t); tipAt(): where its point is
+    // (2026-12-02, 잘 안 보인다: everything about half as thick again — the shaft 0.07 → 0.14, the head and fletchings wider)
     function arrowShape(P, ang, L) {
-      var shaft = cutLine(P, ang, L, 0.07), d = shaft.d, n = shaft.n, tip = P.clone().addScaledVector(d, L / 2), tail = P.clone().addScaledVector(d, -L / 2);
+      var shaft = cutLine(P, ang, L, 0.14), d = shaft.d, n = shaft.n, tip = P.clone().addScaledVector(d, L / 2), tail = P.clone().addScaledVector(d, -L / 2);
       var lines = [shaft,
-        cutLine(tip.clone().addScaledVector(d, -0.3).addScaledVector(n, 0.1), ang - 0.4, 0.5, 0.08),
-        cutLine(tip.clone().addScaledVector(d, -0.3).addScaledVector(n, -0.1), ang + 0.4, 0.5, 0.08),
-        cutLine(tip.clone().addScaledVector(d, 0.24), ang, 0.55, 0.035)];
-      var blades = [bladeLine(tip.clone().addScaledVector(d, -0.12), ang, 0.8, 0.3, { style: 2 }),
-        bladeLine(tail.clone().addScaledVector(d, 0.22).addScaledVector(n, 0.14), ang + 0.5, 0.55, 0.2, { bend: 0.08, style: 1 }),
-        bladeLine(tail.clone().addScaledVector(d, 0.22).addScaledVector(n, -0.14), ang - 0.5, 0.55, 0.2, { bend: 0.08, flip: true, style: 1 }),
-        bladeLine(tail.clone().addScaledVector(d, 0.48).addScaledVector(n, 0.11), ang + 0.42, 0.44, 0.16, { bend: 0.06, style: 1 }),
-        bladeLine(tail.clone().addScaledVector(d, 0.48).addScaledVector(n, -0.11), ang - 0.42, 0.44, 0.16, { bend: 0.06, flip: true, style: 1 })];
+        cutLine(tip.clone().addScaledVector(d, -0.36).addScaledVector(n, 0.13), ang - 0.4, 0.6, 0.12),
+        cutLine(tip.clone().addScaledVector(d, -0.36).addScaledVector(n, -0.13), ang + 0.4, 0.6, 0.12),
+        cutLine(tip.clone().addScaledVector(d, 0.3), ang, 0.65, 0.06)];
+      var blades = [bladeLine(tip.clone().addScaledVector(d, -0.14), ang, 1.0, 0.46, { style: 2 }),
+        bladeLine(tail.clone().addScaledVector(d, 0.26).addScaledVector(n, 0.18), ang + 0.5, 0.66, 0.28, { bend: 0.1, style: 1 }),
+        bladeLine(tail.clone().addScaledVector(d, 0.26).addScaledVector(n, -0.18), ang - 0.5, 0.66, 0.28, { bend: 0.1, flip: true, style: 1 }),
+        bladeLine(tail.clone().addScaledVector(d, 0.56).addScaledVector(n, 0.14), ang + 0.42, 0.52, 0.22, { bend: 0.08, style: 1 }),
+        bladeLine(tail.clone().addScaledVector(d, 0.56).addScaledVector(n, -0.14), ang - 0.42, 0.52, 0.22, { bend: 0.08, flip: true, style: 1 })];
       var off = new T.Vector3();
       return {
         d: d, n: n,
@@ -495,7 +526,7 @@
           parts.forEach(function (q, i) { q.set({ head: g, alpha: 0.95, glint: (t * (2 + i) + i * 0.2) % 1, t: t }); });
           feathers.forEach(function (q, i) { var h = Math.max(0, Math.min(1, (g - q.delay) / 0.5)); q.b.set({ head: h, alpha: 0.85 * h, glint: (t * 3 + i * 0.13) % 1, t: t }); });
           // beads of light set along the limb, a ribbon of wind running along it
-          for (var bq = -3; bq <= 3; bq++) { if (!bq) continue; var bp = limbAt(bq / 3.6); E({ sys: 'norm', pos: bp, frame: 'dot', color: bq % 2 ? WHITE : 0xcff8ff, size: [0.11 * g, 0.11 * g], life: 0.04, alpha: 0.95 }); }
+          for (var bq = -3; bq <= 3; bq++) { if (!bq) continue; var bp = limbAt(bq / 3.6); E({ sys: 'norm', pos: bp, frame: 'dot', color: bq % 2 ? WHITE : 0xe8eeff, size: [0.11 * g, 0.11 * g], life: 0.04, alpha: 0.95 }); }
           for (var rw = 0; rw < 2; rw++) { var ss = ((t * 1.8 + rw * 0.5) % 1) * 2 - 1, a1 = limbAt(ss), a2 = limbAt(Math.min(1, ss + 0.05)), tg = a2.clone().sub(a1);
             E({ sys: 'norm', pos: a1.addScaledVector(toT, 0.06 * Math.sin(t * 25 + rw)), vel: tg.multiplyScalar(30), frame: 'streak', color: [WHITE, PALE], size: [0.35 * g, 0.05], life: 0.1, rot: Math.atan2(-tg.dot(V(0, 1, 0).applyQuaternion(sc.camera.quaternion)), tg.dot(V(1, 0, 0).applyQuaternion(sc.camera.quaternion))), alpha: 0.9 }); }
           // the gem in the grip: a throbbing star, a ring, sparkles floating round the bow
@@ -523,12 +554,15 @@
     S.sonicArrow = function (c) {
       var first = c.pool()[0]; if (!first) return;
       c.plain = true;
-      var DRAW = c.D(0.3), FLY = c.D(0.12), HOLD = c.D(0.07);
+      // (2026-12-02, 형: 잘 안 보인다 — the flight 0.12 → 0.2 s and the beat on landing 0.07 → 0.12 s so the eye can follow
+      // it, a longer, thicker arrow, the field darker while it flies)
+      var DRAW = c.D(0.3), FLY = c.D(0.2), HOLD = c.D(0.12);
       sc.heroPose('bow', DRAW, c.col);
+      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.24, DRAW + FLY + HOLD + c.D(0.3));
       // drawing the bow: the bow of wind grows in, the string is pulled back to the paw, the arrow nocked and drawn with it,
       // wind gathering into its head
       var t = 0, drawn = false, tip0 = sc.heroTip(), m0 = first;
-      var ang0 = screenAng(tip0, sc.mobPos(m0)), AL = 1.8, BOW = 1.25, PULL = 0.8;
+      var ang0 = screenAng(tip0, sc.mobPos(m0)), AL = 2.4, BOW = 1.35, PULL = 0.8;
       var bow = ornateBow(tip0, ang0, BOW), arrow = arrowShape(tip0.clone(), ang0, AL), ad = arrow.d, strs = bow.ends.map(function () { return liveLine(0.045); });
       tick(function (dt) {
         t += dt; if (drawn) return true;
@@ -560,8 +594,8 @@
         E({ sys: 'norm', pos: from.clone(), frame: 'star', color: [WHITE, PALE], size: [0.5, 1.8], ease: 1, life: 0.12, spin: 5, alpha: 1 });
         // the arrow flying point first, a trail of light under it
         var fa = arrowShape(from.clone().addScaledVector(d, AL / 2), ang, AL);
-        streak(from, end, { w: 0.1, life: FLY + c.D(0.12), tail: 0.35, col: WHITE });
-        streak(from, end, { w: 0.32, life: FLY + c.D(0.18), tail: 0.6, alpha: 0.45 });
+        streak(from, end, { w: 0.18, life: FLY + c.D(0.2), tail: 0.35, col: WHITE });
+        streak(from, end, { w: 0.5, life: FLY + c.D(0.26), tail: 0.6, alpha: 0.5 });
         var ft = 0, next = 0, P = new T.Vector3(), dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
         tick(function (dt) {
           ft += dt; var k = Math.min(1, ft / FLY); P.lerpVectors(from, end, k);
@@ -569,7 +603,7 @@
           var tp = fa.tipAt();
           E({ sys: 'norm', pos: tp, frame: 'star', color: WHITE, size: [0.55, 0.15], life: 0.05, spin: 9, alpha: 1 });
           // rings of air peeling off behind it, widening: the cone
-          if ((next -= dt) <= 0) { next = c.D(0.02); ringAt(P.clone(), d, 0.1, 0.8, c.D(0.26), (Math.random() < 0.5 ? WHITE : PALE)); }
+          if ((next -= dt) <= 0) { next = c.D(0.03); ringAt(P.clone(), d, 0.12, 1.0, c.D(0.34), (Math.random() < 0.5 ? WHITE : PALE)); }
           // wind threads wound round it (a helix seen from the side), sparkles, the dust on the ground split along the way
           for (var h = 0; h < 2; h++) { var ph = ft * 60 + h * Math.PI, hp = P.clone().addScaledVector(fa.n, Math.sin(ph) * 0.25).addScaledVector(d, -0.4 - h * 0.3);
             E({ sys: 'norm', pos: hp, vel: d.clone().multiplyScalar(-2), frame: 'streak', color: [WHITE, pick(SPARK)], size: [0.26, 0.03], life: 0.16, rot: Math.atan2(-d.y, d.x), alpha: 0.85 }); }
@@ -584,7 +618,7 @@
         var tgt = m0.alive ? m0 : null;
         // through it: a held beat and a flash
         sc.hitStop(0.08); sc.shake(0.25);
-        if (tgt) { var p0 = sc.mobPos(tgt); E({ sys: 'norm', pos: p0, frame: 'star', color: [WHITE, PALE], size: [0.6, 1.8], ease: 1, life: 0.12, spin: 4, alpha: 1 }); ringAt(p0.clone(), d, 0.15, 0.9, c.D(0.14), WHITE); }
+        if (tgt) { var p0 = sc.mobPos(tgt); E({ sys: 'norm', pos: p0, frame: 'star', color: [WHITE, PALE], size: [0.7, 2.1], ease: 1, life: 0.16, spin: 4, alpha: 1 }); ringAt(p0.clone(), d, 0.15, 1.1, c.D(0.22), WHITE); }
         after(HOLD, function () {
           var m = tgt && tgt.alive ? tgt : null;
           // 펑 — the air bursts
@@ -595,14 +629,14 @@
           if (!m) return;
           var p = sc.mobPos(m), ax = V(1, 0, 0).applyQuaternion(sc.camera.quaternion), ay = V(0, 1, 0).applyQuaternion(sc.camera.quaternion), toCam = sc.camera.position.clone().sub(p).normalize();
           windHit(m, 1.6);
-          ringAt(p.clone(), toCam, 0.3, 1.9, c.D(0.26), WHITE);
-          ringAt(p.clone(), toCam, 0.15, 1.2, c.D(0.2), PALE);
+          ringAt(p.clone(), toCam, 0.3, 2.3, c.D(0.4), WHITE);
+          ringAt(p.clone(), toCam, 0.15, 1.5, c.D(0.32), PALE);
           for (var q = 0, RN = N(10, c); q < RN; q++) { var ra = q / RN * 6.283 + rr(-0.15, 0.15), rv = ax.clone().multiplyScalar(Math.cos(ra)).addScaledVector(ay, Math.sin(ra)).multiplyScalar(rr(8, 12));
             E({ sys: 'norm', pos: p.clone(), vel: rv, frame: 'streak', color: [WHITE, pick(SPARK)], size: [1.0, 0.15], life: rr(0.14, 0.22), drag: 4, rot: Math.atan2(-rv.dot(ay), rv.dot(ax)), alpha: 0.95 }); }
           for (var s2 = 0; s2 < N(10, c); s2++) { var sv = V(rr(-5, 5), rr(1, 5), rr(-2, 2));
             E({ sys: 'norm', pos: p.clone(), vel: sv, frame: 'shard', color: WHITE, size: [0.28, 0.08], life: rr(0.2, 0.3), drag: 2, spin: rr(-14, 14), alpha: 0.95 }); }
           for (var g2 = 0; g2 < N(12, c); g2++) E({ sys: 'norm', pos: p.clone().add(V(rr(-0.8, 0.8), rr(0, 1.2), 0)), vel: V(rr(-0.3, 0.3), rr(-1.2, -0.4), 0), frame: g2 % 3 ? 'star' : 'dot', color: [pick(SPARK), WHITE], size: [rr(0.12, 0.22), 0.04], life: rr(0.5, 0.8), delay: rr(0, 0.1), spin: rr(-6, 6), alpha: 0.95 });
-          airRing(V(m.x, 0, m.z), 0.3, SPLASH_R, c.D(0.26), PALE, 0.5);
+          airRing(V(m.x, 0, m.z), 0.3, SPLASH_R, c.D(0.36), PALE, 0.5);
           c.splash(m, SPLASH_R, 0.9);
         });
       }
@@ -635,7 +669,7 @@
     }
     function gateDisc(C, R) {
       var m = addMesh(new T.Mesh(PLANE, new T.ShaderMaterial({ vertexShader: PAW_VS, fragmentShader: GATE_FS, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
-        blending: T.AdditiveBlending, uniforms: { uAlpha: { value: 0 }, uOpen: { value: 0 }, uCol: { value: new T.Color(MINT) } } })), 2.35);
+        blending: T.AdditiveBlending, uniforms: { uAlpha: { value: 0 }, uOpen: { value: 0 }, uCol: { value: new T.Color(SILVER) } } })), 2.35);
       m.userData.shareGeo = true; m.rotation.x = -Math.PI / 2; m.position.copy(C); m.scale.setScalar(R);
       return { set: function (open, a) { m.material.uniforms.uOpen.value = open; m.material.uniforms.uAlpha.value = a; }, kill: function () { kill(m); } };
     }
@@ -648,16 +682,18 @@
       var d = right.clone().multiplyScalar(Math.cos(ang)).addScaledVector(up, Math.sin(ang)), n = right.clone().multiplyScalar(-Math.sin(ang)).addScaledVector(up, Math.cos(ang));
       // the shaft runs from the tail to the head's base; the head ahead of it
       var tail = P.clone().addScaledVector(d, -L / 2), base = tail.clone().addScaledVector(d, shaftL), tip = P.clone().addScaledVector(d, L / 2);
-      var shaft = cutLine(tail.clone().lerp(base, 0.5), ang, shaftL, 0.06 * sz);
+      // (2026-12-02, 잘 안 보인다: the shaft 0.06 → 0.12, the head 0.24 → 0.34 wide, the barbs and the collar wider. The
+      // needle and the barbs stay just under the width that brings a dark band — many spears fall at once, every band a draw)
+      var shaft = cutLine(tail.clone().lerp(base, 0.5), ang, shaftL, 0.12 * sz);
       var lines = plain ? [shaft] : [shaft,
-        cutLine(tip.clone().addScaledVector(d, 0.16 * sz), ang, 0.4 * sz, 0.035 * sz),          // the needle of light ahead of the point
-        cutLine(base.clone(), ang + Math.PI / 2, 0.32 * sz, 0.06 * sz)];                     // the collar
+        cutLine(tip.clone().addScaledVector(d, 0.18 * sz), ang, 0.45 * sz, 0.045 * sz),          // the needle of light ahead of the point
+        cutLine(base.clone(), ang + Math.PI / 2, 0.42 * sz, 0.1 * sz)];                      // the collar
       // the side blades: from either edge of the head's base, swept back and out (barbs), each laid along its own way
       function barb(side) {
-        var a = ang + Math.PI - side * 0.5, dirB = right.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)), bl = 0.38 * sz;
-        return bladeLine(base.clone().addScaledVector(n, side * 0.08 * sz).addScaledVector(dirB, bl / 2), a, bl, 0.1 * sz, { bend: 0.03, flip: side < 0 });
+        var a = ang + Math.PI - side * 0.5, dirB = right.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)), bl = 0.46 * sz;
+        return bladeLine(base.clone().addScaledVector(n, side * 0.11 * sz).addScaledVector(dirB, bl / 2), a, bl, 0.115 * sz, { bend: 0.04, flip: side < 0 });
       }
-      var head = bladeLine(base.clone().lerp(tip, 0.5), ang, headL, 0.24 * sz, { style: 2 });   // the head: long, narrow, engraved
+      var head = bladeLine(base.clone().lerp(tip, 0.5), ang, headL, 0.34 * sz, { style: 2 });   // the head: long, narrow, engraved
       var blades = plain ? [head] : [head, barb(1), barb(-1)];
       var off = new T.Vector3();
       return {
@@ -676,7 +712,7 @@
       var list = c.pool(); if (!list.length) return;
       c.plain = true;
       sc.heroPose('raise', c.D(0.2), c.col);
-      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.18, c.D(1.1));
+      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.3, c.D(1.25));   // (2026-12-02, 잘 안 보인다: 0.18 → 0.3, the spears show on the darker field)
       var cm = crowdCentre(list), cam = sc.camera;
       // the gate's height: over the crowd, kept below the top bar of the screen (as 하늘 폭포 does) — and the whole disc too,
       // not only its middle: held sideways the screen is short and the bar takes much more of it, so there the gate comes
@@ -732,7 +768,7 @@
       var order = list.slice().sort(function (a, b) { return Math.hypot(a.x - hx, a.z - hz) - Math.hypot(b.x - hx, b.z - hz); });
       var STEP = Math.min(0.045, 0.3 / Math.max(1, order.length - 1));
       // the mark on the ground under each: a ring closing in while the gate opens
-      // (the first eight get the full spear and rings with their teal line; the rest, lighter ones — see drop)
+      // (the first eight get the full spear and rings with their navy line; the rest, lighter ones — see drop)
       order.forEach(function (m, i) { var sz = m.boss ? 1.5 : 1; airRing(V(m.x, 0, m.z), 0.75 * sz, 0.2 * sz, OPEN + c.D(0.05), PALE, i < 8 ? 0.3 : 0); });
       order.forEach(function (m, i) { after(OPEN + c.D(i * STEP), function () { drop(m, i === order.length - 1); }); });
       after(OPEN + c.D(0.2), function () { K.lateComers(c, hit.concat(order), c.D(0.4), function (m) { drop(m, false); }); });
@@ -743,7 +779,7 @@
       after(c.D(1.1), function () { c.recover(); });
       function drop(m, last) {
         if (!m.alive || hit.indexOf(m) >= 0) return;
-        var p = sc.mobPos(m), sz = m.boss ? 1.5 : 1, G = V(m.x, 0, m.z), FALL = c.D(0.12), tf = 0, landed = false;
+        var p = sc.mobPos(m), sz = m.boss ? 1.5 : 1, G = V(m.x, 0, m.z), FALL = c.D(0.16), tf = 0, landed = false;   // (0.12 → 0.16, 2026-12-02)
         // where it leaves the gate: over the monster, drawn in toward the gate's middle
         var ox = (m.x - GC.x) * 0.55, oz = (m.z - GC.z) * 0.55, ol = Math.hypot(ox, oz / 0.85), lim = GR * 0.8;
         if (ol > lim) { ox *= lim / ol; oz *= lim / ol; }
@@ -758,8 +794,9 @@
         // over the monster itself, so it always comes down the screen
         for (var fk = 0; fk < 10 && S0.clone().project(cam).y - pY < 0.12; fk++) S0.lerp(A, 0.25);
         var dd = p.clone().sub(S0).normalize(), ang = screenAng(S0, p), CLIP = SKY - 0.02;
-        var big = order.indexOf(m) < 8 || last, L = (big ? 2.8 : 2.1) * sz, spear = windSpear(S0.clone(), ang, L, big ? sz : sz * 0.75, !big);
-        streak(S0.clone(), p.clone(), { w: 0.08 * sz, life: FALL + c.D(0.14), tail: 0.7, col: WHITE });
+        var big = order.indexOf(m) < 8 || last, L = (big ? 3.2 : 2.5) * sz, spear = windSpear(S0.clone(), ang, L, big ? sz : sz * 0.8, !big);
+        // (the far ones' trail stays under 0.1 wide: drawn without the dark band — one draw each instead of two, many at once)
+        streak(S0.clone(), p.clone(), { w: (big ? 0.14 : 0.09) * sz, life: FALL + c.D(0.2), tail: 0.7, col: WHITE });
         // the disc ripples and flashes where it comes through
         ringAt(S0.clone(), UPV, 0.08, 0.7 * sz, c.D(0.26), WHITE, big ? 0.35 : 0);
         E({ sys: 'norm', pos: S0.clone(), frame: 'star', color: [WHITE, PALE], size: [0.35 * sz, 1.0 * sz], ease: 1, life: 0.12, spin: 5, alpha: 0.95 });
@@ -783,7 +820,7 @@
           // it stands in the ground a moment and breaks into glitter
           var stand = 0, gone = false;
           tick(function (dt2) {
-            stand += dt2; var f = Math.min(1, stand / c.D(0.14)); spear.move(off, tf + stand, 1 - f * f, CLIP);
+            stand += dt2; var f = Math.min(1, stand / c.D(0.26)); spear.move(off, tf + stand, 1 - f * f, CLIP);   // (0.14 → 0.26: it stays standing in the ground longer)
             if (f < 1) return false;
             if (!gone) { gone = true; var a0 = spear.tailAt(), a1 = spear.tipAt();
               for (var g = 0; g < N(6, c); g++) E({ sys: 'norm', pos: a0.clone().lerp(a1, Math.random()), vel: V(rr(-0.8, 0.8), rr(0.2, 1.2), 0), frame: g % 2 ? 'star' : 'dot', color: [pick(SPARK), WHITE], size: [0.14, 0.03], life: rr(0.3, 0.5), spin: rr(-8, 8), alpha: 0.95 });
@@ -799,9 +836,9 @@
           var gd = m.group && m.group.userData; if (gd && gd.sq) gd.sq.v -= m.boss ? 4.5 : 9;
           if (last) { sc.hitStop(0.1); sc.shake(0.6); if (sc.punch) sc.punch(0.12); if (sc.climax) sc.climax(0.4, c.D(0.24)); shutGate(); }
           else { sc.hitStop(0.025); sc.shake(0.14); }
-          airRing(G, 0.2, 1.3 * sz, c.D(0.28), WHITE, big ? 0.5 : 0); if (last) airRing(G, 0.4, 4.5, c.D(0.36), PALE, 0.4);
+          airRing(G, 0.2, 1.4 * sz, c.D(0.36), WHITE, big ? 0.5 : 0); if (last) airRing(G, 0.4, 4.5, c.D(0.44), PALE, 0.4);
           for (var q = 0, CN = N(7, c); q < CN; q++) { var ca = q / CN * 6.283 + rr(-0.2, 0.2);
-            E({ sys: 'gadd', white: true, pos: V(G.x + Math.cos(ca) * 0.55 * sz, 0.04, G.z + Math.sin(ca) * 0.45 * sz), frame: 'streak', color: [WHITE, 0xcff8ff], size: [1.0 * sz, 0.2 * sz], life: c.D(0.3), rot: -ca, alpha: 0.9 }); }
+            E({ sys: 'gadd', white: true, pos: V(G.x + Math.cos(ca) * 0.55 * sz, 0.04, G.z + Math.sin(ca) * 0.45 * sz), frame: 'streak', color: [WHITE, 0xe8eeff], size: [1.0 * sz, 0.2 * sz], life: c.D(0.3), rot: -ca, alpha: 0.9 }); }
           var dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
           for (var q2 = 0; q2 < N(9, c); q2++) { var da = rr(0, 6.283);
             E({ sys: 'norm', pos: V(G.x + Math.cos(da) * 0.4, 0.1, G.z + Math.sin(da) * 0.3), vel: V(Math.cos(da) * rr(2.5, 4.5) * sz, rr(0.2, 0.9), Math.sin(da) * rr(2, 3.5) * sz), frame: 'smoke', color: dustC, size: [0.35 * sz, 0.9 * sz], ease: 1, life: rr(0.35, 0.55), drag: 2.5, alpha: 0.5, fadeOut: 0.4 }); }
@@ -820,18 +857,18 @@
     };
 
     // ---------- 4. 응축공기폭탄 (every monster, the biggest scene — 형's own idea, 2026-11-25) ----------
-    // Wind gathers in front of the staff into a see-through mint cat's paw that grows, then squeezes smaller and smaller
+    // Wind gathers in front of the staff into a see-through silver cat's paw that grows, then squeezes smaller and smaller
     // (wind, dust and rings of air sucked in, brighter, trembling harder) into a ball of light that blinks once; the ball is
     // shot at the thick of the crowd, lands, and squeezes once more — a tiny paw throbbing white-hot, everything round it
     // drawn in — then 퍼엉: held beat, the blast bursts out in the shape of a paw past its size and settles (every monster under
-    // it hit at once and flung, the hardest shake, a mint light over the field), three rings of air roll out after it (the
+    // it hit at once and flung, the hardest shake, a silver light over the field), three rings of air roll out after it (the
     // ones further off are hit as a ring reaches them), and a big paw print is left on the ground until the wind blows it
     // away. Monsters are not pulled in (that is 블랙홀). (2nd, 형: 작아졌다 커지면서 터지는 모습을 좀 더 임팩트 있게)
     S.airBomb = function (c) {
       var list = c.pool(); if (!list.length) return;
       c.plain = true;
       sc.heroPose('raise', c.D(0.5), c.col);
-      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.2, c.D(1.3));
+      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.3, c.D(1.4));   // (2026-12-02, 잘 안 보인다: 0.2 → 0.3)
       var S0 = Math.min(1.6, c.s) * 0.6;   // the gathered paw's half-width
       var GROW = c.D(0.28), SHRINK = c.D(0.27), FLY = c.D(0.15), T1 = GROW, T2 = GROW + SHRINK, T3 = T2 + FLY;
       var tip = sc.heroTip(), aim = crowdCentre(list), dir = V(aim.x - tip.x, 0, aim.z - tip.z);
@@ -850,7 +887,7 @@
       function sucked(p, r, n) {
         for (var q = 0; q < n; q++) {
           var a2 = rr(0, 6.283), d2 = rr(0.8, 1.3) * r, from = V(p.x + Math.cos(a2) * d2, p.y + Math.sin(a2) * d2 * 0.7, p.z), to = V(p.x - from.x, p.y - from.y, 0);
-          E({ sys: 'norm', pos: from, vel: to.clone().multiplyScalar(6.5), frame: 'streak', color: [PALE, MINT], size: [0.45, 0.05], life: 0.15, rot: Math.atan2(-to.y, to.x), alpha: 0.95 });
+          E({ sys: 'norm', pos: from, vel: to.clone().multiplyScalar(6.5), frame: 'streak', color: [PALE, SILVER], size: [0.45, 0.05], life: 0.15, rot: Math.atan2(-to.y, to.x), alpha: 0.95 });
         }
       }
       // dust on the ground drawn in toward p (inward) or thrown out from it
@@ -883,9 +920,9 @@
         }
         if (t < T3) {
           ball.lerpVectors(home, V(G.x, 0.7, G.z), ease((t - T2) / FLY));
-          E({ sys: 'norm', pos: ball.clone(), frame: 'glow', color: PALE, size: [0.55, 0.2], life: 0.1, alpha: 0.8 });
-          E({ sys: 'norm', pos: ball.clone(), frame: 'ring', color: PALE, size: [0.5, 0.9], life: 0.1, alpha: 0.7 });
-          E({ sys: 'norm', pos: ball.clone(), frame: 'star', color: WHITE, size: [0.55, 0.15], life: 0.08, spin: 8, alpha: 1 });
+          E({ sys: 'norm', pos: ball.clone(), frame: 'glow', color: PALE, size: [0.8, 0.3], life: 0.1, alpha: 0.85 });
+          E({ sys: 'norm', pos: ball.clone(), frame: 'ring', color: PALE, size: [0.7, 1.2], life: 0.1, alpha: 0.75 });
+          E({ sys: 'norm', pos: ball.clone(), frame: 'star', color: WHITE, size: [0.8, 0.2], life: 0.08, spin: 8, alpha: 1 });
           return false;
         }
         if (!landed) { landed = true; squeeze(G); }
@@ -894,7 +931,7 @@
       // where it lands it squeezes once more: a tiny paw throbbing white-hot, the air and dust round it drawn in
       function squeeze(G) {
         sc.shake(0.2); if (sc.punch) sc.punch(0.06);
-        var tiny = pawPlane(false, 6.7), P = V(G.x, 0.85, G.z), ts = 0, HOLD = c.D(0.16), rt = 0, R0 = 0.55;
+        var tiny = pawPlane(false, 6.7), P = V(G.x, 0.85, G.z), ts = 0, HOLD = c.D(0.2), rt = 0, R0 = 0.8;   // (2026-12-02: 0.55 → 0.8, a beat longer)
         dustRing(G, 2.2, true);
         tick(function (dt) {
           ts += dt;
@@ -912,7 +949,7 @@
         // the paw covers the crowd round where it landed (the ones further off are struck by the rings of air)
         var R = 1.5; now.forEach(function (m) { var dd = Math.hypot(m.x - G.x, (m.z - G.z) / 0.8); if (dd < 3.2) R = Math.max(R, dd + 0.7); });
         R = Math.min(R, 3.0);
-        // the beat everything lands on: held, the hardest shake, a mint light over the field
+        // the beat everything lands on: held, the hardest shake, a silver light over the field
         sc.hitStop(0.12); sc.shake(0.8); if (sc.punch) sc.punch(0.16); if (sc.climax) sc.climax(0.45, c.D(0.3));
         var hit = [];
         now.forEach(function (m) { if (Math.hypot(m.x - G.x, (m.z - G.z) / 0.8) <= R) { hit.push(m); c.hit(m, 1, 3.0); windHit(m, 1.4); } });
@@ -932,7 +969,7 @@
           streak(V(G.x + Math.cos(a) * r0, rr(0.15, 1.0), G.z + Math.sin(a) * r0 * 0.8), V(G.x + Math.cos(a) * r1, rr(0.1, 0.7), G.z + Math.sin(a) * r1 * 0.8),
             { w: rr(0.14, 0.3), life: c.D(0.32), delay: c.D(rr(0, 0.05)), tail: 0.55 });
         }
-        var OUT = c.D(0.07), SET = c.D(0.17), UPL = c.D(0.34), MARK = c.D(0.75);
+        var OUT = c.D(0.07), SET = c.D(0.2), UPL = c.D(0.46), MARK = c.D(0.75);   // (2026-12-02: the standing paw 0.34 → 0.46 s)
         // size over time: out fast past the full size (1.2), back to it (1.0)
         function swell(x) { return x < OUT ? 0.15 + 1.0 * ease3(x / OUT) : x < SET ? 1.15 - 0.15 * ease((x - OUT) / (SET - OUT)) : 1.0; }
         tick(function (dt) {
@@ -945,7 +982,7 @@
             // the print left behind fades as the wind blows it away
             var f = (tb - SET) / MARK; down.set(F, R * 1.15 * (1 + 0.04 * f), { ring: 0.55 * (1 - f), fill: 0.03 * (1 - f), rim: 0, t: tb * 1.2, w: 0.035 });
             if (Math.random() < 0.35 * (1 - f)) { var a4 = rr(0, 6.283), rp = rr(0.2, 1.0) * R, sp = V(G.x + Math.cos(a4) * rp, 0.1, G.z + Math.sin(a4) * rp * 0.8);
-              E({ sys: 'norm', pos: sp, vel: V(Math.cos(a4) * 3, 0.6, Math.sin(a4) * 2), frame: 'streak', color: [PALE, MINT], size: [0.35, 0.05], life: 0.25, rot: Math.atan2(-0.6, Math.cos(a4)), alpha: 0.7 }); }
+              E({ sys: 'norm', pos: sp, vel: V(Math.cos(a4) * 3, 0.6, Math.sin(a4) * 2), frame: 'streak', color: [PALE, SILVER], size: [0.35, 0.05], life: 0.25, rot: Math.atan2(-0.6, Math.cos(a4)), alpha: 0.7 }); }
           } else { down.kill(); return true; }
           return false;
         });
@@ -970,7 +1007,7 @@
             uniforms: { uT: { value: 0 }, uAlpha: { value: 0 }, uFill: { value: 0 }, uRim: { value: 0 }, uRing: { value: 0 }, uW: { value: 0.1 }, uR: { value: 0 }, uOpen: { value: 0 }, uCol: { value: new T.Color(WHITE) } } });
         };
         // (the side is part of a program: the ground rings of airRing are one-sided, ringAt's two-sided)
-        keep = [ribMat(RIB_CORE, PALE, true), ribMat(RIB_EDGE, TEAL, false), bladeMat(BLADE_CORE, PALE, true), bladeMat(BLADE_EDGE, TEAL, false),
+        keep = [ribMat(RIB_CORE, PALE, true), ribMat(RIB_HALO, NAVY, false), bladeMat(BLADE_CORE, PALE, true), bladeMat(BLADE_HALO, NAVY, false),
           plane(PAW_CORE, T.DoubleSide, true), plane(PAW_EDGE, T.DoubleSide, false), plane(GATE_FS, T.DoubleSide, true),
           plane(LR_FS, T.DoubleSide, true), plane(LR_FS, T.FrontSide, true)];
       }

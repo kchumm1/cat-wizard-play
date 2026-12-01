@@ -134,10 +134,10 @@
       // 12차 바람 (2026-11-25): about 1.09× the water numbers; light ribbons and particles, sharp, fast and see-through
       // mint wind with a deep teal edge — no tornado, storm cloud, rain or lightning (those are the 13th, the typhoon's).
       // The scenes in js/fx-wind.js (docs/superpowers/specs/2026-11-25-tier12-wind-design.md)
-      { id: 'galeSlash', name: '칼바람 일섬', tier: 12, el: 'wind', dur: 0.9, mult: 34, targets: 99, shape: 'galeSlash', status: null, color: 0x8ff0d0, how: '바람결이 지나간 뒤 한꺼번에 베여요' },
-      { id: 'sonicArrow', name: '소닉붐 화살', tier: 12, el: 'wind', dur: 0.9, mult: 72, targets: 1, splash: 0.3, shape: 'sonicArrow', status: null, color: 0xd8fff0, how: '바람 화살이 소닉붐을 남기며 꿰뚫어요' },
-      { id: 'downdraft', name: '짓누르는 바람', tier: 12, el: 'wind', dur: 0.95, mult: 33, targets: 99, shape: 'downdraft', status: null, color: 0x4fd8b0, how: '위에서 바람이 쿵 내려찍어 납작하게 눌러요' },
-      { id: 'airBomb', name: '응축공기폭탄', tier: 12, el: 'wind', dur: 1.0, mult: 38, targets: 99, shape: 'airBomb', status: null, color: 0x3fe3b8, how: '바람 발바닥을 응축해 쏘면 발바닥 모양으로 터져요' }
+      { id: 'galeSlash', name: '칼바람 일섬', tier: 12, el: 'wind', dur: 0.9, mult: 34, targets: 99, shape: 'galeSlash', status: null, color: 0xc8d8ff, how: '바람결이 지나간 뒤 한꺼번에 베여요' },
+      { id: 'sonicArrow', name: '소닉붐 화살', tier: 12, el: 'wind', dur: 0.9, mult: 72, targets: 1, splash: 0.3, shape: 'sonicArrow', status: null, color: 0xeef2ff, how: '바람 화살이 소닉붐을 남기며 꿰뚫어요' },
+      { id: 'downdraft', name: '짓누르는 바람', tier: 12, el: 'wind', dur: 0.95, mult: 33, targets: 99, shape: 'downdraft', status: null, color: 0xa9c0ff, how: '위에서 바람이 쿵 내려찍어 납작하게 눌러요' },
+      { id: 'airBomb', name: '응축공기폭탄', tier: 12, el: 'wind', dur: 1.0, mult: 38, targets: 99, shape: 'airBomb', status: null, color: 0xb4c8ff, how: '바람 발바닥을 응축해 쏘면 발바닥 모양으로 터져요' }
     ],
     // relics: each copy raises the level; per = bonus per level (fractions, 0.05 = +5%)
     relics: [
