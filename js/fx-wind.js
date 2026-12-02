@@ -115,6 +115,20 @@
     }
     // the thick of the crowd (the rule 하늘 폭포 found, 2026-11-23): the monster with the most others round it, the ones that
     // have arrived counting double, a spot far from the middle of the picture counting for less
+    // how far along d (a screen-plane way) from P the picture reaches on either side: [back (≤ 0), ahead (≥ 0)]
+    function screenSpan(P, d) {
+      function out(s) { var q = P.clone().addScaledVector(d, s).project(sc.camera); return Math.abs(q.x) > 1.05 || Math.abs(q.y) > 1.05; }
+      var a = 0, b = 0;
+      while (a > -30 && !out(a)) a -= 0.25;
+      while (b < 30 && !out(b)) b += 0.25;
+      return [a, b];
+    }
+    // (2026-12-02, 형: 스킬 이상하게 날아가는 것 — at attack speed x2 every monster falls to the first blow and the next ones
+    // walk in from every edge; the pictures stay as they were, only where they go is fixed)
+    // onScreen(m, top): its middle inside the picture, under top (the top bar's lower edge)
+    function onScreen(m, top) { var p = V(m.x, 0.6, m.z).project(sc.camera); return Math.abs(p.x) <= 1 && p.y >= -1 && p.y <= (top === undefined ? 1 : top); }
+    // the monster standing nearest (x, z), within r; null if none
+    function nearLive(x, z, r) { var best = null, bd = r; sc.mobs().forEach(function (m) { if (!m.alive) return; var d = Math.hypot(m.x - x, m.z - z); if (d <= bd) { bd = d; best = m; } }); return best; }
     function crowdCentre(list) {
       var REACH = 2.4, arrived = list.filter(function (m) { return m.arrived; }), cand = arrived.length ? arrived : list;
       function score(m) {
@@ -289,12 +303,14 @@
     S.galeSlash = function (c) {
       var list = c.pool(); if (!list.length) return;
       c.plain = true;
-      var WIND = c.D(0.2), GAP = c.D(0.06), CUT = c.D(0.62);
+      var WIND = c.D(0.2), GAP = c.D(0.06), CUT = c.D(0.68);   // (2026-12-02, 형: 칼날 지나가는 게 빨라서 안 보여 — the blade flies 0.3 s and the cut waits for the last one)
       sc.heroPose('gale', WIND, c.col);
       if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.22, CUT + c.D(0.2));
       var dir = sc.heroState && sc.heroState().faceT < 0 ? -1 : 1, cam = sc.camera;
       // the rows of the crowd as the screen shows them (up to three): each gets one stroke through its middle
-      var rows = [], scr = list.map(function (m) { var p = sc.mobPos(m); return { m: m, p: p, y: p.clone().project(cam).y }; }).sort(function (a, b) { return a.y - b.y; });
+      // only the ones on the picture make the rows (a stroke went through the empty middle between two walking in at the edges)
+      var seen = list.filter(function (m) { return onScreen(m, barLine()); }), byRow = seen.length ? seen : list;
+      var rows = [], scr = byRow.map(function (m) { var p = sc.mobPos(m); return { m: m, p: p, y: p.clone().project(cam).y }; }).sort(function (a, b) { return a.y - b.y; });
       var span = scr[scr.length - 1].y - scr[0].y, nR = span < 0.18 ? 1 : span < 0.45 ? 2 : 3;
       for (var r = 0; r < nR; r++) rows.push(scr.slice(Math.floor(r * scr.length / nR), Math.floor((r + 1) * scr.length / nR)));
       rows = rows.filter(function (g) { return g.length; });
@@ -312,12 +328,16 @@
       var seams = [];
       rows.forEach(function (g, i) {
         after(WIND + GAP * i, function () {
-          var now = g.filter(function (o) { return o.m.alive; }); if (!now.length) return;
-          var P = now.reduce(function (s, o) { return s.add(sc.mobPos(o.m)); }, V(0, 0, 0)).multiplyScalar(1 / now.length);
+          // (its row may have fallen to the skill before it: the stroke still goes where they stood - it was left out)
+          var now = g.filter(function (o) { return o.m.alive; }), from = now.length ? now : g;
+          var P = from.reduce(function (s, o) { return s.add(now.length ? sc.mobPos(o.m) : o.p.clone()); }, V(0, 0, 0)).multiplyScalar(1 / from.length);
           var ang = dir * (0.16 - 0.1 * i), L = 26;
           // the blade: a whole blade of wind (shorter than the screen so its points show) flying across it fast, the cut
           // seam drawn on behind its point and staying
-          var fly = ang + (dir > 0 ? 0 : Math.PI), BL = 4.6, blade = bladeLine(P, fly, BL, 0.95, { bend: 0.3 }), seam = cutLine(P, fly, L, 0.07), tb = 0, FLY = c.D(0.2), A0 = -L / 2 - BL / 2, A1 = L / 2 + BL / 2 + 1.8;
+          var fly = ang + (dir > 0 ? 0 : Math.PI), BL = 4.6, blade = bladeLine(P, fly, BL, 0.95, { bend: 0.3 }), seam = cutLine(P, fly, L, 0.07), tb = 0, FLY = c.D(0.3);
+          // it flies from just outside one edge of the picture to just outside the other (it ran 13 past either edge in 0.2 s, so it
+          // was on the picture for 2-3 frames)
+          var span = screenSpan(P, blade.d), A0 = Math.max(-L / 2, span[0]) - BL / 2, A1 = Math.min(L / 2, span[1]) + BL / 2 + 0.6;
           var ghosts = [bladeLine(P, fly, BL * 0.92, 0.85, { bend: 0.3 }), bladeLine(P, fly, BL * 0.84, 0.75, { bend: 0.3 })], dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
           var wings = [bladeLine(P, fly, BL * 0.55, 0.5, { bend: 0.22 }), bladeLine(P, fly, BL * 0.5, 0.45, { bend: 0.22, flip: true })];
           seams.push({ seam: seam, P: P, ang: ang, rows: now.map(function (o) { return o.m; }) });
@@ -361,7 +381,7 @@
       // 착 — every seam bursts open and every monster is cut at once
       after(CUT, function () {
         var now = c.pool();
-        if (!now.length) { seams.forEach(function (s) { s.seam.kill(); }); c.recover(); return; }
+        if (!now.length) c.recover();   // (nobody left: the cut is drawn all the same - the strokes vanished without it)
         sc.hitStop(0.12); sc.shake(0.65); if (sc.punch) sc.punch(0.12); if (sc.climax) sc.climax(0.4, c.D(0.26));
         seams.forEach(function (s) {
           s.seam.kill();
@@ -529,13 +549,15 @@
       sc.heroPose('bow', DRAW, c.col);
       // drawing the bow: the bow of wind grows in, the string is pulled back to the paw, the arrow nocked and drawn with it,
       // wind gathering into its head
-      var t = 0, drawn = false, tip0 = sc.heroTip(), m0 = first;
-      var ang0 = screenAng(tip0, sc.mobPos(m0)), AL = 1.8, BOW = 1.25, PULL = 0.8;
+      var t = 0, drawn = false, tip0 = sc.heroTip(), m0 = first, last = sc.mobPos(m0).clone();
+      var ang0 = screenAng(tip0, last), AL = 1.8, BOW = 1.25, PULL = 0.8;
       var bow = ornateBow(tip0, ang0, BOW), arrow = arrowShape(tip0.clone(), ang0, AL), ad = arrow.d, strs = bow.ends.map(function () { return liveLine(0.045); });
       tick(function (dt) {
         t += dt; if (drawn) return true;
-        var k = Math.min(1, t / DRAW), m = m0.alive ? m0 : c.pool()[0];
-        if (!m) { drawn = true; arrow.kill(); bow.kill(); strs.forEach(function (q) { q.kill(); }); c.hit(null, 1, 1.6); return true; }   // nobody left to aim at: the blow waits for the next one
+        // the arrow keeps the monster it was drawn at; if that one falls, it still flies to where it stood (it was turned to
+        // whichever monster came first in the list, anywhere, and flew off away from the drawn bow)
+        var k = Math.min(1, t / DRAW), m = m0;
+        if (m0.alive) last.copy(sc.mobPos(m0));
         var g = ease3(Math.min(1, t / (DRAW * 0.5))), pull = PULL * ease(k);
         bow.set(g, t);
         arrow.move(ad.clone().multiplyScalar(-pull), { alpha: g, t: t });
@@ -553,7 +575,7 @@
         return false;
       });
       function loose(m) {
-        var from = sc.heroTip(), to = sc.mobPos(m), d = to.clone().sub(from); d.normalize();
+        var from = tip0.clone(), to = m.alive ? sc.mobPos(m) : last.clone(), d = to.clone().sub(from); d.normalize();
         var end = to.clone().addScaledVector(d, 0.9), ang = screenAng(from, end);
         // the sonic boom round the bow as it goes
         sc.shake(0.2); if (sc.punch) sc.punch(0.05); sc.hitStop(0.03);
@@ -579,24 +601,26 @@
           if (Math.random() < 0.8) { var gp = V(P.x, 0.06, P.z), sdv = V(-d.z, 0, d.x).multiplyScalar(rr(1.3, 3.0) * (Math.random() < 0.5 ? -1 : 1));
             E({ sys: 'norm', pos: gp, vel: sdv.add(V(0, rr(0.3, 0.9), 0)), frame: 'smoke', color: dustC, size: [0.25, 0.7], ease: 1, life: 0.35, drag: 3, alpha: 0.45 }); }
           if (k < 1) return false;
-          fa.kill(); land(m, d); return true;
+          fa.kill(); land(m, d, to); return true;
         });
       }
-      function land(m0, d) {
+      function land(m0, d, at) {
         var tgt = m0.alive ? m0 : null;
-        // through it: a held beat and a flash
+        // through it: a held beat and a flash (where it stood, if it has fallen)
         sc.hitStop(0.08); sc.shake(0.25);
-        if (tgt) { var p0 = sc.mobPos(tgt); E({ sys: 'norm', pos: p0, frame: 'star', color: [WHITE, PALE], size: [0.6, 1.8], ease: 1, life: 0.12, spin: 4, alpha: 1 }); ringAt(p0.clone(), d, 0.15, 0.9, c.D(0.14), WHITE); }
+        var p0 = tgt ? sc.mobPos(tgt) : at.clone(); { E({ sys: 'norm', pos: p0, frame: 'star', color: [WHITE, PALE], size: [0.6, 1.8], ease: 1, life: 0.12, spin: 4, alpha: 1 }); ringAt(p0.clone(), d, 0.15, 0.9, c.D(0.14), WHITE); }
         after(HOLD, function () {
           var m = tgt && tgt.alive ? tgt : null;
           // 펑 — the air bursts
           sc.shake(0.5); if (sc.punch) sc.punch(0.1); sc.hitStop(0.06);
           // (its monster fell while it flew: the fallen one is handed over, so the blow goes to the one standing nearest it —
           // a bare null would share the cast's one carried blow with every other arrow whose monster fell)
-          c.hit(m || m0, 1, 2.2);
-          if (!m) return;
-          var p = sc.mobPos(m), ax = V(1, 0, 0).applyQuaternion(sc.camera.quaternion), ay = V(0, 1, 0).applyQuaternion(sc.camera.quaternion), toCam = sc.camera.position.clone().sub(p).normalize();
-          windHit(m, 1.6);
+          // its monster fell: the blow goes to one standing close by the burst, else it waits for the next monster (it went
+          // to the nearest one anywhere on the field); the burst shows where the arrow struck either way
+          var got = m || nearLive(p0.x, p0.z, SPLASH_R * 1.4);
+          if (got) { c.hit(got, 1, 2.2); if (!m) windHit(got, 1.3); } else c.recover();
+          var p = m ? sc.mobPos(m) : p0.clone(), ax = V(1, 0, 0).applyQuaternion(sc.camera.quaternion), ay = V(0, 1, 0).applyQuaternion(sc.camera.quaternion), toCam = sc.camera.position.clone().sub(p).normalize();
+          if (m) windHit(m, 1.6);
           ringAt(p.clone(), toCam, 0.3, 1.9, c.D(0.26), WHITE);
           ringAt(p.clone(), toCam, 0.15, 1.2, c.D(0.2), PALE);
           for (var q = 0, RN = N(10, c); q < RN; q++) { var ra = q / RN * 6.283 + rr(-0.15, 0.15), rv = ax.clone().multiplyScalar(Math.cos(ra)).addScaledVector(ay, Math.sin(ra)).multiplyScalar(rr(8, 12));
@@ -604,8 +628,8 @@
           for (var s2 = 0; s2 < N(10, c); s2++) { var sv = V(rr(-5, 5), rr(1, 5), rr(-2, 2));
             E({ sys: 'norm', pos: p.clone(), vel: sv, frame: 'shard', color: WHITE, size: [0.28, 0.08], life: rr(0.2, 0.3), drag: 2, spin: rr(-14, 14), alpha: 0.95 }); }
           for (var g2 = 0; g2 < N(12, c); g2++) E({ sys: 'norm', pos: p.clone().add(V(rr(-0.8, 0.8), rr(0, 1.2), 0)), vel: V(rr(-0.3, 0.3), rr(-1.2, -0.4), 0), frame: g2 % 3 ? 'star' : 'dot', color: [pick(SPARK), WHITE], size: [rr(0.12, 0.22), 0.04], life: rr(0.5, 0.8), delay: rr(0, 0.1), spin: rr(-6, 6), alpha: 0.95 });
-          airRing(V(m.x, 0, m.z), 0.3, SPLASH_R, c.D(0.26), PALE, 0.5);
-          c.splash(m, SPLASH_R, 0.9);
+          airRing(V(p.x, 0, p.z), 0.3, SPLASH_R, c.D(0.26), PALE, 0.5);
+          if (m) c.splash(m, SPLASH_R, 0.9);
         });
       }
     };
@@ -679,7 +703,11 @@
       c.plain = true;
       sc.heroPose('raise', c.D(0.2), c.col);
       if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.18, c.D(1.1));
-      var cm = crowdCentre(list), cam = sc.camera;
+      // the gate over the thick of the monsters on the picture, drawn no further out than about a third of the way toward an
+      // edge (it opened over one walking in at the edge, cut off and high)
+      var cam = sc.camera, seenD = list.filter(function (m) { return onScreen(m, barLine()); }), cm0 = crowdCentre(seenD.length ? seenD : list), H1 = sc.heroState ? sc.heroState() : null;
+      var cm = { x: cm0.x, z: cm0.z };
+      for (var pk = 0; pk < 12 && H1 && Math.abs(V(cm.x, 0, cm.z).project(cam).x) > 0.3; pk++) { cm.x += (H1.x - cm.x) * 0.25; cm.z += (H1.z - cm.z) * 0.25; }
       // the gate's height: over the crowd, kept below the top bar of the screen (as 하늘 폭포 does) — and the whole disc too,
       // not only its middle: held sideways the screen is short and the bar takes much more of it, so there the gate comes
       // lower (2026-11-26, 가로 화면에서 문 가운데가 「3-8」 칸 뒤에 가려지고 위가 잘림). Upright it comes out as before (the
@@ -688,7 +716,7 @@
       // sideways (LAND) the gate starts a little smaller, 2.1 against 2.6 upright — there the whole picture is drawn about
       // twice as big, and at 2.6 it took more than half the height of the screen (2026-11-26 3rd, 형: 문 조금 작게)
       var LAND = !!(CW.isLand && CW.isLand());
-      var SKY = 6 * Math.max(0.45, Math.min(1, (Math.min(0.42, line) - floorY) / Math.max(0.1, maxY - floorY))), GR = LAND ? 2.1 : 2.6, SH = 0;
+      var SKY = 6 * Math.max(0.45, Math.min(1, (Math.min(LAND ? 0.42 : 0.3, line) - floorY) / Math.max(0.1, maxY - floorY))), GR = LAND ? 2.1 : 2.6, SH = 0;
       // first lower (never down among their heads); then, at that size, slide it toward the viewer (SH) — still over the
       // crowd, just in front of its middle, so it comes lower on the screen; only if that is still not enough, smaller
       // (2026-11-26 2nd, 형: 가로 문 더 크게 — sideways the crowd sits right under the bar, and shrinking it made the gate
@@ -745,7 +773,9 @@
       after(c.D(1.1), function () { c.recover(); });
       function drop(m, last) {
         if (!m.alive || hit.indexOf(m) >= 0) return;
-        var p = sc.mobPos(m), sz = m.boss ? 1.5 : 1, G = V(m.x, 0, m.z), FALL = c.D(0.12), tf = 0, landed = false;
+        // one off the picture (still walking in) is struck when its spear would land, with no spear crossing the screen to it
+        if (!onScreen(m)) { after(c.D(0.22), function () { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); } }); return; }
+        var p = sc.mobPos(m), sz = m.boss ? 1.5 : 1, G = V(m.x, 0, m.z), FALL = c.D(0.22), tf = 0, landed = false;   // (2026-12-02, 형: 위에서 떨어지는 게 빨라서 안 보여 — 0.12 → 0.22 s)
         // where it leaves the gate: over the monster, drawn in toward the gate's middle
         var ox = (m.x - GC.x) * 0.55, oz = (m.z - GC.z) * 0.55, ol = Math.hypot(ox, oz / 0.85), lim = GR * 0.8;
         if (ol > lim) { ox *= lim / ol; oz *= lim / ol; }
@@ -785,7 +815,7 @@
           // it stands in the ground a moment and breaks into glitter
           var stand = 0, gone = false;
           tick(function (dt2) {
-            stand += dt2; var f = Math.min(1, stand / c.D(0.14)); spear.move(off, tf + stand, 1 - f * f, CLIP);
+            stand += dt2; var f = Math.min(1, stand / c.D(0.26)); spear.move(off, tf + stand, 1 - f * f, CLIP);
             if (f < 1) return false;
             if (!gone) { gone = true; var a0 = spear.tailAt(), a1 = spear.tipAt();
               for (var g = 0; g < N(6, c); g++) E({ sys: 'norm', pos: a0.clone().lerp(a1, Math.random()), vel: V(rr(-0.8, 0.8), rr(0.2, 1.2), 0), frame: g % 2 ? 'star' : 'dot', color: [pick(SPARK), WHITE], size: [0.14, 0.03], life: rr(0.3, 0.5), spin: rr(-8, 8), alpha: 0.95 });
@@ -796,7 +826,9 @@
         });
         // 쿵 — squashed flat, the ground rings out
         function thud() {
-          if (!m.alive) { c.hit(m, 1, 1.2); return; }
+          // its monster fell while the spear came down: the blow goes to one standing right by where it lands, if any (it went
+          // to the nearest one anywhere on the field)
+          if (!m.alive) { var nb = nearLive(G.x, G.z, 2.0); if (nb && hit.indexOf(nb) < 0) { hit.push(nb); c.hit(nb, 1, 1.2); windHit(nb); } return; }
           hit.push(m); c.hit(m, 1, last ? 2.0 : 1.5); windHit(m, 1.2);
           var gd = m.group && m.group.userData; if (gd && gd.sq) gd.sq.v -= m.boss ? 4.5 : 9;
           if (last) { sc.hitStop(0.1); sc.shake(0.6); if (sc.punch) sc.punch(0.12); if (sc.climax) sc.climax(0.4, c.D(0.24)); shutGate(); }
@@ -836,7 +868,8 @@
       if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.2, c.D(1.3));
       var S0 = Math.min(1.6, c.s) * 0.6;   // the gathered paw's half-width
       var GROW = c.D(0.28), SHRINK = c.D(0.27), FLY = c.D(0.15), T1 = GROW, T2 = GROW + SHRINK, T3 = T2 + FLY;
-      var tip = sc.heroTip(), aim = crowdCentre(list), dir = V(aim.x - tip.x, 0, aim.z - tip.z);
+      var seenA = list.filter(function (m) { return onScreen(m, barLine()); });
+      var tip = sc.heroTip(), aim = crowdCentre(seenA.length ? seenA : list), aimX = aim.x, aimZ = aim.z, dir = V(aim.x - tip.x, 0, aim.z - tip.z);
       if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1); dir.normalize();
       var home = V(tip.x + dir.x * 0.5, tip.y + 1.5, tip.z + dir.z * 0.5);
       var paw = pawPlane(false, 6.5), t = 0, ball = new T.Vector3(), G = null, landed = false, ringT = 0;
@@ -877,7 +910,11 @@
         }
         if (!G) {
           // squeezed into a ball of light: it blinks once and is shot at the thick of the crowd as it stands now
-          var now = c.pool(), gm = now.length ? crowdCentre(now) : aim; G = V(gm.x, 0, gm.z);
+          // shot where it was aimed: that monster as it stands now, or if it fell, the ones on the picture close round where it
+          // stood, or that spot (it was aimed again at whatever was left anywhere on the field)
+          if (aim.alive) { aimX = aim.x; aimZ = aim.z; }
+          var near = aim.alive ? [] : c.pool().filter(function (m) { return onScreen(m) && Math.hypot(m.x - aimX, (m.z - aimZ) / 0.8) <= 2.5; });
+          var gm = aim.alive ? aim : near.length ? crowdCentre(near) : { x: aimX, z: aimZ }; G = V(gm.x, 0, gm.z);
           paw.kill(); sc.shake(0.18); sc.hitStop(0.04);
           E({ sys: 'norm', pos: home.clone(), frame: 'glow', color: PALE, size: [0.9, 0.3], ease: 1, life: 0.12, alpha: 0.8 });
           E({ sys: 'norm', pos: home.clone(), frame: 'star', color: [WHITE, PALE], size: [1.4, 0.2], ease: 1, life: 0.12, spin: 6, alpha: 1 });
@@ -909,8 +946,8 @@
         });
       }
       function boom(G) {
+        // (with nobody left it bursts all the same - the paw vanished without bursting - and the rings hand the blow on)
         var now = c.pool();
-        if (!now.length) { c.recover(); return; }
         // the paw covers the crowd round where it landed (the ones further off are struck by the rings of air)
         var R = 1.5; now.forEach(function (m) { var dd = Math.hypot(m.x - G.x, (m.z - G.z) / 0.8); if (dd < 3.2) R = Math.max(R, dd + 0.7); });
         R = Math.min(R, 3.0);
