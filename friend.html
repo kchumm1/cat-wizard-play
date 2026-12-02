@@ -4051,7 +4051,7 @@ html.cw-calm #killBar.loop + #killBarFx,html.cw-calm #surgeGauge.full i::after,h
       <div id="bossbox"><div class="boss-top"><span id="bossName">보스</span><span id="bossTime">30.0초</span></div><div class="bossrow"><div class="bar"><i id="bossHp"></i></div><b id="bossPct">100%</b></div></div>
       <div id="bossActions" hidden><small id="bossHint" hidden></small><button id="retry">보스 도전</button><button id="lastBossResult" hidden>지난 결과</button></div>
     </div>
-    <div id="quick" aria-label="바로가기"><button data-quick="event" class="qev"><i></i><span>이벤트</span></button><button data-quick="pet"><i></i><span>펫</span></button><button data-quick="goals"><i></i><span>미션</span></button><button data-quick="dex"><i></i><span>도감</span></button><button data-quick="chest"><i></i><span>가방</span></button><button data-quick="mail"><i></i><span>우편함</span></button><button data-quick="notice"><i></i><span>공지</span></button><button data-quick="idle"><i></i><span>방치</span></button></div>
+    <div id="quick" aria-label="바로가기"><button data-quick="event" class="qev"><i></i><span>이벤트</span></button><button data-quick="winter" class="qev" hidden><i></i><span>눈꽃</span></button><button data-quick="pet"><i></i><span>펫</span></button><button data-quick="goals"><i></i><span>미션</span></button><button data-quick="dex"><i></i><span>도감</span></button><button data-quick="chest"><i></i><span>가방</span></button><button data-quick="mail"><i></i><span>우편함</span></button><button data-quick="notice"><i></i><span>공지</span></button><button data-quick="idle"><i></i><span>방치</span></button></div>
     <div id="banner"></div>
     <div id="dunHud"></div>
     <div id="gainlog" aria-live="off"></div>
@@ -4139,6 +4139,7 @@ html.shortv #sheet,html.shortv #sheet.tall{height:calc(100% - var(--tabh) - 108p
 <script src="js/packs.js"></script>
 <script src="js/pack-cal.js"></script>
 <script src="js/open-event.js"></script>
+<script src="js/winter-event.js"></script>
 <script src="js/state.js"></script>
 <script src="js/bestiary.js"></script>
 <script src="js/rig-bodies.js"></script>
@@ -4212,6 +4213,7 @@ html.shortv #sheet,html.shortv #sheet.tall{height:calc(100% - var(--tabh) - 108p
 <script src="js/rank-ui.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/event-ui.js"></script>
+<script src="js/winter-ui.js"></script>
 <script src="js/wallet-fields.js"></script>
 <script src="js/wallet-actions.js"></script>
 <script src="js/wallet-rules.js"></script>

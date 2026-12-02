@@ -112,6 +112,8 @@
     if (kind === 'gold') return '<img src="' + a + 'ic-gold.webp" alt="" draggable="false">';
     if (kind === 'gem') return '<img src="' + a + 'ic-gem.webp" alt="" draggable="false">';
     if (kind === 'rune') return '<img src="' + a + 'ic-rune.webp" alt="" draggable="false">';
+    // 겨울 이벤트 눈송이 (2026-12-02): GPT A3 그림(ic-snow)이 오기 전까지 룬 가루 그림을 빌려 씀 (js/winter-ui.js CW.WE_ART와 같은 이름)
+    if (kind === 'snow') return '<img src="' + a + ((CW.WE_ART && CW.WE_ART.snow) || 'ic-rune-dust') + '.webp" alt="" draggable="false">';
     return (CW.giveIco && CW.giveIco(kind)) || '';
   }
   var GLOW = { gold: 'rgba(255,214,110,.8)', gem: 'rgba(140,220,255,.8)', mana: 'rgba(140,200,255,.8)', runeStone: 'rgba(200,160,255,.8)', rune: 'rgba(200,160,255,.8)' };

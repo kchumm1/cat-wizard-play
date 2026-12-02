@@ -132,7 +132,7 @@
     box.className = 'pphatch on odds';
     box.innerHTML = '<div class="phres oddsbox"><h3>알 부화 확률</h3><p>전직 차수가 오를수록 좋은 펫이 잘 나와요 · 지금 ' + (s.tier || 1) + '차</p><table>' +
       w.map(function (x, g) {
-        var list = DATA.pets.filter(function (p) { return p.grade === g; }), each = x / sum * 100 / list.length;
+        var list = CW.petHatchPool(g), each = x / sum * 100 / list.length;   // 한정 펫(겨울 순록)은 알에서 안 나옴 (2026-12-02)
         return '<tr class="g' + g + '"><th>' + GRADE[g] + '</th><td>' + (x / sum * 100).toFixed(1) + '%</td><td>' + list.map(function (p) { return esc(p.short); }).join(' · ') + '<small>각 ' + each.toFixed(2) + '%</small></td></tr>';
       }).join('') + '</table><div class="phbtns"><button class="pri" data-ph="ok">확인</button></div></div>';
   }

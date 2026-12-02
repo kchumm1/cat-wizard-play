@@ -260,7 +260,9 @@
     tb01: ['탑지기 거대 골렘', 'stand', 0, 'stomp'], tb02: ['화염 도깨비 왕', 'stand', 0, 'walk'], tb03: ['부엉이 대마법사', 'stand', 0, 'walk'],
     tb04: ['쌍검 기사 고양이', 'stand', 0, 'walk'], tb05: ['시간 거미 여왕', 'spider', 0, 'skitter'],
     tg01: ['별을 삼킨 탑의 용', 'fly', 1, 'float'], tg02: ['그림자 마왕 고양이', 'sitTail', 0, 'float'], tg03: ['달빛 날개 대천사 기사', 'stand', 1, 'float'],
-    tg04: ['수정 몸 고대 거인', 'stand', 0, 'stomp'], tg05: ['천 개의 눈 문지기', 'octo', 0, 'float']
+    tg04: ['수정 몸 고대 거인', 'stand', 0, 'stomp'], tg05: ['천 개의 눈 문지기', 'octo', 0, 'float'],
+    // 겨울 이벤트 보스 (2026-12-02, 형 GPT 그림 B2, tools/cut-winter-art.py): 눈 덩이 몸이라 다리 없이 팔·머리·망토만 움직임
+    xmasBoss: ['눈보라 대왕 눈사람', 'stand', 0, 'stomp']
   };
   var info = {};
   Object.keys(MOBS).forEach(function (id) { var m = MOBS[id]; info[id] = { name: m[0], gait: m[1], body: m[2] }; });

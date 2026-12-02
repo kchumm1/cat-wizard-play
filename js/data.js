@@ -208,7 +208,13 @@
       { id: 'doomNight', name: '밤하늘 수정 마녀', desc: '은빛 거미줄 수정과 별이 박힌 검은 마녀 망토', art: 'cos17', outfit: { h: 240, s: 0.5, v: 0.45 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
         fx: { col: 0xb4b0ff, col2: 0xeef0ff, aura: 0.3, glow: 0.1, parts: 'stars', rate: 2.4, sheen: { rim: 0.45, sweep: 0.75, glint: 1.20, period: 4.6 } } },
       { id: 'doomClock', name: '시계태엽 가면 백작', desc: '호박빛 시계 지팡이와 비취 보석의 태엽 백작 옷', art: 'cos18', outfit: { h: 168, s: 0.7, v: 0.45 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
-        fx: { col: 0xffb24a, col2: 0x6af0c0, aura: 0.3, glow: 0.1, parts: 'tick', rate: 2.6, sheen: { rim: 0.38, sweep: 0.83, glint: 0.96, period: 3.0 } } }
+        fx: { col: 0xffb24a, col2: 0x6af0c0, aura: 0.3, glow: 0.1, parts: 'tick', rate: 2.6, sheen: { rim: 0.38, sweep: 0.83, glint: 0.96, period: 3.0 } } },
+      // 겨울 이벤트 한정 (2026-12-02, js/winter-event.js 눈송이 상점에서만 — 가격 없음, 다이아로 못 삼). 멸망 자리(grade 10)·강화는 멸망과
+      // 같지만 능력 줄(per)은 0: 「눈꽃의 가호」 = 모든 피해에 따로 곱하는 배율 1 + base + perLv × (Lv - 1) (js/costume.js costumeWinterMul,
+      // economy.js hitParts의 situ). 그림: 형 GPT D1·D2 (tools/cut-winter-art.py → art/cos29·cos29-v0~v3·cos-winterNoel).
+      { id: 'winterNoel', name: '성야의 파수꾼', desc: '별 왕관과 전나무 망토를 두르고 작은 트리 등불을 든 성탄 밤의 파수꾼', art: 'cos29', outfit: { h: 140, s: 0.6, v: 0.45 }, grade: 10, stat: 'finalPct', per: 0,
+        event: 'winter1', winter: { base: 0.03, perLv: 0.00245 },
+        fx: { col: 0xffd879, col2: 0xcfe6ff, aura: 0.3, glow: 0.1, parts: 'stars', rate: 2.4, sheen: { rim: 0.45, sweep: 0.85, glint: 1.10, period: 3.8 } } }
     ],
     // enhance with diamonds: cost = upBase × upGrowth^grade × (1 + lv × upLv); a star every starEvery levels (+starBonus each);
     // 멸망 외형 (2026-11-23, 형: 외형만·다이아로 사기·3만): 능력치도 수집 보너스도 없이 모습과 발동 효과만. 산 것은 코스튬과 같은 칸
@@ -624,7 +630,9 @@
     petGroups: [
       // fam: the skill family of the group (docs/펫기술-업적-GPT-문구.md 1장): 응원 · 묶기 · 한 방 · 번개 · 별비
       { id: 'forest', name: '숲', tint: '#dbe5cf', fam: 'cheer' }, { id: 'sea', name: '바다', tint: '#cfe4e9', fam: 'bubble' }, { id: 'fire', name: '불꽃', tint: '#f2dfcf', fam: 'flame' },
-      { id: 'sky', name: '하늘', tint: '#d8e2f2', fam: 'bolt' }, { id: 'star', name: '별빛', tint: '#e3d8f1', fam: 'star' }
+      { id: 'sky', name: '하늘', tint: '#d8e2f2', fam: 'bolt' }, { id: 'star', name: '별빛', tint: '#e3d8f1', fam: 'star' },
+      // 겨울 한정 (2026-12-02, 겨울 이벤트 눈송이 상점에서만): limited 묶음은 도감 수·세트·전부 모으기·부화에 안 셈 (js/pets.js)
+      { id: 'winter', name: '겨울 한정', tint: '#dbe8f4', fam: 'snow', limited: true }
     ],
     pets: [
       { id: 'quokka', name: '클로버 쿼카', short: '쿼카', group: 'forest', grade: 0, art: 'pet-quokka', skill: '행운 클로버' },
@@ -646,7 +654,9 @@
       { id: 'guinea', name: '별사탕 기니피그', short: '기니피그', group: 'star', grade: 0, art: 'pet-guinea', skill: '별사탕 비' },
       { id: 'koala', name: '달빛 코알라', short: '코알라', group: 'star', grade: 1, art: 'pet-koala', skill: '달빛 가루' },
       { id: 'haetae', name: '은하 아기 해태', short: '아기 해태', group: 'star', grade: 2, art: 'pet-haetae', skill: '별 구슬 비' },
-      { id: 'nebulahaetae', name: '성운의 대해태', short: '대해태', group: 'star', grade: 3, art: 'pet-nebula-haetae', skill: '성운 강림' }
+      { id: 'nebulahaetae', name: '성운의 대해태', short: '대해태', group: 'star', grade: 3, art: 'pet-nebula-haetae', skill: '성운 강림' },
+      // 겨울 이벤트 한정 (2026-12-02): 전설로 치고 장착 효과 equipMul배(1.3), 알에서 안 나옴. 그림: 형 GPT C1 (tools/cut-winter-art.py)
+      { id: 'reindeer', name: '눈꽃 순록', short: '순록', group: 'winter', grade: 3, art: 'pet-reindeer', skill: '눈꽃 축복', limited: true, equipMul: 1.3 }
     ],
     // setBonus: each full group claimed in the codex (펫의 힘, multiplied apart like a potion — 형 결정 6-0); allBonus: all 20
     // eggs: about one per 15 minutes of hunting (a chance every frame, dt / eggEverySec), 10% a boss, one sure from a
@@ -666,10 +676,14 @@
       // by grade (일반 · 희귀 · 영웅 · 전설), then +0.5% a level and +10% a star like the old 세기 (powLv, powStar)
       buff: { cheer: { stat: 'surge', label: '폭주 충전', val: [0.4, 0.6, 0.9, 1.5] }, bubble: { stat: 'boss', label: '보스 피해', val: [0.12, 0.18, 0.27, 0.45] },
         flame: { stat: 'all', label: '모든 피해', val: [0.1, 0.15, 0.22, 0.35] }, bolt: { stat: 'crit', label: '치명타 피해', val: [0.12, 0.18, 0.27, 0.45] },
-        star: { stat: 'gold', label: '골드 획득', val: [0.15, 0.25, 0.4, 0.7] } },
+        star: { stat: 'gold', label: '골드 획득', val: [0.15, 0.25, 0.4, 0.7] },
+        // 겨울 한정 눈꽃 축복 (2026-12-02): 보스 피해(val)와 모든 피해(val2)를 같이 — 전설 버프 각각의 65%, 합쳐 전설 하나의 약 1.1~1.2배
+        snow: { stat: 'bossAll', label: '보스·모든 피해', val: [0.13, 0.19, 0.29, 0.3], val2: [0.1, 0.15, 0.22, 0.23] } },
       buffSecs: [6, 7, 8, 9], buffSecStar: 0.5, upGap: 1.6 },   // upGap (2026-12-02): 재사용 ≥ 지속 × 1.6
     // 성장 예산표 (2026-12-02): 다 모아 다 키워도 펫의 힘 ×2 이하 (예전 ×3.6)
-    petConf: { maxStar: 5, setBonus: 0.03, allBonus: 0.05, dexFood: 20,
+    // maxMul (2026-12-02 겨울 이벤트 합치기): 펫의 힘은 무슨 펫을 모아도 ×2에서 멈춤 — 성장 예산표 「×2 이하」를 한정 순록(전설 × 1.3)이
+    // 들어와도 지키게. 다 모아 다 키운 끝에서만 걸리고, 그 전에는 순록이 그대로 더 셈
+    petConf: { maxStar: 5, setBonus: 0.03, allBonus: 0.05, dexFood: 20, maxMul: 2,
       eggEverySec: 900, bossEggChance: 0.10, regionBossEggs: 1, foodPerWave: 1, foodBoss: 30, foodRegionBoss: 120,
       gradeEarly: [70, 25, 5, 0], gradeLate: [45, 30, 18, 7], lateTier: 11,
       lvBase: 30, lvPerStar: 10, levelFood: 8, levelGrowth: 1.1, gradeFood: [1, 1.3, 1.7, 2.4], fragFood: 50,

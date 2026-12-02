@@ -44,14 +44,19 @@
   }
   function petSeen(state, id) { delete petBox(state).fresh[id]; }
   function petHasFresh(state) { var f = petBox(state).fresh; for (var k in f) if (f[k] && BY[k]) return true; return false; }
+  // 한정 펫·묶음 (겨울 이벤트, 2026-12-02: limited): 도감 수·세트·전부 모으기·부화에 안 셈 — 놓친 사람도 도감을 다 채울 수 있게
+  function normalGroups() { return DATA.petGroups.filter(function (g) { return !g.limited; }); }
+  function normalPets() { return DATA.pets.filter(function (p) { return !p.limited; }); }
+  function petHatchPool(grade) { return normalPets().filter(function (p) { return p.grade === grade; }); }
   function petDex(state) {
     var b = petBox(state), have = 0;
-    var groups = DATA.petGroups.map(function (g) {
+    var groups = normalGroups().map(function (g) {
       var list = petsInGroup(g.id), n = list.filter(function (p) { return !!b.owned[p.id]; }).length;
       have += n;
       return { id: g.id, name: g.name, have: n, total: list.length, done: n === list.length, claimed: !!b.sets[g.id] };
     });
-    return { have: have, total: DATA.pets.length, groups: groups };
+    var limited = DATA.pets.filter(function (p) { return p.limited; }).map(function (p) { return { id: p.id, have: !!b.owned[p.id] }; });
+    return { have: have, total: normalPets().length, groups: groups, limited: limited };
   }
   function petClaimSet(state, gid) {
     var b = petBox(state), g = petDex(state).groups.filter(function (x) { return x.id === gid; })[0];
@@ -84,16 +89,16 @@
   function petWear(state, id) { var b = petBox(state); if (!b.owned[id]) return false; b.worn = id; return true; }
   function petEquipBonus(id, o) {
     var p = BY[id]; if (!p || !o) return 0;
-    return C.equip[p.grade] * (1 + C.perLevel * ((o.lv || 1) - 1)) * (1 + C.perStar * ((o.star || 1) - 1));
+    return C.equip[p.grade] * (p.equipMul || 1) * (1 + C.perLevel * ((o.lv || 1) - 1)) * (1 + C.perStar * ((o.star || 1) - 1));
   }
   function petOwnedBonus(id, o) { return petEquipBonus(id, o) * C.ownedFrac; }
   // 펫의 힘: the codex sets, the worn pet's equip effect and every other pet's owned effect, added into one multiplier
   // that is then multiplied apart from every other % (economy.js hitDamage)
   function petMul(state) {
     var b = petBox(state), n = 0, sum = 0;
-    DATA.petGroups.forEach(function (g) { if (b.sets[g.id]) n++; });
+    normalGroups().forEach(function (g) { if (b.sets[g.id]) n++; });
     for (var id in b.owned) if (BY[id]) sum += id === b.worn ? petEquipBonus(id, b.owned[id]) : petOwnedBonus(id, b.owned[id]);
-    return 1 + C.setBonus * n + (b.all ? C.allBonus : 0) + sum;
+    return Math.min(C.maxMul || Infinity, 1 + C.setBonus * n + (b.all ? C.allBonus : 0) + sum);   // maxMul: 성장 예산표 ×2
   }
   function petGradeWeights(state) {
     var t = Math.max(0, Math.min(1, ((state.tier || 1) - 1) / (C.lateTier - 1)));
@@ -108,7 +113,7 @@
   function petHatch(state, rng, now) {
     var b = petBox(state); if (b.eggs < 1) return null;
     rng = rng || Math.random;
-    var grade = pickIndex(petGradeWeights(state), rng), list = DATA.pets.filter(function (p) { return p.grade === grade; });
+    var grade = pickIndex(petGradeWeights(state), rng), list = petHatchPool(grade);
     var p = list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
     b.eggs -= 1;
     return { id: p.id, grade: grade, kind: petAdd(state, p.id, now) };
@@ -157,12 +162,16 @@
   // { id, fam, name, icon, big, stat, label, val (0.15 = +15%), secs } or null when the pet is not owned
   function petBuffOf(state, id) {
     var k = petSkillOf(id), o = k && petBox(state).owned[id], B = SK.buff && SK.buff[k && k.fam]; if (!o || !B) return null;
-    var val = B.val[k.grade] * (1 + SK.powLv * (o.lv - 1)) * (1 + SK.powStar * (o.star - 1));
-    return { id: id, fam: k.fam, name: k.name, icon: k.icon, big: k.big, stat: B.stat, label: B.label,
+    var grow = (1 + SK.powLv * (o.lv - 1)) * (1 + SK.powStar * (o.star - 1)), val = B.val[k.grade] * grow;
+    var out = { id: id, fam: k.fam, name: k.name, icon: k.icon, big: k.big, stat: B.stat, label: B.label,
       val: Math.round(val * 10000) / 10000, secs: SK.buffSecs[k.grade] + SK.buffSecStar * (o.star - 1) };
+    if (B.val2) out.val2 = Math.round(B.val2[k.grade] * grow * 10000) / 10000;   // 눈꽃 축복 (겨울 한정): 보스 피해 + 모든 피해
+    return out;
   }
   // '+15%' (one decimal under 10%)
   function petBuffPct(v) { var p = v * 100; return '+' + (p >= 10 ? Math.round(p) : Math.round(p * 10) / 10) + '%'; }
+  // 버프 한 줄 (2026-12-02): 눈꽃 축복(겨울 한정)은 두 효과를 다 적음
+  function petBuffText(b) { if (!b) return ''; return b.stat === 'bossAll' ? '보스 피해 ' + petBuffPct(b.val) + ' · 모든 피해 ' + petBuffPct(b.val2 || 0) : b.label + ' ' + petBuffPct(b.val); }
   // the buff on the hero's numbers (js/main.js after every CW.stats): multiplied on top, like a potion
   function petBuffApply(st, b) {
     if (!st || !b || !(b.val > 0)) return st;
@@ -174,6 +183,7 @@
     }
     else if (b.stat === 'boss') st.bossDmg = (st.bossDmg || 1) * m;
     else if (b.stat === 'all') st.finalMul = (st.finalMul || 1) * m;
+    else if (b.stat === 'bossAll') { st.bossDmg = (st.bossDmg || 1) * m; st.finalMul = (st.finalMul || 1) * (1 + (b.val2 || 0)); }
     else if (b.stat === 'gold') st.goldMul = (st.goldMul || 1) * m;
     else if (b.stat === 'crit') (DATA.critTiers || []).forEach(function (t) { if (st[t.dmg] > 0) st[t.dmg] *= m; });
     return st;
@@ -184,14 +194,14 @@
   function petSkillLine(state, id) {
     var t = petSkillEvery(state, id), b = t && petBuffOf(state, id); if (!b) return null;
     // 버프로 바뀐 뒤 (2026-11-23): 무엇이 얼마나 · 몇 초 동안 (피해 숫자 줄은 없음)
-    return { name: b.name, every: String(Math.round(t * 10) / 10) + '초마다', what: b.label + ' ' + petBuffPct(b.val),
+    return { name: b.name, every: String(Math.round(t * 10) / 10) + '초마다', what: petBuffText(b),
       note: String(Math.round(b.secs * 10) / 10) + '초 동안 버프', hit: null, icon: b.icon };
   }
 
 
-  return { petBox: petBox, petBuffOf: petBuffOf, petBuffPct: petBuffPct, petBuffApply: petBuffApply, petSkillPower: petSkillPower, petSkillLine: petSkillLine, petSkillOf: petSkillOf, petSkillEvery: petSkillEvery, petById: petById, petGroupOf: petGroupOf, petsInGroup: petsInGroup, petAdd: petAdd, petSeen: petSeen,
+  return { petBox: petBox, petBuffOf: petBuffOf, petBuffPct: petBuffPct, petBuffText: petBuffText, petBuffApply: petBuffApply, petSkillPower: petSkillPower, petSkillLine: petSkillLine, petSkillOf: petSkillOf, petSkillEvery: petSkillEvery, petById: petById, petGroupOf: petGroupOf, petsInGroup: petsInGroup, petAdd: petAdd, petSeen: petSeen,
     petHasFresh: petHasFresh, petDex: petDex, petClaimSet: petClaimSet, petClaimAll: petClaimAll, petMul: petMul,
     petLvCap: petLvCap, petLvCost: petLvCost, petLevelUp: petLevelUp, petStarCost: petStarCost, petStarUp: petStarUp, petWear: petWear,
-    petEquipBonus: petEquipBonus, petOwnedBonus: petOwnedBonus, petGradeWeights: petGradeWeights, petHatch: petHatch,
+    petEquipBonus: petEquipBonus, petOwnedBonus: petOwnedBonus, petGradeWeights: petGradeWeights, petHatch: petHatch, petHatchPool: petHatchPool,
     petHatchAll: petHatchAll, petEggRoll: petEggRoll, petBossDrop: petBossDrop, petFoodWave: petFoodWave };
 });

@@ -9,7 +9,8 @@
 (function (root) {
   var CW = root.CW = root.CW || {};
   // a family's two colours: its light, and the picture's second colour (sparks, the coming and going edge)
-  var COLS = { cheer: [0x8fe07a, 0xff9cc8], bubble: [0x6fd0ff, 0xffd75a], flame: [0xff7a2a, 0xffd060], bolt: [0xb48cff, 0xffe066], star: [0xc58aff, 0xff9ae0] };
+  var COLS = { cheer: [0x8fe07a, 0xff9cc8], bubble: [0x6fd0ff, 0xffd75a], flame: [0xff7a2a, 0xffd060], bolt: [0xb48cff, 0xffe066], star: [0xc58aff, 0xff9ae0],
+    snow: [0x9fd8ff, 0xf3dfb0] };   // 겨울 한정 눈꽃 축복 (2026-12-02): 얼음 하늘색 + 샴페인 골드
   var IN = 0.55, OUT_AT = 1.12, LIFE = 1.7, GLOW = 0.45;
   var VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   var FS = [

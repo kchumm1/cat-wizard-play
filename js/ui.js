@@ -402,6 +402,17 @@
       [$('hud'),$('killBar'),$('stage')].forEach(function(node){expObserver.observe(node);});
     }
     window.addEventListener('resize',placeExpeditionHud);
+    // 버프 칸(물약·펫 버프)은 전투력 밑 자리라, 던전·탑·겨울 보스의 위쪽 띠가 켜지면 그 띠에 겹쳐 붙었음 (형 2026-12-02: 너무 딱 붙었다).
+    // 띠 모양이 바뀔 때만(className) 띠 아래 끝을 재서 버프 칸을 8px 아래로 내리고, 띠가 꺼지면 제자리로. 폰을 돌리면 다시 잼.
+    var buffsFit = null;
+    function fitBuffs() {
+      var el = $('dunHud'), bf = $('buffs'); if (!el || !bf || el.className === buffsFit) return;
+      buffsFit = el.className; bf.style.marginTop = '';
+      if (!el.classList.contains('on')) return;
+      var h = el.getBoundingClientRect(), b = bf.getBoundingClientRect();
+      if (h.bottom + 8 > b.top) bf.style.marginTop = Math.ceil(h.bottom + 8 - b.top) + 'px';
+    }
+    window.addEventListener('resize', function () { buffsFit = null; });
     function dunHud(run) {
       var el = $('dunHud'); if (!run) { el.className = ''; el.style.removeProperty('--exp-top'); return; }
       if(CW.expeditions.places[run.kind]) {
@@ -428,7 +439,7 @@
         return;
       }
       el.className = 'on';
-      el.innerHTML = '<b>' + run.name + '</b><span>' + Math.max(0, run.t).toFixed(1) + '초</span><span>' + (run.kind === 'mana' ? '피해 ' + fmt(run.dmg) + ' · 골렘 Lv.' + run.level : '처치 ' + run.kills + (run.goal ? ' / ' + run.goal : '')) + '</span>';
+      el.innerHTML = '<b>' + run.name + '</b><span>' + Math.max(0, run.t).toFixed(1) + '초</span><span>' + (run.kind === 'mana' ? '피해 ' + fmt(run.dmg) + ' · 골렘 Lv.' + run.level : run.kind === 'winter' ? '피해 ' + fmt(run.dmg) + ' · ' + run.level + '단계' : '처치 ' + run.kills + (run.goal ? ' / ' + run.goal : '')) + '</span>';
     }
     var STAT_KO = { atk: '기본 공격력', criticalRate: '크리티컬 확률', criticalDmg: '크리티컬 피해', criticalDmgPct: '크리티컬 피해', potion: '분노의 물약', potionGold: '황금 물약', potionXp: '지혜의 물약', megaRate: '노바 크리티컬 확률', megaDmg: '노바 크리티컬 피해', ultimateRate: '오라 크리티컬 확률', ultimateDmg: '오라 크리티컬 피해', alphaRate: '제로 크리티컬 확률', alphaDmg: '제로 크리티컬 피해', atkPct: '공격력', critRate: '치명타 확률', critDmg: '치명타 피해', superRate: '테라 크리티컬 확률', superDmg: '테라 크리티컬 피해', ultraRate: '루나 크리티컬 확률', ultraDmg: '루나 크리티컬 피해', hyperRate: '솔라 크리티컬 확률', hyperDmg: '솔라 크리티컬 피해', bossDmg: '보스 피해', normalDmg: '일반 몬스터 피해', skillDmg: '스킬 피해', goldMul: '골드 획득', xpMul: '경험치 획득', speed: '공격 속도', weakDmg: '약점 피해', surgeDmg: '폭주 피해', surgeRate: '폭주 충전 속도', finalPct: '모든 피해' };
     // crit tiers (2026-11-16): rate, '배' damage and '%' damage of every tier
@@ -477,6 +488,9 @@
     }
     var cosPrev = null;   // 코스튬 미리보기 (저장 안 함, 착용과 별개)
     var cosView = null;   // 아래 목록: 'cos' 코스튬 · 'look' 멸망 외형 (고르기 전에는 지금 보고 있는 옷 쪽)
+    // 겨울 이벤트 한정 코스튬 (2026-12-02): 다이아로 못 사고 눈송이 상점에서, 능력은 「눈꽃의 가호」(모든 피해에 따로 곱함)
+    function winterGetBtn() { return '<button class="buy gemb" data-cwinter="1"><small>눈송이 상점에서</small></button>'; }
+    function winterMulText(c, lv) { var m = 1 + c.winter.base + c.winter.perLv * (Math.max(1, lv) - 1); return '눈꽃의 가호 · 모든 피해 ×' + (Math.round(m * 1000) / 1000) + ' (따로 곱함)'; }
     function costumePanel() {
       var s = G.state, own = s.costume.owned, wear = CW.costumeLook(s).id;
       // 지난 코스튬(past)은 가진 사람에게만 (2026-11-23)
@@ -484,10 +498,10 @@
       var cards = COS.map(function (c) {
         var lv = own[c.id] || 0, img = (CW.ICO && CW.ICO.cosArt && CW.ICO.cosArt(c.id, true)) || G.costumeThumb(c.id), on = wear === c.id, max = lv >= DATA.costumeConf.maxLv, ns = CW.costumeStars(lv), cst = '';
         for (var ci = 0; ci < DATA.costumeConf.maxLv / DATA.costumeConf.starEvery; ci++) cst += '<i class="' + (ci < ns ? 'on' : '') + '">★</i>';
-        var act = !lv ? '<button class="buy gemb' + (s.gems < c.price ? ' off' : '') + '" data-cbuy="' + c.id + '"><i class="gem"></i>' + fmt(c.price) + '</button>'
+        var act = !lv ? (c.event ? winterGetBtn() : '<button class="buy gemb' + (s.gems < c.price ? ' off' : '') + '" data-cbuy="' + c.id + '"><i class="gem"></i>' + fmt(c.price) + '</button>')
           : '<div class="cbtns"><button class="btn' + (on ? ' on' : '') + '" data-cwear="' + c.id + '">' + (on ? '입는 중' : '입기') + '</button><button class="buy gemb' + (max || s.gems < CW.costumeUpCost(c, lv) ? ' off' : '') + '" data-cup="' + c.id + '">' + (max ? '최대' : '<small>강화</small><span><i class="gem"></i>' + fmt(CW.costumeUpCost(c, lv)) + '</span>') + '</button></div>';
         return '<div class="ccard' + (on ? ' on' : '') + (lv ? '' : ' none') + ((cosPrev || wear) === c.id ? ' prev' : '') + '" style="--gc:' + hc(c.grade) + '"><em class="cbadge ' + (on ? 'wear' : lv ? 'own' : 'none') + '">' + (on ? '착용 중' : lv ? '보유' : '미보유') + '</em><div class="cgrade">' + hn(c.grade) + (lv ? ' Lv.' + lv + '/' + DATA.costumeConf.maxLv : '') + '</div>' + (img ? '<button class="cprevb" data-cprev="' + c.id + '" aria-label="' + esc(c.name) + '"><img src="' + img + '" alt=""></button>' : '') + (on ? '<em class="cb wear mini">착용 중</em>' : '') +
-          '<b>' + c.name + (c.past ? ' <small class="cpast">지난 코스튬</small>' : '') + '</b><span class="cdesc">' + c.desc + '</span><div class="cstars">' + cst + '</div><small>' + bonusText(c.stat, CW.costumeValue(c, Math.max(1, lv))) + (lv ? '' : ' (보유 시 적용)') + '</small>' + act + '</div>';
+          '<b>' + c.name + (c.past ? ' <small class="cpast">지난 코스튬</small>' : '') + '</b><span class="cdesc">' + c.desc + '</span><div class="cstars">' + cst + '</div><small>' + (c.winter ? winterMulText(c, lv) : bonusText(c.stat, CW.costumeValue(c, Math.max(1, lv)))) + (lv ? '' : ' (보유 시 적용)') + '</small>' + act + '</div>';
       }).join('');
       var nOwn = COS.filter(function (c) { return own[c.id]; }).length, CC = DATA.costumeConf;
       // 멸망 외형 열 벌 (2026-11-23, 형꺼만): 능력치 없이 모습·발동 효과만, 다이아로 사서 입기만 한다 (강화·별·수집 보너스 없음)
@@ -508,7 +522,7 @@
       var pc = CW.costumeById(cosPrev || wear) || DATA.costumes[0], plv = own[pc.id] || 0, pon = wear === pc.id, pnew = CW.ICO && CW.ICO.cosArt && CW.ICO.cosArt(pc.id), pimg = pnew || G.costumeThumb(pc.id, 360), pmax = plv >= CC.maxLv;
       var pns = CW.costumeStars(plv), toStar = plv && !pmax ? CC.starEvery - plv % CC.starEvery : 0;
       var badge = pon ? '<em class="cb wear">✓ 착용 중</em>' : '';   // 시안: 이름 오른쪽 진주 알약 (보유 여부는 카드 꼬리표·구매 버튼)
-      var pact = !plv ? '<button class="buy gemb' + (s.gems < pc.price ? ' off' : '') + '" data-cbuy="' + pc.id + '"><small>구매</small><span><i class="gem"></i>' + fmt(pc.price) + '</span></button>'
+      var pact = !plv ? (pc.event ? winterGetBtn() : '<button class="buy gemb' + (s.gems < pc.price ? ' off' : '') + '" data-cbuy="' + pc.id + '"><small>구매</small><span><i class="gem"></i>' + fmt(pc.price) + '</span></button>')
         : '<button class="btn' + (pon ? ' on' : '') + '" data-cwear="' + pc.id + '">' + (pon ? '착용 중' : '입기') + '</button><button class="buy gemb' + (pmax || s.gems < CW.costumeUpCost(pc, plv) ? ' off' : '') + '" data-cup="' + pc.id + '">' + (pmax ? '최대' : '<small>강화</small><span><i class="gem"></i>' + fmt(CW.costumeUpCost(pc, plv)) + '</span>') + '</button>';
       // 승인 시안 오른쪽: 큰 캐릭터 성운 전시 → 이름 → 한 덩어리 효과 영역(외형·보유 효과·Lv/★/다음 별) → 입기(청록)·강화
       var STg = CW.opalUI ? CW.opalUI.stage : function (x) { return x; };
@@ -518,7 +532,7 @@
       if (pc.look && plv) pact = '<button class="btn' + (pon ? ' on' : '') + '" data-cwear="' + pc.id + '">' + (pon ? '착용 중' : '입기') + '</button>';
       var stage = '<div class="cosstage" style="--gc:' + hc(pc.grade) + '">' + STg(pimg ? '<img src="' + pimg + '" alt="' + esc(pc.name) + '"' + (pnew ? ' class="cosart" style="--fy:' + (-CW.ICO.cosFeetShift(pc.id) * 100).toFixed(2) + '%"' : '') + '>' : '', { cls: 'cstage' + (pnew ? ' cosnew' : ''), seed: 1, objAttr: ' data-opfx="cos:' + pc.id + '" data-opdur=".65"' }) +
         '<div class="cs-name' + (pc.name.length >= 9 ? ' long' : '') + '"><b>' + pc.name + '</b><small style="color:' + hc(pc.grade) + '">' + hn(pc.grade) + '</small>' + badge + '</div>' +
-        (pc.look ? lookEff : '<div class="cs-eff2"><p><i>✦</i><span>외형</span><em>입으면 모습이 바뀌어요</em></p><p><i>✦</i><span>보유 효과</span><em><b>' + bonusText(pc.stat, CW.costumeValue(pc, Math.max(1, plv))) + '</b><span class="cs-suf">' + (plv ? '· 안 입어도 적용' : '· 보유하면 적용') + '</span></em></p>' +
+        (pc.look ? lookEff : '<div class="cs-eff2"><p><i>✦</i><span>외형</span><em>입으면 모습이 바뀌어요</em></p><p><i>✦</i><span>보유 효과</span><em><b>' + (pc.winter ? winterMulText(pc, plv) : bonusText(pc.stat, CW.costumeValue(pc, Math.max(1, plv)))) + '</b><span class="cs-suf">' + (plv ? '· 안 입어도 적용' : '· 보유하면 적용') + '</span></em></p>' +
         '<p class="cs-lvrow"><span>' + (plv ? 'Lv.<span data-opv="cosl">' + plv + '</span>' : '미보유') + '</span><em class="cs-st">' + csStars + '</em><em>' + (plv ? (pmax ? '최대 레벨' : '다음 별까지 <b>' + toStar + '레벨</b>') : '') + '</em></p></div>') +
         '<div class="cs-act' + (plv && !pc.look ? '' : ' one') + '">' + pact + '</div></div>';   // one: 버튼 하나(구매)뿐 — ui-opal.js 설명
       // 승인 시안 순서: 전시 → 이름 → 효과 → 입기·강화 → 의상 목록 (수집 효과는 목록 아래)
@@ -1379,6 +1393,20 @@
       if (!v.dot && d) d.remove();
       if (typeof fitQuick === 'function') fitQuick();
     }
+    // 겨울 이벤트 「눈꽃」 칸 (2026-12-02, js/winter-ui.js): 상점이 열린 동안만 보이고, 오늘 도전이 남았으면 빨간 점. 2초에 한 번만 봄.
+    var weKey = '', weT = 0;
+    function weBtnHud(s) {
+      if (!G.weView || !s) return;
+      var now = Date.now(); if (weKey && now - weT < 2000) return; weT = now;
+      var v = G.weView(), key = v.shopOn + ':' + v.dot; if (key === weKey) return; weKey = key;
+      var btn = document.querySelector('#quick [data-quick="winter"]'); if (!btn) return;
+      btn.hidden = !v.shopOn;
+      var i = btn.querySelector('i'); if (!i.firstChild) i.innerHTML = '<img class="ico" src="' + (CW.ART_BASE || 'art/') + ((CW.WE_ART && CW.WE_ART.icon) || 'ev-event-icon') + '.webp" alt="" draggable="false">';
+      var d = btn.querySelector('.qdot');
+      if (v.dot && !d) { d = document.createElement('b'); d.className = 'qdot'; btn.appendChild(d); }
+      if (!v.dot && d) d.remove();
+      if (typeof fitQuick === 'function') fitQuick();
+    }
     function petBtnHud(s) {
       if (!CW.petBox || !s) return;
       var b = CW.petBox(s), dot = b.eggs > 0 || CW.petHasFresh(s);
@@ -1464,8 +1492,9 @@
       $('lastBossResult').hidden = !pastResult || tab !== 'battle';
       if (bossSkillReturn && bossSkillReturn !== pastResult) { bossSkillReturn = null; $('bossResultReturn').hidden = true; }
       dunHud(G.dunState());
+      fitBuffs();
       var now = Date.now(), bt = DATA.potions.map(function (p) { var l = CW.buffLeft(s, p.id, now); return l ? '<span>' + mi('potion', p) + mmss(l) + '</span>' : ''; }).join(''); // 펫 버프 (2026-11-23, 형: 물약 먹으면 나오는 것처럼): the worn pet's skill icon and its seconds, after the potions
-      var pb = G.petBuff && G.petBuff(); if (pb && pb.left > 0) bt += '<span class="petbuff' + (pb.age < 0.9 ? ' pop' : '') + '" title="' + pb.label + ' ' + CW.petBuffPct(pb.val) + '"><img class="ico" src="' + (CW.ART_BASE || 'art/') + pb.icon + '.webp" alt="" draggable="false">' + mmss(pb.left) + '</span>';
+      var pb = G.petBuff && G.petBuff(); if (pb && pb.left > 0) bt += '<span class="petbuff' + (pb.age < 0.9 ? ' pop' : '') + '" title="' + CW.petBuffText(pb) + '"><img class="ico" src="' + (CW.ART_BASE || 'art/') + pb.icon + '.webp" alt="" draggable="false">' + mmss(pb.left) + '</span>';
       if (bt !== lastBuffs) { lastBuffs = bt; $('buffs').innerHTML = bt; }
       var tier = DATA.tiers[s.tier - 1];
       var lastT = CW.FRIEND ? CW.FRIEND_MAX_TIER : DATA.tiers.length; // 체험판 ends at the 9th job
@@ -1475,6 +1504,7 @@
       petBtnHud(s);
       goalsBtnHud(s);
       evBtnHud(s);
+      weBtnHud(s);
     }
     // 2026-11-18 형: 운영자 상단도 내 핸드폰처럼 — a long nickname (귤귤귤귤귤, up to 8 letters) made the Lv box run under the
     // place tag and the stage plate in the middle. The box now ends before the place tag: the name gets smaller (down to
@@ -2661,6 +2691,7 @@
       else if (d.rkRetry !== undefined) { CW.rankRetry(); renderTop(); }
       else if (d.gsub) { gearSub = d.gsub; selSigil = selRune = null; rnBag = sgBag = false; renderTop(); }
       else if (d.relic) { G.later(G.summonRelics(+d.relic), function (rr) { if (!rr) toast('다이아가 부족해요.'); else { showRelics(rr); renderPanel(true); hud(); } }); }
+      else if (d.cwinter) { if (CW.winterOpen) CW.winterOpen('shop', function () { renderPanel(true); hud(); }); }   // 겨울 한정 코스튬은 눈송이 상점에서 (2026-12-02)
       else if (d.cbuy) { G.later(G.buyCostume(d.cbuy), function (ok2) { if (ok2) toast('새 코스튬 획득 · ' + CW.costumeById(d.cbuy).name); else toast('다이아가 부족해요.'); renderPanel(true); hud(); }); }
       else if (d.dvsel) { selDivine = d.dvsel; renderPanel(true); }
       else if (d.act === 'bagall') { bagAll = !bagAll; renderPanel(true); }
@@ -2879,6 +2910,7 @@
       if (q === 'map') { selDiff = selRegion = -1; openTab(tab === 'stage' ? 'battle' : 'stage'); }
       else if (q === 'alch') { trainSub = 'alch'; openTab('up'); }
       else if (q === 'event') { if (CW.eventOpen) { var evDone = function () { evKey = ''; hud(); }; CW.eventOpen('att', function () { setTimeout(function () { if (!CW.eventOpen('pass', evDone)) evDone(); }, 250); }); } }   // 오픈 기념 이벤트 (2026-11-23, js/event-ui.js)
+      else if (q === 'winter') { if (CW.winterOpen) CW.winterOpen('boss', function () { weKey = ''; hud(); }); }   // 겨울 이벤트 눈꽃 축제 (2026-12-02, js/winter-ui.js)
       else if (q === 'goals') { if (CW.goalsOpen) CW.goalsOpen(function () { goalsT = 0; goalsKey = ''; hud(); }); }   // 할 일 · 업적 (2026-11-23, js/goals-ui.js)
       else if (q === 'pet') { if (CW.petPageOpen) CW.petPageOpen(function () { petKey = ''; hud(); }); }   // 펫 (2026-11-23, js/pet-ui.js)
       else if (q === 'dex') { if (CW.dexOpen) CW.dexOpen(); }

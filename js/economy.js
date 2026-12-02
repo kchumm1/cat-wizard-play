@@ -256,6 +256,8 @@
     // server there is no goals.js (dep → null): 1
     var GL = dep('goals'), ab = GL && GL.achBonus ? GL.achBonus(state) : null;
     st.achMul = ab ? ab.mul : 1; if (ab) { st.goldMul *= ab.gold; st.bossDmg *= ab.boss; }
+    // 눈꽃의 가호 (2026-12-02, 겨울 이벤트 한정 코스튬): 모든 피해에 따로 곱함 — finalPct로 더하면 늦은 진행에서 묻혀서 (형 저장 ×49,000)
+    var CS = dep('costume'); st.winterMul = CS && CS.costumeWinterMul ? CS.costumeWinterMul(state) : 1;
     return st;
   }
   // the stat bonus 한계 돌파 gives a row right now: { stat, pct } (for the 성장 list)
@@ -339,7 +341,7 @@
   function hitParts(st, skill, o) {
     o = o || {};
     var ct = o.critTier !== undefined ? o.critTier : (o.crit ? 1 : 0);
-    var situ = (st.finalMul || 1) * (st.petMul || 1) * (st.achMul || 1);
+    var situ = (st.finalMul || 1) * (st.petMul || 1) * (st.achMul || 1) * (st.winterMul || 1);   // winterMul: 겨울 한정 코스튬 「눈꽃의 가호」(js/costume.js)
     if (o.frozen) situ *= B.freezeTaken;
     if (o.shocked) situ *= B.shockBonus;
     if (o.surge) situ *= st.surgeMul || 1;

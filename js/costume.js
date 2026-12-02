@@ -11,12 +11,27 @@
   function owned(state) { if (!state.costume) state.costume = { owned: { basic: 1 }, wear: 'basic' }; return state.costume.owned; }
   function costumeUpCost(c, lv) { return Math.ceil(C.upBase * Math.pow(C.upGrowth, c.grade) * (1 + lv * C.upLv)); }
   function costumeStars(lv) { return Math.floor((lv || 0) / C.starEvery); }
+  // 가격이 없는 코스튬(겨울 이벤트 한정 등)은 다이아로 못 삼 — 예전 식은 gems < undefined가 거짓이라 공짜로 팔리고 다이아가 NaN이 됐음 (2026-12-02)
   function buyCostume(state, id) {
-    var c = byId(id), own = owned(state); if (!c || c.past || own[id] || state.gems < c.price) return false;   // 지난 코스튬(past)은 못 삼
+    var c = byId(id), own = owned(state); if (!c || c.past || typeof c.price !== 'number' || own[id] || state.gems < c.price) return false;   // 지난 코스튬(past)은 못 삼
     state.gems -= c.price; own[id] = 1; return true;
   }
+  // 겨울 이벤트 (js/winter-event.js): 서버에도 있는 규칙 파일이지만 없으면(옛 판) 이벤트 코스튬은 가진 사람에게만 보임
+  function weMod() { if (isNode) { try { return require('./winter-event.js'); } catch (e) { return null; } } return root.CW && root.CW.weShopOn ? root.CW : null; }
   // 지난 코스튬 (2026-11-23): 판매가 끝난 코스튬(past: true)은 가진 사람에게만 보임 (쿠폰·편지로 받으면 바로 보임)
-  function costumeVisible(state, c) { return !!c && (!c.past || !!owned(state)[c.id]); }
+  // 이벤트 코스튬(event): 이벤트 상점이 열린 동안은 누구나(「눈송이 상점에서」), 끝나면 가진 사람만 (2026-12-02)
+  function costumeVisible(state, c, now) {
+    if (!c) return false;
+    if (owned(state)[c.id]) return true;
+    if (c.event) { var WE = weMod(); return !!WE && WE.weShopOn(now || Date.now()); }
+    return !c.past;
+  }
+  // 눈꽃의 가호 (겨울 이벤트 한정 코스튬): 가지고만 있어도 모든 피해에 따로 곱함 (js/economy.js hitDamage)
+  function costumeWinterMul(state) {
+    var m = 1, own = (state.costume && state.costume.owned) || {};
+    DATA.costumes.forEach(function (c) { var lv = own[c.id] || 0; if (c.winter && lv > 0) m *= 1 + c.winter.base + c.winter.perLv * (lv - 1); });
+    return m;
+  }
   function upCostume(state, id) {
     var c = byId(id), own = owned(state), lv = own[id] || 0; if (!c || c.look || !lv || lv >= C.maxLv) return false;
     var cost = costumeUpCost(c, lv); if (state.gems < cost) return false;
@@ -32,5 +47,5 @@
     return b;
   }
   return { costumeVisible: costumeVisible, costumeById: byId, costumeUpCost: costumeUpCost, costumeStars: costumeStars, costumeValue: costumeValue, buyCostume: buyCostume, upCostume: upCostume,
-    wearCostume: wearCostume, costumeLook: costumeLook, costumeStats: costumeStats };
+    wearCostume: wearCostume, costumeLook: costumeLook, costumeStats: costumeStats, costumeWinterMul: costumeWinterMul };
 });

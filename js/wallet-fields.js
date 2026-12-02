@@ -7,7 +7,8 @@
   var SERVER_FIELDS = ['gems', 'pulls', 'pity', 'relics', 'costume.owned', 'firstBuy', 'packs',
     'dailyGems.left', 'dailyGems.last', 'dailyGems.total', 'dailyGems.gems', 'mail.pid', 'mail.got', 'chest', 'coupons', 'gemSeen',
     'dungeon.day', 'dungeon.used', 'dungeon.bonus',
-    'openEvent.att', 'openEvent.claimed', 'openEvent.pass'];   // 오픈 기념 이벤트 (js/open-event.js; base·seen stay the phone's)
+    'openEvent.att', 'openEvent.claimed', 'openEvent.pass',   // 오픈 기념 이벤트 (js/open-event.js; base·seen stay the phone's)
+    'winterEvent.snow', 'winterEvent.day', 'winterEvent.used', 'winterEvent.best', 'winterEvent.got', 'winterEvent.bought'];   // 겨울 이벤트 (js/winter-event.js, 2026-12-02)
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
   function getAt(o, p) { var k = p.split('.'); for (var i = 0; i < k.length; i++) { if (o == null) return undefined; o = o[k[i]]; } return o; }
   function setAt(o, p, v) {
@@ -18,7 +19,7 @@
   }
   // { 'gems': 5, 'dungeon.used': {...}, ... } — a copy, so later changes to the state do not reach it
   // 오픈 기념 이벤트 칸은 없을 때 null로 실어 보냄 (JSON이 undefined를 버려서 폰에 남은 칸이 안 지워지던 것, 2026-11-23)
-  var NULLED = /^openEvent./;
+  var NULLED = /^(openEvent|winterEvent)./;   // 겨울 이벤트 칸도 (2026-12-02)
   function pickServer(state) { var out = {}; SERVER_FIELDS.forEach(function (p) { var v = clone(getAt(state, p)); out[p] = v === undefined && NULLED.test(p) ? null : v; }); return out; }
   function applyServer(state, server) {
     if (!server) return state;

@@ -41,6 +41,13 @@
         '<p>' + (g.claimed ? '펫의 힘 +' + bonus + '% 받는 중' : '다 모으면 펫의 힘 +' + bonus + '%') + '</p></div>' + btn + '</div>' +
         '<div class="pdgrid">' + list.map(function (p) { return card(s, p); }).join('') + '</div></section>';
     }).join('');
+    // 한정 펫 (겨울 이벤트, 2026-12-02): 도감 수·묶음 보상에 안 들어가는 맨 끝 칸 — 가졌거나 눈송이 상점이 열린 동안만 보임
+    var shopOn = !!(CW.weG && CW.weG.weView && CW.weG.weView().shopOn);
+    var lim = (d.limited || []).filter(function (x) { return x.have || shopOn; }).map(function (x) { return CW.petById(x.id); }).filter(function (p) {
+      var got = !!(p && s.pets.owned[p.id]); return p && (filter === 'all' || (filter === 'got' ? got : !got));
+    });
+    if (lim.length) groups += '<section class="pdgrp pdlim" style="--tint:#dbe8f4"><div class="pdgh"><div><h4>겨울 한정 <small>' + lim.filter(function (p) { return s.pets.owned[p.id]; }).length + ' / ' + lim.length + '</small></h4>' +
+      '<p>눈꽃 축제 눈송이 상점에서 · 도감 수에는 들지 않아요</p></div></div><div class="pdgrid">' + lim.map(function (p) { return card(s, p); }).join('') + '</div></section>';
     var all = s.pets.all ? '<p class="pdallmsg done">20마리 모두 모음 · 펫의 힘 +' + Math.round(DATA.petConf.allBonus * 100) + '% 받는 중</p>'
       : d.have === d.total ? '<button class="pdallbtn" data-pdall="1">20마리 모두 모은 보상 받기</button>'
       : '<p class="pdallmsg">20마리를 모두 모으면 펫의 힘 +' + Math.round(DATA.petConf.allBonus * 100) + '% 더</p>';

@@ -639,8 +639,9 @@
       views = null;
       if (hero) hero.userData.body.visible = true;
       if (!arts || !hero) return;
+      var vkey = arts[0] && arts[0].id ? String(arts[0].id).replace(/-v\d$/, '') : '', vs = (CW.COSTUME_VIEW_SCALE || {})[vkey] || 1;   // 옷마다 그림 크기
       var list = arts.map(function (a, i) {
-        var g = billboard(a, HERO_H); g.userData.motion = 'wizard'; g.userData.anim = hero.userData.anim; g.userData.seed = hero.userData.seed; g.userData.u.uArtRole.value=1; g.userData.art = a; g.userData.u.map.value = texs[i]; g.userData.shadow.visible = false; g.visible = false;
+        var g = billboard(a, HERO_H * vs); g.userData.motion = 'wizard'; g.userData.anim = hero.userData.anim; g.userData.seed = hero.userData.seed; g.userData.u.uArtRole.value=1; g.userData.art = a; g.userData.u.map.value = texs[i]; g.userData.shadow.visible = false; g.visible = false;
         // a costume's views have the staff drawn in (it bends with the arm bone, rig armL.cap); the plain wizard's get the
         // staff cut out of its picture, in front of the body (behind it in the back view)
         if (staff) {
@@ -651,7 +652,7 @@
         heroGroup.add(g);
         return g;
       });
-      views = { list: list, cur: 0, want: 0, wantT: 0, hold: 0, face: 1, staff: staff };
+      views = { list: list, cur: 0, want: 0, wantT: 0, hold: 0, face: 1, staff: staff, vs: vs };
       hero.userData.body.visible = false;
       viewAuras();
       frameMeshes();
@@ -691,7 +692,7 @@
           var n = geo.attributes.position.count;
           geo.setAttribute('aW0', new T.BufferAttribute(new Float32Array(n * 4), 4)); geo.setAttribute('aW1', new T.BufferAttribute(new Float32Array(n * 4), 4));
           var mat = bbMaterial(L.tex); mat.uniforms.uArtRole.value = 1; mat.uniforms.uH.value = 1;
-          var mesh = new T.Mesh(geo, mat); mesh.scale.setScalar(HERO_H * figureFrac(d.art, !!views.staff) / L.stand); mesh.rotation.x = -TILT; mesh.renderOrder = 3; mesh.visible = false;
+          var mesh = new T.Mesh(geo, mat); mesh.scale.setScalar(HERO_H * (views.vs || 1) * figureFrac(d.art, !!views.staff) / L.stand); mesh.rotation.x = -TILT; mesh.renderOrder = 3; mesh.visible = false;
           d.body.parent.add(mesh);
           d.fm[act] = { mesh: mesh, L: L, uv0: Float32Array.from(geo.attributes.uv.array), cur: -1 };
         });

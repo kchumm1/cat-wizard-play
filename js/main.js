@@ -289,7 +289,7 @@
       var ct = CW.rollCrit(st), crit = ct > 0;
       var dmg = CW.hitDamage(st, skill, { boss: mob.boss, critTier: ct, even: true, frozen: mob.frozen > 0, shocked: mob.shocked > 0 }) * (frac === undefined ? 1 : frac) * (mul || 1);
       if (book) book.forEach(function (b) { if (b.mob === mob) b.left -= dmg; });
-      if (dun && mob === dun.golem) { if(CW.expeditions.track(state,'mana',dun).step>=2)dmg*=1.25; dun.dmg += dmg; } else mob.hp -= dmg;
+      if (dun && mob === dun.golem) { if(dun.kind==='mana'&&CW.expeditions.track(state,'mana',dun).step>=2)dmg*=1.25; dun.dmg += dmg; } else mob.hp -= dmg;
       mob.lastCol = skill.color;
       // a boss freezes now and then, not under every ice spell (it would stand frozen the whole fight)
       if (skill.status === 'freeze') { if (!mob.boss) mob.frozen = Math.max(mob.frozen, 1.5); else if (!(mob.frzCd > 0)) { mob.frozen = Math.max(mob.frozen, 0.7); mob.frzCd = 2.8; } }
@@ -546,7 +546,7 @@
     for (var i = 0; i < (B.big ? 16 : 9); i++) E({ pos: from.clone(), vel: hc.clone().sub(from).multiplyScalar(2.2).add(new T3(rnd(1.2), Math.random() * 1.2, 0)), frame: i % 2 ? 'star' : 'glow', color: [0xffffff, col], size: [0.26, 0.05], life: 0.5, delay: i * 0.03 });
     for (var j = 0; j < 10; j++) { var an = j / 10 * Math.PI * 2; E({ pos: hc.clone().add(new T3(Math.cos(an) * 0.55, -0.35, Math.sin(an) * 0.55)), vel: new T3(0, 1.6 + Math.random(), 0), frame: j % 2 ? 'star' : 'glow', color: [0xffffff, col], size: [0.2, 0.04], life: 0.7, delay: 0.25 + j * 0.02 }); }
     if (sc.castPulse) sc.castPulse();
-    setTimeout(function () { sc.damageText(sc.heroCenter().add(new T3(0, 0.95, 0)), B.label + ' ' + CW.petBuffPct(B.val), 0, hexCss(col)); }, 260);
+    setTimeout(function () { sc.damageText(sc.heroCenter().add(new T3(0, 0.95, 0)), CW.petBuffText(B), 0, hexCss(col)); }, 260);
     if (B.big) sc.flash(PET_FLASH[B.fam], 0.12);
   }
   function castNext() {
@@ -867,13 +867,63 @@
       sc.dismissMob(dun.golem);towerGuardian(1);
     }
     dun.t -= dt;
-    if (dun.kind !== 'mana') {
+    // 겨울 보스 (검토 #2): 싸우는 동안 1초마다 맨몸 기준을 다시 재서 가장 높았던 값을 씀 — 약하게 시작했다가 스킬·장비를 바꿔 단계를 부풀리지 못하게
+    if (dun.kind === 'winter') { dun.replain = (dun.replain || 0) + dt; if (dun.replain >= 1) { dun.replain = 0; dun.plain = Math.max(dun.plain, CW.wePlain(state)); } }
+    if (dun.kind !== 'mana' && dun.kind !== 'winter') {
       var alive = aliveMobs().length;
       dun.sp -= dt; if (dun.sp <= 0 && alive < dunCap() + 4) { spawnDun(); dun.sp = 0.06 + Math.random() * 0.08; }
     }
     if (dun.t <= 0) dungeonEnd();
   }
+  // ---------- 겨울 이벤트 보스 (js/winter-event.js, 2026-12-02) ----------
+  // 던전 「마력의 탑」 골렘과 같은 길: 체력이 끝없는 보스 하나를 30초 때리고(dun.golem → dun.dmg), 끝나면 준 피해의 단계를 보냄.
+  // 도전 횟수는 끝날 때 서버(또는 폰의 같은 규칙)가 씀 — 중간에 앱을 꺼도 횟수는 그대로. 그림이 오기 전엔 탑 골렘·얼음 지역 배경을 빌려 씀.
+  var WINTER_BOSS = { id: 'winter', name: '눈보라 대왕 눈사람', time: 30 }, WINTER_BG = 'bg-winter-boss', WINTER_PHOTO = 'we-card', pendingWinter = 0;
+  function winterBossArt() { return CW.BESTIARY && CW.BESTIARY.xmasBoss ? 'xmasBoss' : 'tb01'; }
+  function winterStart() {
+    if (dun || boss || state.bossTry) return 'busy';
+    if (!CW.weOn(evNow())) return 'over';
+    if (CW.weTicketsLeft(state, evNow()) < 1) return 'ticket';
+    var id = winterBossArt();
+    if (art[id]) return winterEnter(id);
+    var token = ++pendingWinter; ui.toast('보스를 불러오고 있어요.');
+    CW.loadArt([id], 512).then(function (m) {
+      Object.assign(art, m);
+      if (token !== pendingWinter) return;
+      if (!art[id]) { ui.toast('보스 그림을 불러오지 못했어요. 다시 눌러 주세요.'); return; }
+      if (winterEnter(id) === 'ok') ui.openTab('battle');
+    });
+    return 'loading';
+  }
+  function winterEnter(id) {
+    if (dun || boss || state.bossTry) return 'busy';
+    clearField(true); restT = 0;
+    dun = { kind: 'winter', t: WINTER_BOSS.time, kills: 0, dmg: 0, golem: null, sp: 0, def: WINTER_BOSS, finds: 0, spawnCount: 0, plain: CW.wePlain(state) };   // 보스 체력 기준은 시작할 때 한 번
+    var a = art[id];
+    dun.golem = sc.spawnMob({ id: id, art: a, height: fitHeight(a, 2.4), hp: 1e300, boss: true, name: WINTER_BOSS.name, gait: 'stomp' });
+    var R0 = CW.regionAt(state.diff, CW.stageInfo(Math.max(0, state.best)).region), decor = Object.assign({}, R0, { bg: WINTER_BG });
+    sc.setRegion(50, decor); fx.setRegion(decor); fx.setBright(isBright(decor));
+    ui.banner(WINTER_BOSS.name); snd.play('boss'); save();
+    return 'ok';
+  }
+  // 앱을 나가면 (검토 #8): 보스가 치워져 남은 시간이 헛돌던 것 — 그 판을 멈추고 도전 횟수는 쓰지 않음(끝날 때만 서버가 씀)
+  var winterQuitNote = false;
+  function winterQuit() { dun = null; ui.dunHud(null); region = -1; winterQuitNote = true; }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && winterQuitNote) { winterQuitNote = false; syncRegion(); ui.toast('앱을 나가서 보스 도전을 멈췄어요. 도전 횟수는 그대로예요.'); } });
+  function winterEnd() {
+    var d = dun, level = CW.weLevel(state, d.dmg, d.plain), fN = function (v) { return '+' + CW.fmt(v); };
+    dun = null; clearField(true); restT = 0.6; ui.dunHud(null);
+    region = -1; syncRegion(); save();
+    G.winterRun(level).then(function (r) {
+      if (!r || r.walletFail) return;
+      if (!r.ok) { ui.toast(r.code === 'net' ? '인터넷 연결이 필요해요. 도전 횟수는 그대로예요.' : r.code === 'over' ? '보스 도전 기간이 끝났어요.' : r.code === 'ticket' ? '오늘 도전을 다 했어요.' : '눈송이를 받지 못했어요.'); return; }
+      var stat = ['대왕에게 준 피해', CW.fmt(d.dmg), ' · ' + r.level + '단계'];
+      if (CW.dungeonBook) { CW.dungeonBook({ kind: 'winter', photo: WINTER_PHOTO, name: WINTER_BOSS.name, tickets: CW.weTicketsLeft(state, evNow()), rewards: [{ ico: 'snow', label: '눈송이', value: r.snow, fmt: fN }], stat: stat, onClose: function () { snd.play('click'); } }); return; }
+      ui.modal('<h2>' + WINTER_BOSS.name + '</h2><p>' + stat.join('') + '</p><p>눈송이 +' + CW.fmt(r.snow) + '</p>', [{ label: '확인', pri: true }]);
+    });
+  }
   function dungeonEnd() {
+    if (dun.kind === 'winter') { winterEnd(); return; }
     var d = dun, res = { kills: d.kills, dmg: d.dmg, finds:d.finds }, r = CW.dungeonReward(state, d.kind, res);
     CW.recordBest(state, d.kind, res); CW.expeditions.finish(state,d.kind,res,r); CW.applyReward(state, r);
     if (G.wallet) { G.wallet.queueDungeon({ kind: d.kind, kills: d.kills }); walletFlush(); }   // 서버 지갑: tickets and gem-dungeon diamonds are counted by the server
@@ -1082,7 +1132,7 @@
     expeditionRune: function(id) { if(!dun && CW.expeditions.selectRune(state,id)) save(); },
     expeditionChest: function(kind) { if(dun)return null;var msg=CW.expeditions.treasure(state,kind);if(msg)save();return msg; },
     expeditionWear: function() { var j=CW.expeditions.journal(state);if(!j.maps)return;j.wearing=!j.wearing;applyLook(false);save(); },
-    dunState: function () { return dun ? { kind: dun.kind, t: dun.t, kills: dun.kills, dmg: dun.dmg, finds:dun.finds, name: dun.library ? '도서관 ' + dun.library.floor + '층' : dun.tower ? dun.floor + '층' : dun.def.name, tower: !!dun.tower, pause: dun.pause || 0, towerKind: dun.tower ? dun.k.id : '', goal: dun.goal, level: dun.kind === 'mana' ? CW.golemLevel(state, dun.dmg) : 0 } : null; },
+    dunState: function () { return dun ? { kind: dun.kind, t: dun.t, kills: dun.kills, dmg: dun.dmg, finds:dun.finds, name: dun.library ? '도서관 ' + dun.library.floor + '층' : dun.tower ? dun.floor + '층' : dun.def.name, tower: !!dun.tower, pause: dun.pause || 0, towerKind: dun.tower ? dun.k.id : '', goal: dun.goal, level: dun.kind === 'mana' ? CW.golemLevel(state, dun.dmg) : dun.kind === 'winter' ? CW.weLevel(state, dun.dmg, dun.plain) : 0 } : null; },
     pull: function (n) { if (G.wallet) return walletDo('pull', { n: n }, function () { goalCount('gacha', n); }); var items = CW.pull(state, n); if (items) { goalCount('gacha', n); refreshStats(); save(); } return items; },
     buy: function (i) { if (CW.FRIEND) return 0; if (G.wallet) return walletDo('buyShop', { i: i }); var g = CW.buy(state, i); save(); return g; },
     goStage: function (i) {
@@ -1445,6 +1495,8 @@
     var day = CW.evDay ? CW.evDay(evNow()) : '';
     var steps = [
       function (next) { ui.showDaily(true, next); },
+      // 겨울 이벤트 (2026-12-02): 보스 도전 기간이면 하루 한 번 보스 탭으로 (오픈 이벤트와 기간이 안 겹침)
+      function (next) { var w = CW.winterOpen && G.weView(); if (w && w.on && !CW.winterSeenToday(w.day)) { CW.winterSeenToday(w.day, true); CW.winterOpen('boss', next); } else next(); },
       function (next) { var v = CW.eventOpen && G.evView(); if (v && v.on && v.att.today) { CW.eventSeenToday(day, true, 'att'); CW.eventOpen('att', next); } else next(); },
       function (next) {
         var v = CW.eventOpen && G.evView();
@@ -1460,7 +1512,7 @@
     ui.showDaily(true, function () { var v = CW.eventOpen && G.evView(); if (v && v.on && v.att.today && !CW.eventIsOpen() && !CW.eventSeenToday(day, false, 'att')) { CW.eventSeenToday(day, true, 'att'); CW.eventOpen('att'); } });
   }
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { if (CW.idleOff) CW.idleOff(); CW.onHidden(state); clearField(true); save(); }   // 방치모드 ends when the app is left: the usual 돌아왔어요 comes back
+    if (document.hidden) { if (CW.idleOff) CW.idleOff(); CW.onHidden(state); if (dun && dun.kind === 'winter') winterQuit(); clearField(true); save(); }   // 방치모드 ends when the app is left: the usual 돌아왔어요 comes back
     else { last = performance.now(); syncRegion(); giveOffline(true); }
   });
   root.addEventListener('pagehide', save);
@@ -1601,7 +1653,7 @@
   var wallet = !CW.FRIEND && CW.createWallet && playerSync ? CW.createWallet({ enabled: true, sync: playerSync, fetch: root.fetch ? root.fetch.bind(root) : null, store: storage, rules: CW.WALLET_RULES }) : null;
   G.wallet = wallet;
   // the game's own refusals (the screen says why, e.g. 다이아가 부족해요); anything else is a line or server problem (최종 검토)
-  var WFAIL = { walletFail: true }, wBusy = false, ANSWERS = { gems: 1, nope: 1, used: 1, full: 1, ticket: 1, time: 1, slow: 1, over: 1, locked: 1, done: 1 };
+  var WFAIL = { walletFail: true }, wBusy = false, ANSWERS = { gems: 1, nope: 1, used: 1, full: 1, ticket: 1, time: 1, slow: 1, over: 1, locked: 1, done: 1, snow: 1, sold: 1, nopet: 1, have: 1 };   // 겨울 이벤트 답 (2026-12-02)
   function wToast(code) {
     ui.toast(code === 'rules' ? '게임이 새로 나왔어요. 새로 고쳐 주세요.' : code === 'member' ? '이 기기는 아직 서버 지갑을 쓸 수 없어요.' : code === 'wait' ? '잠시만요, 앞의 요청을 처리하고 있어요.' : '인터넷 연결이 필요해요.');
   }
@@ -1673,13 +1725,24 @@
     root.fetch(root.location.href.split('#')[0], { method: 'HEAD', cache: 'no-store' }).then(function (r) { var o = CW.evClockOffset(r.headers.get('date'), Date.now()); if (o !== null) evOffset = o; }, function () {});
   }
   evClock(); document.addEventListener('visibilitychange', function () { if (!document.hidden) evClock(); });
-  function evNow() { return Date.now() + (evOffset || 0); }
+  // 개발용 (2026-12-02): 로컬 주소에서만 ?evshift=일수 로 이벤트 날짜를 옮겨 봄 (겨울 이벤트 12/7 전 확인용). 실제 사이트는 0.
+  var devShift = 0;
+  (function () { var L = root.location, m = L && /[?&]evshift=(-?\d+)/.exec(L.search || ''); if (m && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(L.hostname)) devShift = +m[1] * 864e5; })();
+  function evNow() { return Date.now() + (evOffset || 0) + devShift; }
   G.evView = function () { CW.evBase(state); return CW.evView(state, evNow(), !!CW.FRIEND); };
   function evLocal(f) { return function () { if (evOffset === null) return { ok: false, code: 'net' }; return f(); }; }
   G.evAttend = function () { if (!wallet && evOffset === null) return Promise.resolve({ ok: false, code: 'net' }); return evDo('eventAttend', {}, evLocal(function () { return CW.evAttend(state, evNow(), Math.random, evSpill); })); };
   G.passClaim = function (line, step) { var a = line === 'all' ? { line: 'all', upto: CW.evPoints(state, evNow()).step } : { line: line, step: step }; if (!wallet && evOffset === null) return Promise.resolve({ ok: false, code: 'net' }); return evDo('passClaim', a, evLocal(function () { return CW.evClaim(state, evNow(), a, Math.random, evSpill, !!CW.FRIEND); })); };
   G.passBuy = function () { if (CW.FRIEND) return false; if (!wallet && evOffset === null) return Promise.resolve({ ok: false, code: 'net' }); return evDo('passBuy', {}, evLocal(function () { return CW.evBuyPass(state, evNow()); })); };
   CW.evG = G;   // js/event-ui.js
+  // 겨울 이벤트 (js/winter-event.js, js/winter-ui.js, 2026-12-02): 오픈 이벤트와 같은 길 — 지갑이 있으면 서버, 없으면 같은 규칙을 폰에서
+  // (날짜는 사이트 서버 시계, 모르면 'net'). 보스 싸움 시작·끝은 위 「겨울 이벤트 보스」.
+  G.weView = function () { return CW.weView(state, evNow(), !!CW.FRIEND); };
+  G.winterStart = function () { var r = winterStart(); if (r === 'ok') ui.openTab('battle'); return r; };
+  G.winterRun = function (level) { return evDo('winterRun', { level: level }, evLocal(function () { return CW.weRun(state, evNow(), level); })); };
+  G.winterSweep = function () { if (dun || boss) return Promise.resolve({ ok: false, code: 'busy' }); return evDo('winterSweep', {}, evLocal(function () { return CW.weSweep(state, evNow()); })); };
+  G.winterBuy = function (id) { return evDo('winterBuy', { id: id }, evLocal(function () { return CW.weBuy(state, evNow(), id, Math.random, evSpill); })); };
+  CW.weG = G;   // js/winter-ui.js
   G.coupon = friendCoupon || function (code) { return wallet ? walletDo('coupon', { code: code }, function () { snd.play('win'); }) : Promise.resolve(WFAIL); };
   if (wallet) { var wStart = setInterval(function () { if (ready) { clearInterval(wStart); setTimeout(function () { walletResume().then(walletFlush); }, 6000); } }, 1000); }
   // 저장 되돌리기 (설정 › 문제 확인용, 형꺼 only): the save kept on the server takes this phone's place

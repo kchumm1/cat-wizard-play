@@ -9,7 +9,8 @@
   function mod(f) { return isNode ? require('./' + f + '.js') : root.CW; }
 
   var ACTIONS = ['pull', 'summonRelics', 'runeSummon', 'sigilSummon', 'rollPotential', 'buyCostume', 'upCostume',
-    'buyShop', 'buyPack', 'openChest', 'takeOut', 'claimDaily', 'mailTake', 'coupon', 'dungeonClaim', 'eventAttend', 'passClaim', 'passBuy'];
+    'buyShop', 'buyPack', 'openChest', 'takeOut', 'claimDaily', 'mailTake', 'coupon', 'dungeonClaim', 'eventAttend', 'passClaim', 'passBuy',
+    'winterRun', 'winterSweep', 'winterBuy'];   // 겨울 이벤트 (js/winter-event.js, 2026-12-02)
   var OWNER_ONLY = ['buyShop', 'buyPack', 'passBuy'];   // practice purchases (real payments later)
 
   // the day key the game uses ('2026-11-18' without zero padding: G.dayKey, js/dungeon.js), as a Korean day
@@ -75,6 +76,15 @@
         return er.ok ? yes(er) : no(er.code);
       }
       case 'passBuy': { var pb = mod('open-event').evBuyPass(state, now); return pb.ok ? yes(pb) : no(pb.code); }
+      // 겨울 이벤트 (js/winter-event.js, 2026-12-02): the phone sends the level its 30-second fight reached; the server cuts it to
+      // the day's most (weRun). Pets are not a server field: the server records the buy, the phone's replay adds the pet.
+      case 'winterRun': { var wr = mod('winter-event').weRun(state, now, args.level); return wr.ok ? yes(wr) : no(wr.code); }
+      case 'winterSweep': { var ws = mod('winter-event').weSweep(state, now); return ws.ok ? yes(ws) : no(ws.code); }
+      case 'winterBuy': {
+        var WCH = mod('chest'), wsp = function (kind, it) { WCH.chestSpill(state, kind, it, now); };
+        var wb = mod('winter-event').weBuy(state, now, String(args.id), rng, wsp);
+        return wb.ok ? yes(wb) : no(wb.code);
+      }
     }
     return no('nope');
   }
