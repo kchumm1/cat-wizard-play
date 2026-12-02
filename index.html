@@ -2147,6 +2147,12 @@ i.sigilstone{display:inline-block;flex:none;width:18px;height:18px;vertical-alig
 #tierfx .tf-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#2a1650;font-family:var(--display);line-height:1}
 #tierfx .tf-num b{font-size:62px;text-shadow:0 2px 0 rgba(255,255,255,.7)}#tierfx .tf-num span{margin-top:2px;font-size:17px}
 #tierfx .tf-sparks{position:absolute;left:50%;top:50%}
+/* 12차 (2026-12-02): the user's silver ring with the wind cat inside, turning slowly; the cat floats; the number under it */
+#tierfx .tf-ring.hero{width:224px;height:224px}
+#tierfx .tf-hring{position:absolute;inset:-6%;width:112%;height:112%;-webkit-user-drag:none;pointer-events:none;animation:tfRays 60s linear infinite}
+#tierfx .tf-hcat{position:absolute;left:9%;top:6%;width:82%;height:84%;object-fit:contain;-webkit-user-drag:none;pointer-events:none;filter:drop-shadow(0 6px 14px rgba(8,10,40,.6));animation:tfFloat 3.2s 1s ease-in-out infinite}
+#tierfx .tf-hnum{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);padding:4px 14px;border-radius:999px;background:linear-gradient(180deg,#f4f7ff,#c9d5f5);color:#1c2452;font:400 16px/1.2 var(--display);white-space:nowrap;box-shadow:0 0 0 1.5px #fff,0 0 16px rgba(223,232,255,.7)}
+@keyframes tfFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 #tierfx .tf-sparks b{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:2px;background:#fff;box-shadow:0 0 10px var(--tc),0 0 4px #fff;transform:rotate(var(--a)) translateY(0) scale(0) rotate(45deg);opacity:0;animation:tfSpark .9s .38s cubic-bezier(.15,.8,.3,1) forwards}
 #tierfx .tf-name{margin-top:8px;font:400 34px/1.15 var(--display);white-space:nowrap}
 #tierfx .tf-name i{display:inline-block;font-style:normal;background:linear-gradient(100deg,#fff 0%,#ffe9a0 35%,color-mix(in srgb,var(--tc) 70%,#ffd84a) 55%,#fff 75%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 6px rgba(10,5,40,.75));transform:translateY(16px) scale(.6);opacity:0;animation:tfPop .45s calc(.55s + var(--i) * .06s) cubic-bezier(.2,1.6,.4,1) forwards,tfShine 2.6s 1.4s linear infinite}

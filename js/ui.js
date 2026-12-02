@@ -1620,7 +1620,7 @@
     // docs/superpowers/specs/2026-11-23-skill-card-layout-design.md). 모양은 코덱스 시안 「1-달빛 은백」 + 칸 판 「새벽 노을」·칸 틀 「진주 유리」(형이 고름)
     // 위(목록을 내려도 붙어 있음): 칸 판 위 칸 4개 · 도구 줄 · 차수 칩(최신부터) / 아래: 보유 효과 · 차수별 카드 4열
     // 넣기 = 카드 → 칸, 또는 칸 → 카드 (두 번). 이미 다른 칸에 있던 스킬이면 서로 자리 바꿈(equipSkill). 고른 카드는 아래 고정 자리(#dock) 서랍
-    var SK_EC = { paw: '#ff8fd8', fire: '#ff6a2b', bolt: '#5fb4f5', ice: '#6fd3f0', star: '#f2c21a', moon: '#9d8cf0', sun: '#ffa21e', void: '#9b3cf0', wood: '#4fae2f', water: '#2f7df0', wind: '#4fe3b8', all: '#c08af0' };   // 원소(9차): 시안처럼 연보라
+    var SK_EC = { paw: '#ff8fd8', fire: '#ff6a2b', bolt: '#5fb4f5', ice: '#6fd3f0', star: '#f2c21a', moon: '#9d8cf0', sun: '#ffa21e', void: '#9b3cf0', wood: '#4fae2f', water: '#2f7df0', wind: '#dfe8ff', all: '#c08af0' };   // 원소(9차): 시안처럼 연보라 · 바람은 형이 준 은빛 원소 그림 색(2026-12-02)
     function skTint(hex, t) { var n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(function (v) { return Math.round(v + (255 - v) * t); }); return 'rgb(' + c.join(',') + ')'; }
     function skVars(sk) { var c = SK_EC[sk.el] || SK_EC.moon; return '--ec:' + c + ';--ecb:' + skTint(c, 0.5); }   // 속성 색 · 카드 테두리(시안: 연한 속성 색)
     // 칩 글자 = 시안 「10차 나무 · 9차 모든 원소 · 8차 어둠」: 그 차수 속성 이름 (1차는 냥냥·별이 섞여 「견습」)
@@ -3124,7 +3124,7 @@
     // box. A night nebula with slow light rays in the job's own colour, a glowing ring that lands with the job number, sparks that
     // burst out, the job name popping in letter by letter with a gold shine, then the new skill's card rising and the other skills
     // of that job beside it, and a glass button. A tap closes it once everything is in; reduced motion shows it still.
-    var TIER_COL = ['#ffd84a', '#ff6a2b', '#9fd8ff', '#bfefff', '#ffe14a', '#e6e6ff', '#ffd84a', '#b04bff', '#ffffff', '#7fdc6a', '#4fc3ff', '#9fe8c8', '#c8a8ff'];
+    var TIER_COL = ['#ffd84a', '#ff6a2b', '#9fd8ff', '#bfefff', '#ffe14a', '#e6e6ff', '#ffd84a', '#b04bff', '#ffffff', '#7fdc6a', '#4fc3ff', '#dfe8ff', '#c8a8ff'];   // 12차 은빛 (2026-12-02)
     // 전직 그림 (2026-11-17, the user: 전직을 딱 하면 저 화면이 나오기만 하면 돼 → 에니메이션화): the GPT picture of that job,
     // cut by tools/cut-tierup.py into layers at the picture's own coordinates (852×1846, art/tuNN-*.webp), put back together and
     // brought in one by one: the background, the name dropping in, a flash and light rays where the cat pops out of its ring,
@@ -3158,6 +3158,9 @@
       setTimeout(show, 2500);
       el.addEventListener('click', close);
     }
+    // 전직 그림 한 장 (2026-12-02, 형이 준 12차 바람냥·은빛 고리): the orb with the number becomes the ring picture with the
+    // cat inside it, and the number goes to a small label under it; the rest of the nebula moment stays
+    var TIER_HERO = { 12: { cat: 'tf12-cat', ring: 'tf12-ring' } };
     function showTierUp(tier, skill) {
       var t = DATA.tiers[tier - 1] || { name: tier + '차' }, col = TIER_COL[tier - 1] || '#ffd84a';
       var old = document.getElementById('tierfx'); if (old) old.remove();
@@ -3170,7 +3173,8 @@
       el.style.setProperty('--tc', col);
       el.innerHTML = '<div class="tf-bg"></div><div class="tf-rays"></div>' +
         '<div class="tf-wrap">' +
-          '<div class="tf-ring"><i class="tf-rune"></i><i class="tf-glow"></i><div class="tf-num"><b>' + tier + '</b><span>차 전직</span></div><div class="tf-sparks">' + sparks + '</div></div>' +
+          (TIER_HERO[tier] ? '<div class="tf-ring hero"><img class="tf-hring" src="' + (CW.ART_BASE || 'art/') + TIER_HERO[tier].ring + '.webp" alt="" draggable="false"><img class="tf-hcat" src="' + (CW.ART_BASE || 'art/') + TIER_HERO[tier].cat + '.webp" alt="" draggable="false"><div class="tf-hnum">' + tier + '차 전직</div><div class="tf-sparks">' + sparks + '</div></div>' :
+          '<div class="tf-ring"><i class="tf-rune"></i><i class="tf-glow"></i><div class="tf-num"><b>' + tier + '</b><span>차 전직</span></div><div class="tf-sparks">' + sparks + '</div></div>') +
           '<div class="tf-name">' + letters + '</div>' +
           '<div class="tf-sub">전직 완료!</div>' +
           (skill ? '<div class="tf-skill"><div class="tf-card">' + art(skill) + '</div><div class="tf-new"><small>새 스킬</small><b>' + skill.name + '</b><span>슬롯에 바로 넣었어요</span></div></div>' : '') +
