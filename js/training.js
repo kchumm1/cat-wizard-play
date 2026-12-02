@@ -18,6 +18,8 @@
     if ((state.level || 1) < TC.rowLevel[x.row]) return false;
     // 크리티컬 talents (2026-11-16): open with their tier, stop at their max
     if (x.crit !== undefined) return talentOpen(state, id) && (t[id] || 0) < x.max;
+    // 한계점 (2026-12-02, 형: 한계 돌파도 한계점): 최대의 2배까지
+    if ((t[id] || 0) >= 2 * x.max) return false;
     return x.row === 0 || talentSpent(state, x.row - 1) >= TC.rowNeed[x.row];
   }
   // is the talent's row (or, for a 크리티컬 talent, its crit tier) open
@@ -41,6 +43,7 @@
     state.marks = state.marks || {};
     // 한계 돌파 (2026-11-15): past the rank's cap marks keep going for mana stones (the cost keeps growing)
     var lv = state.marks[id] || 0;
+    if (lv >= markCap(state) + RC.overMarks) return false;   // 한계점 (2026-12-02): 승급 한도 + overMarks
     var c = markCost(lv); if (!(c < 1e300)) return false; if (!((state.mana || 0) >= c)) return false;
     state.mana -= c; state.marks[id] = lv + 1; return true;
   }
@@ -63,6 +66,7 @@
   function circleTier(state) { return Math.floor(Math.min(state.circle || 0, CC.maxLv) / CC.tierEvery); }
   function circleUp(state) {
     var lv = state.circle || 0;
+    if (lv >= CC.capLv) return false;   // 한계점 (2026-12-02)
     var c = circleCost(lv); if (!(c < 1e300) || !((state.mana || 0) >= c)) return false;
     state.mana -= c; state.circle = lv + 1; return true;
   }
@@ -70,14 +74,27 @@
     var v = (MC.bossBase + stage * MC.bossPerStage) * Math.pow(MC.bossGrowth, stage);
     return Math.round(v * (regionBoss ? MC.regionMul : 1));
   }
+  // 특성 하나의 효과 (2026-12-02 성장 예산표·최종 검토): 크리티컬 특성은 최대까지, 골드·경험치 특성은 최대의 2배까지 그대로,
+  // 나머지(대미지)는 최대를 넘은 몫(2배까지)이 반 — 골드 경제는 안 건드림
+  var FULL = { goldMul: 1, xpMul: 1 };
+  function talentValue(id, n) {
+    var x = talentById(id); if (!x || !n) return 0;
+    if (x.crit !== undefined) return Math.min(n, x.max) * x.per;
+    if (FULL[x.stat]) return Math.min(n, 2 * x.max) * x.per;
+    return (Math.min(n, x.max) + 0.5 * Math.max(0, Math.min(n, 2 * x.max) - x.max)) * x.per;
+  }
   function trainingStats(state) {
     var b = {}, t = state.talents || {}, m = state.marks || {};
     function add(k, v) { b[k] = (b[k] || 0) + v; }
     // a 크리티컬 talent counts up to its max (a save may hold more) and only while its tier is open
-    DATA.talents.forEach(function (x) { if (t[x.id] && (x.crit === undefined || talentOpen(state, x.id))) add(x.stat, (x.crit !== undefined ? Math.min(t[x.id], x.max) : t[x.id]) * x.per); });
+    // 비치명 특성은 최대를 넘은 몫(최대의 2배까지)이 반만 (2026-12-02 성장 예산표)
+    DATA.talents.forEach(function (x) { var n = t[x.id]; if (n && (x.crit === undefined || talentOpen(state, x.id))) add(x.stat, talentValue(x.id, n)); });
     // a rate mark (치명타·슈퍼 확률) counts up to the rank's cap; what is past it goes to that crit's damage (markOver)
-    DATA.marks.forEach(function (x) { if (m[x.id]) add(x.stat, (RATE_TO[x.stat] ? Math.min(m[x.id], markCap(state)) : m[x.id]) * x.per); });
-    if (state.circle) add('skillDmg', state.circle * CC.perLv);
+    // 비율 아닌 문양은 승급 한도를 넘은 몫(+overMarks까지)이 반만 (2026-12-02)
+    var cap = markCap(state);
+    DATA.marks.forEach(function (x) { var n = m[x.id]; if (n) add(x.stat, (RATE_TO[x.stat] ? Math.min(n, cap) : Math.min(n, cap) + 0.5 * Math.max(0, Math.min(n, cap + RC.overMarks) - cap)) * x.per); });
+    // 마법진은 225를 넘은 몫(300까지)이 반만 (2026-12-02)
+    var cl = state.circle || 0; if (cl) add('skillDmg', (Math.min(cl, CC.maxLv) + 0.5 * Math.max(0, Math.min(cl, CC.capLv) - CC.maxLv)) * CC.perLv);
     add('finalPct', (state.rank || 0) * RC.rankFinal + circleTier(state) * CC.tierFinal);
     return b;
   }
@@ -86,10 +103,10 @@
   var RATE_TO = { critRate: 'critDmg', superRate: 'superDmg' };
   function markOver(state) {
     var o = {}, m = state.marks || {}, cap = markCap(state);
-    DATA.marks.forEach(function (x) { var t = RATE_TO[x.stat], n = (m[x.id] || 0) - cap; if (t && n > 0) o[t] = (o[t] || 0) + n; });
+    DATA.marks.forEach(function (x) { var t = RATE_TO[x.stat], n = Math.min((m[x.id] || 0) - cap, RC.overMarks); if (t && n > 0) o[t] = (o[t] || 0) + n; });
     return o;
   }
-  return { markOver: markOver, talentById: talentById, talentPoints: talentPoints, talentSpent: talentSpent, talentCan: talentCan, talentOpen: talentOpen, talentUp: talentUp, talentReset: talentReset,
+  return { markOver: markOver, talentValue: talentValue, talentById: talentById, talentPoints: talentPoints, talentSpent: talentSpent, talentCan: talentCan, talentOpen: talentOpen, talentUp: talentUp, talentReset: talentReset,
     markById: markById, markOpen: markOpen, markCap: markCap, markCost: markCost, markUp: markUp, rankReady: rankReady, rankUp: rankUp,
     circleCost: circleCost, circleTier: circleTier, circleUp: circleUp, manaForBoss: manaForBoss, trainingStats: trainingStats };
 });

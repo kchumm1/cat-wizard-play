@@ -209,7 +209,7 @@
     if (!waveKinds.length || R.monsters.indexOf(waveKinds[0]) < 0) pickKinds(R);
     var id = waveKinds[Math.floor(Math.random() * waveKinds.length)], a = mobArt(id, R.monsters[0]); if (!a) return;
     var r = Math.random(), entry = r < 0.6 ? 'run' : r < 0.85 ? 'leap' : 'drop';
-    sc.spawnMob({ art: a, id: id, height: fitHeight(a, 0.9 + Math.random() * 0.14), hp: CW.stageMonsterHp(state) / CROWD, entry: entry });
+    sc.spawnMob({ art: a, id: id, height: fitHeight(a, 0.9 + Math.random() * 0.14), hp: CW.fieldHp(state) / CROWD, entry: entry });   // 보이고 싸우는 체력 (2026-12-02 성장 예산표, economy.fieldHp)
   }
   // the little ones (js/minions.js): the user's six small-fry pictures, mixed at random in every region (2026-11-16);
   // they bring nothing and count for nothing. Their pictures are fetched once, the first time any are wanted.
@@ -458,7 +458,7 @@
     var pct = Math.min(100, (mob.hp / mob.maxHp) * 100);
     if (validBossPct(pct)) {
       state.bossResult = {
-        stage: fight.stage, diff: fight.diff, art: mob.id, pct: pct, power: bossPower(fight.stage),
+        stage: fight.stage, diff: fight.diff, art: mob.id, pct: pct, power: bossPower(fight.stage), dv: CW.DMG_VER,   // 새 숫자로 잰 기록 (state.js migrateV2)
         previous: sameBossResult(previous, fight) && validBossPct(previous.pct) ? previous.pct : null
       };
     }
@@ -596,7 +596,7 @@
   function spawnDun() {
     var site=dun.kind,roster=CW.expeditions.inhabitants[site];
     var count=dun.spawnCount++, spec=roster[(count+Math.floor(count/3))%2];
-    var hp=CW.stageMonsterHp({stage:Math.max(0,state.best),diff:state.diff||0})/CW.DUN_CROWD*.6;
+    var hp=CW.fieldHp({stage:Math.max(0,state.best),diff:state.diff||0})/CW.DUN_CROWD*.6;   // 2026-12-02: economy.fieldHp
     var target=count%({gold:6,gem:4,rune:7})[site]===0;
     var mob=sc.spawnMob({id: spec[0],art:art[spec[0]],name:spec[1],gait:spec[2],flyer:spec[2]==='float',
       height:fitHeight(art[spec[0]],target?1.4:1.08),hp:hp*(target?1.45:1),entry:spec[2]==='hop'?'leap':'run'});
@@ -668,7 +668,7 @@
   function startLibraryFloor() {
     var d = dun, run = d.library;
     d.goal = 3 + Math.floor((run.floor - 1) / 3) + (run.room === 'crowd' ? 2 : run.room === 'guard' ? -1 : 0);
-    d.hp = CW.stageMonsterHp({ stage: Math.max(0, state.best), diff: state.diff }) *
+    d.hp = CW.fieldHp({ stage: Math.max(0, state.best), diff: state.diff || 0 }) *   // 보이고 싸우는 체력 (2026-12-02 economy.fieldHp — 보상용은 1 밑으로 내려감)
       (0.53 + run.floor * 0.032) / CW.DUN_CROWD * (run.room === 'crowd' ? 0.68 : run.room === 'guard' ? 1.65 : 1);
     d.t = library.seconds; d.sp = 0; d.kills = 0; d.fxAt = 0; castT = 0.2;
     var skill = state.slots.map(CW.skillById).find(Boolean);

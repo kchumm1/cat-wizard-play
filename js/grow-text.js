@@ -15,20 +15,22 @@
   // 100% 이상은 정수(100%에서 멈추는 줄이 「100%」와 비교함). 「최대」 줄은 그대로
   function pctS(v) { var p = v * 100; return (p >= 99.95 ? String(Math.round(p)) : (Math.round(p * 10) / 10).toFixed(1)) + '%'; }
   function fmtS(n) { var t = N().fmt(n); return /^\d+[^\d.,]+$/.test(t) ? t.replace(/^(\d+)/, '$1.0') : t; }
-  function bonusS(stat, v) { var t = N().bonusAmount(stat, v); return /배$/.test(t) ? '+' + (Math.round(v * 100) / 100).toFixed(2) + '배' : '+' + pctS(v); }
+  function bonusS(stat, v) { var t = N().bonusAmount(stat, v); return /배$/.test(t) ? '+' + (v < 1 ? (Math.round(v * 1000) / 1000).toFixed(3) : (Math.round(v * 100) / 100).toFixed(2)) + '배' : '+' + pctS(v); }
   var NAME = { criticalDmg: '크리티컬 피해', superDmg: '테라 크리티컬 피해', hyperDmg: '솔라 크리티컬 피해', megaDmg: '노바 크리티컬 피해', ultimateDmg: '오라 크리티컬 피해',
     alphaDmg: '제로 크리티컬 피해', omegaDmg: '오메가 크리티컬 피해', eternalDmg: '이터널 크리티컬 피해', genesisDmg: '에온 크리티컬 피해', bossDmg: '보스 피해', finalPct: '모든 피해', skillDmg: '스킬 피해', weakDmg: '약점 피해', surgeDmg: '폭주 피해' };
-  var OVER_NAME = { finalMul: '모든 피해', critDmg: '치명타 피해', criticalDmg: '크리티컬 피해', superDmg: '테라 피해', ultraDmg: '루나 피해', hyperDmg: '솔라 피해',
+  var OVER_NAME = { finalMul: '모든 피해', finalPct: '모든 피해', critDmg: '치명타 피해', criticalDmg: '크리티컬 피해', superDmg: '테라 피해', ultraDmg: '루나 피해', hyperDmg: '솔라 피해',
     megaDmg: '노바 피해', ultimateDmg: '오라 피해', alphaDmg: '제로 피해', omegaDmg: '오메가 피해', eternalDmg: '이터널 피해', genesisDmg: '에온 피해', bossDmg: '보스 피해', skillDmg: '스킬 피해', weakMul: '약점 피해', surgeMul: '폭주 피해' };
   // the base rows: the plain sentence, the stat it shows, how it reads, where the stat stops (if it does) and, for the
   // crit tiers, the damage that tier does when it lands
+  // 갈수록 덜 오르는 줄 (2026-12-02): 숫자가 같아 보여도 다음 레벨 몫을 % 로 — 「×3.61 → ×3.61」 이 안 되게
+  function riseText(r) { var p = (r - 1) * 100; return ' (+' + (p >= 0.1 ? (Math.round(p * 100) / 100).toFixed(2) : (Math.round(p * 1000) / 1000).toFixed(3)) + '%)'; }
   var ROW = {
-    atk: { about: '모든 공격의 기본이 되는 힘', val: function (s) { return fmtS(s.atk); }, rise: function (a, b) { return ' (+' + Math.round((b.atk / a.atk - 1) * 100) + '%)'; } },
+    atk: { about: '모든 공격의 기본이 되는 힘', val: function (s) { return fmtS(s.atk); }, rise: function (a, b) { var r = (b.atk / a.atk - 1) * 100; return ' (+' + (r < 10 ? (Math.round(r * 100) / 100).toFixed(2) : Math.round(r)) + '%)'; } },   // 2026-12-02: 한 레벨 +0.14% 도 보이게
     speed: { about: '스킬을 사용하는 속도', val: function (s) { return x(s.speedMul); }, cap: '×2.00' },
     crit: { about: '공격이 치명타로 적중할 확률', val: function (s) { return pctS(s.critRate); }, cap: '100%', own: pct(DATA.balance.critPerLevel * DATA.upgrades.crit.max) },
-    critDmg: { about: '치명타가 적중했을 때의 피해 배율', val: function (s) { return x(s.critDmg); } },
+    critDmg: { about: '치명타가 적중했을 때의 피해 배율', val: function (s) { return x(s.critDmg); }, rise: function (a, b) { return riseText(b.critDmg / a.critDmg); } },
     gold: { about: '몬스터·보스 처치 시 골드 획득량', val: function (s) { return '+' + pctS(s.goldMul - 1); } },
-    mastery: { about: '모든 스킬에 적용되는 피해 배율', val: function (s) { return x(s.mastery); } },
+    mastery: { about: '모든 스킬에 적용되는 피해 배율', val: function (s) { return x(s.mastery); }, rise: function (a, b) { return riseText(b.mastery / a.mastery); } },
   };
   // the crit tiers' rows (2026-11-16: every tier has a rate row and a damage row; rates stop at 100%)
   DATA.critTiers.forEach(function (t, i) {
@@ -45,11 +47,23 @@
   function withLevel(state, key, lv) { var up = {}; for (var k in state.up) up[k] = state.up[k]; up[key] = lv; var c = {}; for (var j in state) c[j] = state[j]; c.up = up; return c; }
   function overText(key, lv) {
     var u = DATA.upgrades[key], t = E().overInfo({ up: (function () { var o = {}; o[key] = lv; return o; })() }, key);
-    return t && u.max !== null && lv > u.max ? OVER_NAME[t.stat] + ' +' + Math.round(t.pct * 100) + '%' : null;
+    // 둘을 키우는 줄(원소 지배)은 둘 다, 위 알약처럼 짧게 — 「약점 +1.0% · 폭주 +1.0%」 (2026-12-02)
+    return t && u.max !== null && lv > u.max ? t.stats.map(function (st) { var nm = OVER_NAME[st]; return (t.stats.length > 1 ? nm.replace(/ 피해$/, '') : nm) + ' +' + pctS(t.pct); }).join(' · ') + (t.capped ? ' (최대)' : '') : null;
+  }
+  // 넘침 사슬 (2026-12-02): 100% 를 넘친 확률이 어디로 가는지 — 다음 열린 단계로, 마지막 열린 단계면 그 단계 피해로
+  function ro(name) { var c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c % 28 && c % 28 !== 8 ? '으로' : '로'; }
+  function flowText(st, key) {
+    var T = DATA.critTiers, i = key === 'crit' ? 0 : T.map(function (t) { return t.rateRow; }).indexOf(key);
+    if (key === 'speed') return st.speedRaw > 2 + 1e-12 ? '넘친 ' + pctS(st.speedRaw - 2) + ' → 폭주 충전 +' + pctS(st.speedOut) : null;
+    if (i < 0) return null; var t = T[i], out = st[t.rate + 'Out'] || 0; if (!(out > 1e-12)) return null;
+    var pp = (Math.round(out * 1000) / 10).toFixed(1) + '%p';
+    if ((st[t.dmg + 'Over'] || 0) > 0) return '넘친 ' + pp + ' → ' + t.short + ' 피해 +' + pctS(st[t.dmg + 'Over']);
+    for (var j = i + 1; j < T.length; j++) if ((st[T[j].rate + 'In'] || 0) > 0) return '넘친 ' + pp + ' → ' + T[j].short + ro(T[j].short);
+    return null;
   }
   // lines: [[label, text], …] in order; n = how many levels the buy button adds now (×1, ×10, ×100)
   function growLines(state, key, n) {
-    var u = DATA.upgrades[key], lv = (state.up || {})[key] || 0, to = lv + Math.max(1, n || 1), econ = E();
+    var econ = E(), u = DATA.upgrades[key], lv = (state.up || {})[key] || 0, to = lv + Math.max(1, Math.min(n || 1, econ.upgradeRoom(state, key)));   // 한계점 넘어선 안 셈 (2026-12-02)
     var lines = [], about, atMax = u.max !== null && lv >= u.max, hasOver = !!econ.overInfo(state, key);
     if (u.adds) {
       var bs = Object.keys(u.adds);
@@ -67,6 +81,7 @@
       var capped = R.cap && R.val(st) === R.cap;
       if (!atMax && !capped) lines.push(['다음', R.val(nx) + (R.rise ? R.rise(st, nx) : '')]);
       else if (!atMax && capped && R.over && R.over(nx) > R.over(st) + 1e-12) lines.push(['다음', R.overName + ' +' + pct(R.over(nx))]);
+      var fl = flowText(st, key); if (fl) lines.push(['넘침', fl]);
       if (R.dmg) lines.push(['피해', '터지면 ' + R.dmg(st)]);
       if (R.own) lines.push(['최대', R.own + ' (Lv.' + u.max + ') · 룬·신성력·특성으로 ' + R.cap + '까지']);
       else if (R.cap) lines.push(['최대', R.cap + (u.max !== null ? ' (Lv.' + u.max + ')' : '')]);
@@ -75,8 +90,9 @@
     // 한계 돌파: past the max each level adds 1% to the damage the row is about
     if (hasOver || (atMax && econ.overInfo(withLevel(state, key, u.max + 1), key))) {
       var now = overText(key, lv), next = overText(key, Math.max(to, u.max + 1));
+      var oc = econ.overInfo(state, key);
       if (now) lines.push(['돌파', now]);
-      if (atMax) lines.push(['다음', next]);
+      if (atMax && !(oc && oc.capped)) lines.push(['다음', next]);   // 한계점이면 다음 없음 (2026-12-02)
     }
     return { about: about, lines: lines };
   }

@@ -139,7 +139,10 @@
   function petSkillEvery(state, id) {
     var p = BY[id], o = p && petBox(state).owned[id]; if (!o) return 0;
     var t = SK.every[p.grade] - SK.perStar * (o.star - 1) - SK.perLv * (o.lv - 1);
-    return Math.max(SK.minSec, Math.round(t * 100) / 100);
+    // 성장 예산표 (2026-12-02): 버프가 늘 켜져 있지 않게 — 재사용은 버프 지속의 upGap(1.6)배 이상 (켜짐 60% 남짓)
+    var secs = SK.buffSecs[p.grade] + SK.buffSecStar * (o.star - 1), g = petGroupOf(id);
+    if (g && g.fam === 'star') return Math.max(SK.minSec, Math.round(t * 100) / 100);   // 골드 버프는 예전 그대로 (최종 검토 2026-12-02)
+    return Math.max(SK.minSec, Math.round(t * 100) / 100, Math.round(secs * SK.upGap * 100) / 100);
   }
   // 세기 per target in seconds of the hero's boss damage; 0 for 응원 · 묶기 (no damage) and for a pet not owned
   function petSkillPower(state, id) {
@@ -164,7 +167,11 @@
   function petBuffApply(st, b) {
     if (!st || !b || !(b.val > 0)) return st;
     var m = 1 + b.val;
-    if (b.stat === 'surge') st.surgeRate = (st.surgeRate || 1) * m;
+    if (b.stat === 'surge') {
+      st.surgeRate = (st.surgeRate || 1) * m;
+      // 넘침 사슬 (2026-12-02): 충전 10을 넘으면 넘친 몫은 폭주 피해로
+      var EC = isNode ? require('./economy.js') : root.CW; if (EC && EC.surgeSpill) EC.surgeSpill(st);
+    }
     else if (b.stat === 'boss') st.bossDmg = (st.bossDmg || 1) * m;
     else if (b.stat === 'all') st.finalMul = (st.finalMul || 1) * m;
     else if (b.stat === 'gold') st.goldMul = (st.goldMul || 1) * m;

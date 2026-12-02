@@ -24,9 +24,17 @@
   function bagCount(state, k) { return state.bag && state.bag[k] ? state.bag[k].n : 0; }
   function bagLevel(state, k) { return state.bag && state.bag[k] ? state.bag[k].lv : 0; }
 
-  function tierMul(t) { return DATA.grades[Math.floor(t / 4)].mainMul * Math.pow(BG.subMul, t % 4); }
-  function mainValue(kind, t, lv, star) { return B.gearMainBase[DATA.kindStat[kind]] * tierMul(t) * (1 + (lv || 0) * BG.lvPer) * (1 + (star || 0) * BG.starMul); }
-  function ownedValue(kind, t, lv, star) { return mainValue(kind, t, lv, star) * BG.ownedFrac; }
+  // 성장 예산표 (2026-12-02, 형: 대미지가 말도 안 되게 세다): 등급 한 칸 +30~35%, 멸망 IV 다 키워도 예산 몫 안.
+  // 골드를 주는 허리띠만 예전 표(grades[].goldMul, bagConf.gold) 그대로 — 골드 경제는 안 건드림
+  function goldKind(kind) { return DATA.kindStat[kind] === 'goldMul'; }
+  function tierMul(t, gold) { var C = gold ? BG.gold : BG; return DATA.grades[Math.floor(t / 4)][gold ? 'goldMul' : 'mainMul'] * Math.pow(C.subMul, t % 4); }
+  function mainValue(kind, t, lv, star) {
+    var gold = goldKind(kind), C = gold ? BG.gold : BG;
+    return B.gearMainBase[DATA.kindStat[kind]] * tierMul(t, gold) * (1 + (lv || 0) * C.lvPer) * (1 + (star || 0) * C.starMul);
+  }
+  function ownedValue(kind, t, lv, star) { return mainValue(kind, t, lv, star) * (goldKind(kind) ? BG.gold.ownedFrac : BG.ownedFrac); }
+  // 장비 도감 (2026-12-02): 가진 장비 레벨 합이 클수록 공격력 %, 갈수록 덜 오름, 최대 gearCodex.max
+  function codexPct(total) { var C = DATA.gearCodex; return C.max * (1 - Math.exp(-total / C.k)); }
   // each transcend star lets the item level further
   function maxLevel(k, star) { return BG.maxLvBase * (parseKey(k).grade + 1) + (star || 0) * BG.starLv; }
   // state (optional): never under GEAR_PRICE of the next attack level, growing GEAR_GROW a level and a little with the
@@ -113,7 +121,15 @@
     return t;
   }
   var POT_STATS = {}; DATA.potConf.stats.forEach(function (p) { POT_STATS[p.stat] = true; });
-  function addStat(r, stat, v) { if (stat === 'speedBoss') { r.speed += v; r.bossDmg += v * 8; } else r[stat] = (r[stat] || 0) + v; }
+  // 잠재 줄 값 (2026-12-02 성장 예산표): 뽑을 때 저장한 숫자(val)가 아니라 그 줄의 품질 q 와 등급으로 오늘의 표에서 다시 셈 —
+  // 표를 바꾸면 옛 줄도 같이 바뀜. q 가 없는 옛 줄은 중간(0.5)
+  function potValue(pl, grade) {
+    var P = DATA.potConf, sp = P.stats.filter(function (x) { return x.stat === pl.stat; })[0]; if (!sp) return 0;
+    var q = typeof pl.q === 'number' && isFinite(pl.q) ? Math.max(0, Math.min(1, pl.q)) : 0.5;
+    return (sp.min + q * (sp.max - sp.min)) * (1 + (grade || 0) * P.gradeMul);
+  }
+  // 반지 (2026-12-02): 속도 v 와 보스 피해 v × bagConf.ringBoss (예전 ×8 — 보스 피해가 속도 크기에 끌려가지 않게 따로)
+  function addStat(r, stat, v) { if (stat === 'speedBoss') { r.speed += v; r.bossDmg += v * BG.ringBoss; } else r[stat] = (r[stat] || 0) + v; }
   function gearStats(state) {
     var r = { atk: 0, atkPct: 0, critRate: 0, critDmg: 0, goldMul: 0, skillDmg: 0, speed: 0, bossDmg: 0, superRate: 0, weakDmg: 0, finalPct: 0 };
     var b = state.bag || {}, eq = state.equip || {};
@@ -122,9 +138,9 @@
       var k2 = eq[kind]; if (!k2 || !b[k2] || !validKey(k2)) return;
       var q = parseKey(k2); addStat(r, DATA.kindStat[q.kind], mainValue(q.kind, q.t, b[k2].lv, b[k2].star));
       // every potential stat counts, 초월 crit damages (hyperDmg·megaDmg·alphaDmg) too — they were dropped before (2026-11-18)
-      (b[k2].pot || []).forEach(function (pl) { if (POT_STATS[pl.stat] && isFinite(pl.val)) addStat(r, pl.stat, pl.val); });
+      (b[k2].pot || []).forEach(function (pl) { if (POT_STATS[pl.stat]) addStat(r, pl.stat, potValue(pl, q.grade)); });
     });
-    r.atkPct += gearTotalLevel(state) * DATA.gearCodex.per;
+    r.atkPct += codexPct(gearTotalLevel(state));
     r.finalPct += gearStars(state) * BG.starFinal;
     return r;
   }
@@ -134,7 +150,7 @@
     inv.forEach(function (it) {
       if (DATA.kinds.indexOf(it.kind) < 0) return;
       var k = addItem(state, it.kind, Math.max(0, Math.min(tierCount() - 1, (it.grade || 0) * 4)), 1), e = state.bag[k];
-      e.lv = Math.min(maxLevel(k), Math.max(e.lv, Math.round((it.lv || 0) * B.gearLevelPerLv / BG.lvPer)));
+      e.lv = Math.min(maxLevel(k), Math.max(e.lv, Math.round((it.lv || 0) * B.gearLevelPerLv / BG.oldLvPer)));
       if (it.pot && !e.pot) e.pot = it.pot;
       byUid[it.uid] = k;
     });
@@ -149,6 +165,6 @@
   }
   function gearCodexSync() {}
   return { potBest: potBest, tierCount: tierCount, keyOf: keyOf, parseKey: parseKey, validKey: validKey, roman: roman, gearName: gearName, addItem: addItem, owned: owned, bagCount: bagCount, bagLevel: bagLevel,
-    tierMul: tierMul, mainValue: mainValue, ownedValue: ownedValue, maxLevel: maxLevel, levelCost: levelCost, levelUp: levelUp, merge: merge, mergeAll: mergeAll,
+    tierMul: tierMul, codexPct: codexPct, potValue: potValue, mainValue: mainValue, ownedValue: ownedValue, maxLevel: maxLevel, levelCost: levelCost, levelUp: levelUp, merge: merge, mergeAll: mergeAll,
     transcendCost: transcendCost, transcend: transcend, gearStars: gearStars, equip: equip, unequip: unequip, bestKey: bestKey, equipBest: equipBest, rollPotential: rollPotential, potCost: potCost, potLock: potLock, gearTotalLevel: gearTotalLevel, gearStats: gearStats, migrateBag: migrateBag, gearCodexSync: gearCodexSync };
 });

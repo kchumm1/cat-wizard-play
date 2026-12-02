@@ -49,12 +49,38 @@
   function stageMonsterHp(state, i) { i = i === undefined ? state.stage || 0 : i; return cap(monsterHp(i + SPAN * (state.diff || 0)) * diffOf(state).hpMul * curveMul(state.diff || 0, i) * hpRescale(state.diff, i)); }
   // diffWallBoost[d - 1][r] (2026-11-16, 크리티컬 정비): each harder difficulty's region walls are raised on their own, from
   // that difficulty's own simulated play (tools/crit-walls.cjs), not copied from 일반
+  // 보스 체력: 옛 벽 구조(rawBossHp)를 그대로 줄인 값, 단 그 자리 필드 몬스터의 bossOverField 배보다는 셈 (2026-12-02 —
+  // 난이도 첫 미니 보스처럼 옛날에도 한 방감이던 보스가 1 밑으로 내려가 「0」으로 보이지 않게)
   function stageBossHp(state, i) {
     i = i === undefined ? state.stage || 0 : i;
+    return cap(Math.max(rawBossHp(state, i), fieldHp(state, i) * B.bossOverField));
+  }
+  function rawBossHp(state, i) {
     var d = state.diff || 0, hp = d ? bossHp(i, B.diffWallMul, (B.diffWallBoost && B.diffWallBoost[d - 1]) || null) : bossHp(i);
     // 벽 고르게 (2026-11-17, 형: 지역마다 '조금 막힘 → 키우기 → 뚫음' 리듬이 일정하게): 일반 난이도 지역 보스에 10^(wallFix[지역])
     if (!d && isRegionBoss(i) && B.wallFix) hp *= Math.pow(10, B.wallFix[Math.floor(i / 31)] || 0);
     return cap(hp * Math.pow(B.hpGrowth, SPAN * d) * diffOf(state).bossMul * curveMul(d, i) * hpRescale(d, i));
+  }
+  // 보이고 싸우는 몬스터 체력 (2026-12-02 성장 예산표): 보상 계산용 stageMonsterHp 는 보스보다 10^13 배쯤 작아(옛 벽 구조)
+  // 숫자가 1 밑으로 내려가고, 옛 벽이 뒤로 갈수록 가팔라 한 난이도 안에서 오히려 줄기도 함 — 필드·던전·탑 몬스터는
+  // 「지금까지 나온 가장 센 지역 보스」(envelope, 앞으로 갈수록 줄지 않음)를 지역 안에서 매끄럽게 이은 값의 1/fieldOfBoss.
+  // 평균 플레이어는 여전히 한 방에 잡으므로 사냥 속도·골드는 그대로 (초당 처치·골렘은 stageMonsterHp 그대로)
+  // 한 번 센 값은 기억 (2026-12-02): 앞 지역 보스를 매번 다 다시 세면 필드 몬스터 하나에 보스 체력 계산이 최대 200번 —
+  // 표(balance.hpRescale)를 바꾸는 도구는 바꾼 뒤 hpMemoReset() 을 부름
+  var envMemo = null;
+  function hpMemoReset() { envMemo = null; }
+  function bossEnvelope(k) {   // k = 난이도 × 10 + 지역 (지역 보스 차례), log10
+    if (!envMemo || envMemo.R !== B.hpRescale) envMemo = { R: B.hpRescale, v: [] };
+    var v = envMemo.v;
+    for (var j = v.length; j <= k; j++) v[j] = Math.max(j ? v[j - 1] : -Infinity, Math.log10(rawBossHp({ diff: Math.floor(j / 10) }, (j % 10) * 31 + 30)));
+    return v[k];
+  }
+  function fieldHp(state, i) {
+    i = i === undefined ? state.stage || 0 : i;
+    var d = state.diff || 0, r = Math.min(9, Math.floor(i / 31)), k = d * 10 + r, raw = stageMonsterHp(state, i);
+    var end = bossEnvelope(k), start = k > 0 ? Math.min(end, bossEnvelope(k - 1)) : Math.log10(raw * B.fieldOfBoss);
+    var f = Math.min(1, (i - r * 31) / 30), lg = start + f * (end - start) - Math.log10(B.fieldOfBoss);
+    return cap(Math.max(raw, Math.pow(10, lg), B.fieldMin));   // fieldMin: 옛 게임 1-1 몬스터(30)와 같은 바닥 — 첫 지역에서 줄지 않음
   }
   // Gold a monster gives. On a harder difficulty (2026-11-14) at most 1/goldCapKills of the player's next attack level:
   // gold grows ×1.2 a stage, and sweeping the easy first stages of a new difficulty gave hundreds of attack levels in a
@@ -97,17 +123,46 @@
   var OVER_PER = 0.01;
   // which stat the levels past the max raise: a crit-rate row raises that crit's damage, speed raises all damage,
   // a 초월 row raises what it adds
-  var OVER_TO = { speed: 'finalMul', crit: 'critDmg', criticalCrit: 'criticalDmg', criticalDmg: 'criticalDmg', superCrit: 'superDmg', ultraCrit: 'ultraDmg', hyperCrit: 'hyperDmg',
+  // finalPct = 모든 피해 % (2026-12-02: 곱하던 finalMul 대신 스킬 피해 묶음 합에 들어가는 몫, st.finalPct)
+  var OVER_TO = { speed: 'finalPct', crit: 'critDmg', criticalCrit: 'criticalDmg', criticalDmg: 'criticalDmg', superCrit: 'superDmg', ultraCrit: 'ultraDmg', hyperCrit: 'hyperDmg',
     megaCrit: 'megaDmg', megaDmg: 'megaDmg', ultimateCrit: 'ultimateDmg', ultimateDmg: 'ultimateDmg', alphaCrit: 'alphaDmg', alphaDmg: 'alphaDmg',
     superDmg: 'superDmg', ultraDmg: 'ultraDmg', hyperDmg: 'hyperDmg', omegaCrit: 'omegaDmg', omegaDmg: 'omegaDmg',
     eternalCrit: 'eternalDmg', eternalDmg: 'eternalDmg', genesisCrit: 'genesisDmg', genesisDmg: 'genesisDmg' };
   var ADD_TO = { superDmg: 'superDmg', hyperDmg: 'hyperDmg', megaDmg: 'megaDmg', ultimateDmg: 'ultimateDmg', alphaDmg: 'alphaDmg',
-    bossDmg: 'bossDmg', finalPct: 'finalMul', skillDmg: 'skillDmg', weakDmg: 'weakMul', surgeDmg: 'surgeMul' };
-  function overTarget(key) {
-    var u = DATA.upgrades[key]; if (!u || u.max === null) return null;
-    if (OVER_TO[key]) return OVER_TO[key];
-    var a = u.adds && Object.keys(u.adds)[0]; return a && ADD_TO[a] || null;
+    bossDmg: 'bossDmg', finalPct: 'finalPct', skillDmg: 'skillDmg', weakDmg: 'weakMul', surgeDmg: 'surgeMul' };
+  // every stat the levels past the max raise (a row that adds two things — 원소 지배 — raises both, 2026-12-02)
+  function overTargets(key) {
+    var u = DATA.upgrades[key]; if (!u || u.max === null) return [];
+    if (OVER_TO[key]) return [OVER_TO[key]];
+    return Object.keys(u.adds || {}).map(function (a) { return ADD_TO[a]; }).filter(Boolean);
   }
+  function overTarget(key) { return overTargets(key)[0] || null; }
+  // 성장 예산표 (2026-12-02, 형: 한계 돌파도 한계점): what n levels past the max add — 1% each for the first overSoft, then
+  // overSoftPer each, nothing past overCap. Added into the sum of the bundle the row is about, never multiplied
+  function overAdd(n) {
+    n = Math.max(0, n || 0);
+    return OVER_PER * Math.min(n, B.overSoft) + B.overSoftPer * Math.max(0, Math.min(n, B.overCap) - B.overSoft);
+  }
+  // the bonus key (gearBonus) each over target adds into: crit tier damages go to that tier's '%' (× critConf.overScale)
+  var TIER_DMG = {}; DATA.critTiers.forEach(function (t) { TIER_DMG[t.dmg] = true; });
+  function overKey(t) {
+    if (TIER_DMG[t]) return t + 'Pct';
+    return { finalPct: 'finalPct', bossDmg: 'bossDmg', skillDmg: 'skillDmg', weakMul: 'weakDmg', surgeMul: 'surgeDmg' }[t] || null;
+  }
+  // { gearBonus key: amount } from every row's levels past its max and the rate marks past the rank's cap
+  function overBonus(state) {
+    var r = {};
+    function put(t, amt) { var k = overKey(t); if (!k || !amt) return; r[k] = (r[k] || 0) + amt * overScaleOf(t); }
+    Object.keys(DATA.upgrades).forEach(function (k) {
+      var ts = overTargets(k), n = overLevels(state, k); if (!ts.length || !n) return;
+      var a = overAdd(n) / ts.length; ts.forEach(function (t) { put(t, a); });
+    });
+    var TR = dep('training'), mo = TR && TR.markOver ? TR.markOver(state) : {};   // rate marks past the rank's cap
+    for (var mk in mo) put(mk, overAdd(mo[mk]));
+    return r;
+  }
+  // 돌파 몫 크기 (2026-12-02 예산 맞추기): 크리 단계 피해 %는 critConf.overScale, 나머지는 balance.overMul — 줄마다 돌파 최대 = 1.5 × 이것
+  function overScaleOf(t) { return TIER_DMG[t] ? DATA.critConf.overScale : B.overMul; }
   function overLevels(state, key) { var u = DATA.upgrades[key], lv = (state.up || {})[key] || 0; return u && u.max !== null ? Math.max(0, lv - u.max) : 0; }
   function cappedLv(state, key) { var u = DATA.upgrades[key], lv = (state.up || {})[key] || 0; return u && u.max !== null ? Math.min(lv, u.max) : lv; }
   // total gold for the next n levels
@@ -121,11 +176,23 @@
     var k = 0; while (k < n && tryUpgrade(state, key)) k++;
     return k;
   }
+  // how many more levels the row can still be bought: up to the max, or past it up to the 한계점 (max + overCap) when the
+  // levels past the max raise something (2026-12-02). A row with no max never ends
+  function upgradeRoom(state, key) {
+    var u = DATA.upgrades[key]; if (!u) return 0; if (u.max === null) return Infinity;
+    return Math.max(0, (overTarget(key) ? u.max + B.overCap : u.max) - ((state.up || {})[key] || 0));
+  }
+  // ×10·×100 (2026-12-02): how many of the next `want` levels the gold buys now, never past upgradeRoom, and what they cost
+  function bulkBuy(state, key, want) {
+    var lv = (state.up || {})[key] || 0, m = Math.min(want, upgradeRoom(state, key)), n = 0, sum = 0;
+    while (n < m) { var c = upgradeCost(key, lv + n, state); if (!(c < CAP) || sum + c > state.gold) break; sum += c; n++; }
+    return { n: n, cost: sum };
+  }
   function tryUpgrade(state, key) {
     var u = DATA.upgrades[key];
     if (!upgradeOpen(state, key)) return false;
     var lv = state.up[key] || 0;
-    if (u.max !== null && lv >= u.max && !overTarget(key)) return false;
+    if (upgradeRoom(state, key) <= 0) return false;   // 최대, 또는 한계점 (2026-12-02)
     var c = upgradeCost(key, lv, state);
     if (!(c < CAP)) return false;
     if (!(state.gold >= c)) return false;
@@ -149,6 +216,7 @@
       parts[src[0]] = p;
     });
     var ub = upgradeBonus(state), g = {}; for (var k in ub) if (total[k] !== undefined) { g[k] = ub[k]; total[k] += ub[k]; }
+    var ob = overBonus(state); for (var ok in ob) if (total[ok] !== undefined) { g[ok] = (g[ok] || 0) + ob[ok]; total[ok] += ob[ok]; }
     parts.growth = g;
     return { parts: parts, total: total };
   }
@@ -173,16 +241,14 @@
   function stats(state) {
     // the rows' own effects use levels up to their max; what is past it is added at the end (한계 돌파)
     var u = {}; for (var uk in state.up) u[uk] = cappedLv(state, uk);
-    var gb = gearBonus(state), ub = upgradeBonus(state);
+    var gb = gearBonus(state), ub = upgradeBonus(state), ob = overBonus(state);
     for (var bk in ub) if (gb[bk] !== undefined) gb[bk] += ub[bk];
-    var atk = B.atkBase * (1 + u.atk * B.atkPerLevel) * Math.pow(B.atkCompound, u.atk);
+    // 한계 돌파 (2026-12-02): past-max levels add into their bundle's sum before anything is multiplied
+    for (var obk in ob) if (gb[obk] !== undefined) gb[obk] += ob[obk];
+    var atk = B.atkBase * (1 + (u.atk || 0) * B.atkPerLevel) * Math.pow(B.atkCompound, u.atk || 0);
     // 2026-11-17 (형: 같은 종류 %끼리 더하기): 공격력 + 와 공격력 % 는 한 묶음으로 더함 (예전엔 서로 곱함)
     atk = atk * (1 + gb.atk + gb.atkPct) * (1 + B.levelAtk * ((state.level || 1) - 1));
-    var st = statsBase(state, u, gb, atk), over = {};
-    Object.keys(DATA.upgrades).forEach(function (k) { var t = overTarget(k), n = overLevels(state, k); if (t && n) over[t] = (over[t] || 0) + n; });
-    var TR = dep('training'), mo = TR && TR.markOver ? TR.markOver(state) : {};   // rate marks past the rank's cap
-    for (var mk in mo) over[mk] = (over[mk] || 0) + mo[mk];
-    for (var t in over) st[t] = cap(st[t] * (1 + OVER_PER * over[t]));
+    var st = statsBase(state, u, gb, atk);
     // 펫의 힘 (2026-11-23, 형 결정: 따로 곱해): js/pets.js, multiplied apart in hitDamage like a potion so it never drowns
     // in the big added sums; the server wallet has no pets.js and stays at 1
     var PT = dep('pets'); st.petMul = PT && PT.petMul ? PT.petMul(state) : 1;
@@ -193,54 +259,102 @@
     return st;
   }
   // the stat bonus 한계 돌파 gives a row right now: { stat, pct } (for the 성장 list)
-  function overInfo(state, key) { var t = overTarget(key), n = overLevels(state, key); return t ? { stat: t, levels: n, pct: n * OVER_PER } : null; }
+  // levels = what counts (up to the 한계점), capped = the row can not be bought any more
+  function overInfo(state, key) {
+    var t = overTarget(key), n = overLevels(state, key); if (!t) return null;
+    var lv = Math.min(n, B.overCap);
+    var sc = overScaleOf(t) / overTargets(key).length;
+    // stats: every stat the levels raise (원소 지배: 약점 · 폭주), each by pct
+    return { stat: t, stats: overTargets(key), levels: lv, pct: overAdd(lv) * sc, maxPct: overAdd(B.overCap) * sc, capped: n >= B.overCap };
+  }
   // the rate a tier gets from its 성장 row (before items)
   // RateBase: a tier that starts open (크리티컬 2026-11-17: 100%, so the tiers after it lose nothing)
   function rowRate(u, i) { var t = TIERS[i]; return i === 0 ? (u.crit || 0) * B.critPerLevel : (B[t.id + 'RateBase'] || 0) + (u[t.rateRow] || 0) * (B[t.id + 'PerLevel'] || 0); }
-  function rowDmg(u, i) { var t = TIERS[i]; return i === 0 ? B.critDmgBase + (u.critDmg || 0) * B.critDmgPerLevel : B[t.dmg] + (u[t.dmgRow] || 0) * (DATA.upgrades[t.dmgRow].per || B.highDmgPerLevel); }
-  // rates stop at 100%; each 1%p past it adds overPer% to that tier's damage (at most overMax). Damage = (base + '배'
-  // bonuses) × (1 + '%' bonuses + that overflow). st[rate + 'Raw'] keeps the rate before the stop, st[dmg + 'Pct'] the % part.
-  // a closed tier (체험판 keeps 오메가 levels from a loaded save, 2026-11-16) is not rolled at all
+  function rowDmg(u, i) { var t = TIERS[i]; return i === 0 ? B.critDmgBase + B.critDmgMax * (1 - Math.exp(-(u.critDmg || 0) / B.critDmgK)) : B[t.dmg] + (u[t.dmgRow] || 0) * (DATA.upgrades[t.dmgRow].per || B.highDmgPerLevel); }
+  // 넘침 사슬 (성장 예산표 2026-12-02, 형: 효과 없는 스탯 없애지 말고 살려): a tier's rate past 100% flows on, critConf.carry
+  // for each 1%p, into the next OPEN tier's rate (치명타 → 크리티컬 → 테라 → … → 에온); what the last open tier can not use becomes
+  // its damage % (critConf.lastPer for each 1%p). own[i] = the tier's own rate, open[i] = may it roll at all.
+  // { rate, inn (flowed in), out (flowed on), last: { i, out } or null }
+  // A closed tier ends the chain (2026-12-02): the roll stops there (rollCrit), so the tiers after it can not be reached — they
+  // keep their own rate for the screen but take nothing in and pass nothing on, and the overflow goes into the last tier
+  // before the gap.
+  function chainRates(own, open) {
+    var n = own.length, rate = [], inn = [], out = [], carry = 0, lastOpen = -1, reach = true;
+    for (var i = 0; i < n; i++) {
+      inn[i] = 0; out[i] = 0; rate[i] = 0;
+      if (!open[i]) { reach = false; continue; }
+      if (!reach) { rate[i] = Math.max(0, Math.min(1, own[i] || 0)); continue; }
+      inn[i] = carry; var raw = (own[i] || 0) + carry;
+      rate[i] = Math.max(0, Math.min(1, raw)); out[i] = Math.max(0, raw - 1); carry = out[i] * CC.carry; lastOpen = i;
+    }
+    return { rate: rate, inn: inn, out: out, last: lastOpen >= 0 && out[lastOpen] > 0 ? { i: lastOpen, out: out[lastOpen] } : null };
+  }
+  // Damage = (base + '배' bonuses) × (1 + '%' bonuses + the last open tier's overflow). st[rate + 'Own'] the tier's own rate,
+  // 'In' what flowed in, 'Raw' = Own + In, 'Out' what flowed on. A closed tier (체험판 keeps 오메가 levels from a loaded save,
+  // 2026-11-16) is not rolled at all and takes nothing.
   function critBase(st, u, gb, state) {
+    var open = TIERS.map(function (t, i) { return !state || critTierOpen(state, i); });
+    var own = TIERS.map(function (t, i) { return open[i] ? rowRate(u, i) + (gb[t.rate] || 0) : 0; });
+    var ch = chainRates(own, open);
     TIERS.forEach(function (t, i) {
-      var raw = state && !critTierOpen(state, i) ? 0 : rowRate(u, i) + (gb[t.rate] || 0), over = Math.min(CC.overMax, Math.max(0, raw - 1) * CC.overPer);
-      var pctAll = (gb[t.dmg + 'Pct'] || 0) + over;
-      st[t.rate] = Math.max(0, Math.min(1, raw)); st[t.rate + 'Raw'] = raw;
+      var over = ch.last && ch.last.i === i ? ch.last.out * CC.lastPer : 0, pctAll = (gb[t.dmg + 'Pct'] || 0) + over;
+      st[t.rate] = ch.rate[i]; st[t.rate + 'Own'] = own[i]; st[t.rate + 'In'] = ch.inn[i]; st[t.rate + 'Raw'] = own[i] + ch.inn[i]; st[t.rate + 'Out'] = ch.out[i];
       st[t.dmg + 'Add'] = rowDmg(u, i) + (gb[t.dmg] || 0); st[t.dmg + 'Pct'] = pctAll; st[t.dmg + 'Over'] = over;
       st[t.dmg] = st[t.dmg + 'Add'] * (1 + pctAll);
     });
     return st;
   }
+  // 공격 속도 (2026-12-02): ×2에서 멈추고, 넘친 몫 × speedSpill 은 폭주 충전으로
+  function speedSplit(raw) { return { mul: Math.min(2, raw), out: Math.max(0, raw - 2) * B.speedSpill }; }
+  // 폭주 충전이 charge(10, 매번 폭주)를 넘으면 넘친 1마다 폭주 피해 +spillDmg (펫 응원 버프가 곱한 뒤에도 부름)
+  function surgeSpill(st) {
+    var C = DATA.surgeConf, x = (st.surgeRate || 0) - C.charge; if (!(x > 0)) return st;
+    st.surgeMul = (st.surgeMul || C.mul) + C.mul * x * C.spillDmg; st.surgeOut = (st.surgeOut || 0) + x * C.spillDmg; st.surgeRate = C.charge;
+    return st;
+  }
   function statsBase(state, u, gb, atk) {
-    return critBase({
+    var sp = speedSplit(1 + (u.speed || 0) * B.speedPerLevel + gb.speed);
+    return surgeSpill(critBase({
       atk: cap(atk),
-      speedMul: Math.min(2, 1 + u.speed * B.speedPerLevel + gb.speed),
+      speedMul: sp.mul, speedRaw: 1 + (u.speed || 0) * B.speedPerLevel + gb.speed, speedOut: sp.out,
       goldMul: (1 + u.gold * B.goldPerLevel + gb.goldMul) * (1 + gb.potionGold),
-      mastery: 1 + u.mastery * B.masteryPerLevel,
+      mastery: 1 + B.masteryMax * (1 - Math.exp(-(u.mastery || 0) / B.masteryK)),   // 갈수록 덜 오름 (2026-12-02)
       // 2026-11-17: 모든 공격이 스킬이라 스킬 피해와 모든 피해(finalPct)는 한 묶음으로 더함 — 물약만 따로 곱함
       skillDmg: 1 + gb.skillDmg + gb.finalPct,
+      finalPct: gb.finalPct,   // 그 안의 모든 피해 몫 (보기용, 2026-12-02)
       bossDmg: 1 + gb.bossDmg,
       normalDmg: 1 + gb.normalDmg,
       finalMul: 1 + gb.potion,
       weakMul: DATA.weakConf.mul * (1 + (gb.weakDmg || 0)),
       surgeMul: DATA.surgeConf.mul * (1 + (gb.surgeDmg || 0)),
-      surgeRate: 1 + (gb.surgeRate || 0),
+      surgeRate: 1 + (gb.surgeRate || 0) + sp.out,
       xpMul: (1 + gb.xpMul) * (1 + gb.potionXp),
       skillLv: state.skillLv || {}
-    }, u, gb, state);
+    }, u, gb, state));
+  }
+  // 성장 예산표 (2026-12-02): 한 방 = ① 공격력 × ② 스킬 × ③ 피해 증폭 × ④ 크리 × ⑤ 상황. 묶음 안 같은 종류는 더하고
+  // 묶음끼리만 곱한다. o.avg: 크리는 평균(critFactor), o.surge / o.weak: 폭주·약점을 ⑤에 넣음 (전투는 main.js가 따로 곱함)
+  // 공격력 레벨 하나가 더해 주는 몫 (성장 화면 「이번 강화 +x%」, 2026-12-02)
+  function atkLevelGain(lv) { lv = lv || 0; return (1 + (lv + 1) * B.atkPerLevel) / (1 + lv * B.atkPerLevel) * B.atkCompound - 1; }
+  function hitParts(st, skill, o) {
+    o = o || {};
+    var ct = o.critTier !== undefined ? o.critTier : (o.crit ? 1 : 0);
+    var situ = (st.finalMul || 1) * (st.petMul || 1) * (st.achMul || 1);
+    if (o.frozen) situ *= B.freezeTaken;
+    if (o.shocked) situ *= B.shockBonus;
+    if (o.surge) situ *= st.surgeMul || 1;
+    if (o.weak) situ *= st.weakMul || 1;
+    return {
+      atk: st.atk,
+      skill: skill.mult * st.mastery * (1 + B.skillLvBonus * ((st.skillLv && st.skillLv[skill.id]) || 0)),
+      amp: st.skillDmg * (o.boss ? st.bossDmg : (st.normalDmg || 1)),
+      crit: o.avg ? critFactor(st) : critMul(tierDmgs(st), ct),   // o.even: 2026-11-17 부터 합 방식이라 고른 크리가 필요 없어 같은 값
+      situ: situ
+    };
   }
   function hitDamage(st, skill, o) {
-    o = o || {};
-    var d = st.atk * skill.mult * st.mastery * st.skillDmg * (1 + B.skillLvBonus * ((st.skillLv && st.skillLv[skill.id]) || 0));
-    if (o.boss) d *= st.bossDmg; else d *= st.normalDmg || 1;
-    d *= st.finalMul || 1;
-    d *= st.petMul || 1;
-    d *= st.achMul || 1;
-    var ct = o.critTier !== undefined ? o.critTier : (o.crit ? 1 : 0), dm = tierDmgs(st);
-    d *= critMul(dm, ct);   // o.even: 2026-11-17 부터 합 방식이라 고른 크리(눌러 펴기)가 필요 없어 같은 값
-    if (o.frozen) d *= B.freezeTaken;
-    if (o.shocked) d *= B.shockBonus;
-    return cap(d);
+    var p = hitParts(st, skill, o);
+    return cap(p.atk * p.skill * p.amp * p.crit * p.situ);
   }
   // element weakness: is this skill's element one the region is weak to? (tier-9 skills carry every element)
   function regionOf(state) { return Math.max(0, Math.min(DATA.regions.length - 1, Math.floor(Math.max(0, state.stage || 0) / 31))); }
@@ -365,10 +479,10 @@
     return cap(killsPerSecond(state, st) * stageGold(state, undefined, st.goldMul) * st.goldMul * B.killPay);
   }
   return {
-    stageMonsterHp: stageMonsterHp, stageBossHp: stageBossHp, curveMul: curveMul, stageGold: stageGold, diffOf: diffOf,
+    stageMonsterHp: stageMonsterHp, stageBossHp: stageBossHp, rawBossHp: rawBossHp, fieldHp: fieldHp, hpMemoReset: hpMemoReset, curveMul: curveMul, stageGold: stageGold, diffOf: diffOf,
     monsterHp: monsterHp, bossHp: bossHp, monsterGold: monsterGold, bossGems: bossGems,
     hpRescale: hpRescale, critTierOpen: critTierOpen, tierRates: tierRates, tierDmgs: tierDmgs,
-    isWeak: isWeak, regionOf: regionOf, surgeTick: surgeTick, surgeFactor: surgeFactor, weakFactor: weakFactor, upgradeBonus: upgradeBonus, bonusBySource: bonusBySource, upgradeCostN: upgradeCostN, tryUpgradeN: tryUpgradeN, upgradeOpen: upgradeOpen, upgradeNeed: upgradeNeed, rollCrit: rollCrit, critFactor: critFactor, upgradeCost: upgradeCost, tryUpgrade: tryUpgrade, stats: stats, overInfo: overInfo, hitDamage: hitDamage,
+    isWeak: isWeak, regionOf: regionOf, surgeTick: surgeTick, surgeFactor: surgeFactor, weakFactor: weakFactor, upgradeBonus: upgradeBonus, bonusBySource: bonusBySource, upgradeCostN: upgradeCostN, upgradeRoom: upgradeRoom, bulkBuy: bulkBuy, tryUpgradeN: tryUpgradeN, upgradeOpen: upgradeOpen, upgradeNeed: upgradeNeed, rollCrit: rollCrit, critFactor: critFactor, upgradeCost: upgradeCost, tryUpgrade: tryUpgrade, stats: stats, overInfo: overInfo, overAdd: overAdd, overBonus: overBonus, chainRates: chainRates, speedSplit: speedSplit, surgeSpill: surgeSpill, hitDamage: hitDamage, hitParts: hitParts, atkLevelGain: atkLevelGain,
     atkPrice: atkPrice, progressIndex: progressIndex, goldScale: goldScale, capGold: capGold, GOLD_MAX: GOLD_MAX, dps: dps, bossDps: bossDps, bossDpsTypical: bossDpsTypical, evenCrit: evenCrit, killsPerSecond: killsPerSecond, goldPerSecond: goldPerSecond, skillById: skillById,
     isRegionBoss: isRegionBoss, isMiniBoss: isMiniBoss
   };

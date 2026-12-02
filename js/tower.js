@@ -17,7 +17,7 @@
   var name = '무한의 탑';
   // hard: each floor's monsters are this much tougher again on top of the place they stand at (piles up floor after floor)
   // runKills: 「던전 한 판」 for gold·룬석; share: how much of one run a first clear pays, by kind of floor
-  var C = { step: 3, span: 310, hard: 1.025, runKills: 300, blessEvery: 10, bless: 0.01, quickMax: 300,
+  var C = { step: 3, span: 310, hard: 1.01270, runKills: 300, blessEvery: 10, bless: 0.01, blessMax: 0.1, blessK: 30, quickMax: 300,
     share: { normal: { gold: 0.3 }, curse: { gold: 0.4 }, elite: { gold: 0.5 }, boss: { gold: 0.5, mana: 0.3 }, big: { gold: 1, mana: 0.6, runeStone: 1 } } };
   // count: monsters on the floor; hp: each one's health in normal tower monsters; sec: the time; quick: how many ordinary
   // hits of the player one may take and still count as an easy floor for 바로 깨기
@@ -69,7 +69,8 @@
   // one normal tower monster of this floor, and one monster of the floor as it really is (정예·보스 are tougher)
   function mobHp(floor) {
     var at = place(floor), E = dep('economy');
-    return E.stageMonsterHp(at, at.stage) / (dep('stage-rewards').DUN_CROWD || 3) * Math.pow(C.hard, Math.max(1, floor));
+    // 2026-12-02 성장 예산표: 보이고 싸우는 체력(economy.fieldHp — 앞으로 갈수록 줄지 않음) 위에 층마다 hard
+    return E.fieldHp(at, at.stage) / (dep('stage-rewards').DUN_CROWD || 3) * Math.pow(C.hard, Math.max(1, floor));
   }
   function unitHp(floor) { return mobHp(floor) * kind(floor).hp; }
   // 던전 한 판: what this player gets from one run of each dungeon right now (gold·룬석 for runKills monsters, 마력석 from
@@ -109,7 +110,8 @@
     for (var f = from + 1; f <= to; f++) { var r = clear(state, f, run); if (!r) break; if (r.bless) bless++; delete r.bless; addTo(total, r); }
     return to > from ? { from: from, to: best(state), reward: total, bless: bless } : null;
   }
-  function blessPct(state) { return Math.floor(best(state) / C.blessEvery) * C.bless; }
+  // 탑의 가호 (2026-12-02 성장 예산표): 10층마다 오르지만 갈수록 덜, 최대 blessMax
+  function blessPct(state) { return C.blessMax * (1 - Math.exp(-Math.floor(best(state) / C.blessEvery) / C.blessK)); }
   function towerStats(state) { var b = state && state.tower ? blessPct(state) : 0; return b ? { finalPct: b } : {}; }
   return { name: name, conf: C, kinds: KINDS, data: data, best: best, open: open, place: place, regionOf: regionOf, kind: kind, isBoss: isBoss, monstersOf: monstersOf,
     mobHp: mobHp, unitHp: unitHp, runs: runs, reward: reward, clear: clear, quickTo: quickTo, quickClimb: quickClimb, blessPct: blessPct, towerStats: towerStats };

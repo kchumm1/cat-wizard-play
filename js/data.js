@@ -22,7 +22,7 @@
       { id: 'tNovice', name: '견습 냥법사', need: { kind: 'start' } },
       { id: 'tBoss', name: '보스 사냥꾼', need: { kind: 'boss', n: 100 }, bonus: { bossDmg: 0.05 } },
       { id: 'tRune', name: '룬의 주인', need: { kind: 'runes', n: 7 }, bonus: { finalPct: 0.03 } },
-      { id: 'tStar', name: '별을 삼킨 자', need: { kind: 'tier', n: 9 }, bonus: { hyperDmg: 0.2 } },
+      { id: 'tStar', name: '별을 삼킨 자', need: { kind: 'tier', n: 9 }, bonus: { hyperDmg: 0.05 } },
       { id: 'tSlayer', name: '슬레이어', need: { kind: 'slayer' }, bonus: { finalPct: 0.1 } }
     ],
     // After the last boss, a harder difficulty opens: stages start again at 1-1 with far tougher monsters
@@ -141,22 +141,22 @@
     ],
     // relics: each copy raises the level; per = bonus per level (fractions, 0.05 = +5%)
     relics: [
-      { id: 'pawHammer', name: '말랑 발바닥 망치', stat: 'atkPct', per: 0.05, icon: '🔨', desc: '공격력' },
-      { id: 'catEye', name: '고양이 눈 구슬', stat: 'critRate', per: 0.001, icon: '🔮', desc: '치명타 확률' },
-      { id: 'clawRing', name: '은빛 발톱 반지', stat: 'critDmg', per: 0.03, icon: '💍', desc: '치명타 피해' },
-      { id: 'starFeather', name: '별가루 깃털', stat: 'superRate', per: 0.001, icon: '🪶', desc: '테라 크리티컬 확률' },
-      { id: 'moonBell', name: '달빛 방울', stat: 'superDmg', per: 0.02, icon: '🔔', desc: '테라 크리티컬 피해' },
-      { id: 'hunterBadge', name: '사냥꾼 휘장', stat: 'bossDmg', per: 0.02, icon: '🎖️', desc: '보스 피해' },
-      { id: 'grassCharm', name: '풀잎 부적', stat: 'normalDmg', per: 0.02, icon: '🍀', desc: '일반 몬스터 피해' },
-      { id: 'bookmark', name: '마도서 책갈피', stat: 'skillDmg', per: 0.02, icon: '📖', desc: '스킬 피해' },
+      { id: 'pawHammer', name: '말랑 발바닥 망치', stat: 'atkPct', per: 0.0007, icon: '🔨', desc: '공격력' },
+      { id: 'catEye', name: '고양이 눈 구슬', stat: 'critRate', per: 0.00035, icon: '🔮', desc: '치명타 확률' },
+      { id: 'clawRing', name: '은빛 발톱 반지', stat: 'critDmg', per: 0.000525, icon: '💍', desc: '치명타 피해' },
+      { id: 'starFeather', name: '별가루 깃털', stat: 'superRate', per: 0.00035, icon: '🪶', desc: '테라 크리티컬 확률' },
+      { id: 'moonBell', name: '달빛 방울', stat: 'superDmg', per: 0.000525, icon: '🔔', desc: '테라 크리티컬 피해' },
+      { id: 'hunterBadge', name: '사냥꾼 휘장', stat: 'bossDmg', per: 0.0007, icon: '🎖️', desc: '보스 피해' },
+      { id: 'grassCharm', name: '풀잎 부적', stat: 'normalDmg', per: 0.00175, icon: '🍀', desc: '일반 몬스터 피해' },
+      { id: 'bookmark', name: '마도서 책갈피', stat: 'skillDmg', per: 0.0007, icon: '📖', desc: '스킬 피해' },
       { id: 'piggyBank', name: '금화 저금통', stat: 'goldMul', per: 0.02, icon: '🐷', desc: '골드 획득' },
       { id: 'sleepyPillow', name: '졸린 베개', stat: 'xpMul', per: 0.01, icon: '🛏️', desc: '경험치 획득' },
-      { id: 'windChime', name: '바람 풍경', stat: 'speed', per: 0.002, icon: '🎐', desc: '공격 속도' },
-      { id: 'cometShard', name: '고대 혜성 조각', stat: 'ultraRate', per: 0.002, icon: '☄️', desc: '루나 크리티컬 확률', divine: true },
-      { id: 'galaxyDaggers', name: '은하 쌍단검', stat: 'ultraDmg', per: 0.06, icon: '🗡️', desc: '루나 크리티컬 피해', divine: true },
-      { id: 'dawnCrystal', name: '태초의 수정', stat: 'hyperRate', per: 0.002, icon: '💎', desc: '솔라 크리티컬 확률', divine: true },
-      { id: 'hourglass', name: '시간의 모래시계', stat: 'hyperDmg', per: 0.08, icon: '⏳', desc: '솔라 크리티컬 피해', divine: true },
-      { id: 'kingScepter', name: '고양이 왕의 홀', stat: 'atkPct', per: 0.3, icon: '👑', desc: '공격력', divine: true }
+      { id: 'windChime', name: '바람 풍경', stat: 'speed', per: 0.001, icon: '🎐', desc: '공격 속도' },
+      { id: 'cometShard', name: '고대 혜성 조각', stat: 'ultraRate', per: 0.0007, icon: '☄️', desc: '루나 크리티컬 확률', divine: true },
+      { id: 'galaxyDaggers', name: '은하 쌍단검', stat: 'ultraDmg', per: 0.00105, icon: '🗡️', desc: '루나 크리티컬 피해', divine: true },
+      { id: 'dawnCrystal', name: '태초의 수정', stat: 'hyperRate', per: 0.0007, icon: '💎', desc: '솔라 크리티컬 확률', divine: true },
+      { id: 'hourglass', name: '시간의 모래시계', stat: 'hyperDmg', per: 0.00105, icon: '⏳', desc: '솔라 크리티컬 피해', divine: true },
+      { id: 'kingScepter', name: '고양이 왕의 홀', stat: 'atkPct', per: 0.0028, icon: '👑', desc: '공격력', divine: true }
     ],
     // costumes change the wizard's look; owning one (and levelling it) gives a bonus whether worn or not
     // eleven grades used by sigils, runes and costumes (gear keeps its own six)
@@ -169,45 +169,45 @@
     costumes: [
       // fx: the costume's own aura while worn — col/col2 colours, aura (strength of the glow that hugs the outline), glow (soft light behind),
       // parts + rate (gentle particles); horns/eyes are painted only while the drawn picture is still loading
-      { id: 'basic', name: '별빛 견습복', desc: '처음 받은 견습 마법사 옷', art: 'hero', outfit: null, grade: 0, stat: 'atkPct', per: 0.05, price: 0, fx: null },
+      { id: 'basic', name: '별빛 견습복', desc: '처음 받은 견습 마법사 옷', art: 'hero', outfit: null, grade: 0, stat: 'atkPct', per: 0.000462, price: 0, fx: null },
       { id: 'blossom', name: '서리 기사단', desc: '은빛 갑옷 둘레로 서리 기운이 은은하게 피어올라요', art: 'cos1', outfit: { h: 205, s: 0.55, v: 1 }, grade: 1, stat: 'xpMul', per: 0.04, price: 300,
         fx: { col: 0x9fe0ff, col2: 0xffffff, aura: 0.45, glow: 0.2, parts: 'frost', rate: 4 } },
-      { id: 'forest', name: '그림자 추적자', desc: '붉은 그림자 기운이 몸을 감싸는 암살자', art: 'cos2', outfit: { h: 255, s: 0.3, v: 0.45 }, grade: 2, stat: 'normalDmg', per: 0.06, price: 700,
+      { id: 'forest', name: '그림자 추적자', desc: '붉은 그림자 기운이 몸을 감싸는 암살자', art: 'cos2', outfit: { h: 255, s: 0.3, v: 0.45 }, grade: 2, stat: 'normalDmg', per: 0.0014, price: 700,
         fx: { col: 0xff3355, col2: 0x7a3acf, aura: 0.5, glow: 0.22, parts: 'shadow', rate: 4 } },
       { id: 'cheese', name: '화염 군주', desc: '몸 둘레로 불꽃 기운이 일렁이는 진홍 갑옷', art: 'cos3', outfit: { h: 358, s: 0.85, v: 0.85 }, grade: 3, stat: 'goldMul', per: 0.08, price: 1500,
         fx: { col: 0xff6a1a, col2: 0xffd84a, aura: 0.55, glow: 0.25, parts: 'ember', rate: 5 } },
-      { id: 'midnight', name: '뇌신의 갑주', desc: '푸른 번개 기운이 감도는 갑주', art: 'cos4', outfit: { h: 222, s: 0.9, v: 0.8 }, grade: 4, stat: 'critDmg', per: 0.15, price: 3000,
+      { id: 'midnight', name: '뇌신의 갑주', desc: '푸른 번개 기운이 감도는 갑주', art: 'cos4', outfit: { h: 222, s: 0.9, v: 0.8 }, grade: 4, stat: 'critDmg', per: 0.0007, price: 3000,
         fx: { col: 0x6fd8ff, col2: 0xffffff, aura: 0.6, glow: 0.25, parts: 'spark', rate: 5 } },
-      { id: 'ember', name: '고대 룬 수호자', desc: '황금빛 룬 기운이 흐르는 청동 갑옷', art: 'cos5', outfit: { h: 32, s: 0.55, v: 0.6 }, grade: 5, stat: 'bossDmg', per: 0.12, price: 6000,
+      { id: 'ember', name: '고대 룬 수호자', desc: '황금빛 룬 기운이 흐르는 청동 갑옷', art: 'cos5', outfit: { h: 32, s: 0.55, v: 0.6 }, grade: 5, stat: 'bossDmg', per: 0.00117, price: 6000,
         fx: { col: 0xffc24a, col2: 0x5ff4ff, aura: 0.65, glow: 0.28, parts: 'rune', rate: 5 } },
-      { id: 'aurora', name: '태초의 정령왕', desc: '초록 생명의 기운이 피어오르는 정령 로브', art: 'cos6', outfit: { h: 158, s: 0.8, v: 0.75 }, grade: 6, stat: 'skillDmg', per: 0.15, price: 12000,
+      { id: 'aurora', name: '태초의 정령왕', desc: '초록 생명의 기운이 피어오르는 정령 로브', art: 'cos6', outfit: { h: 158, s: 0.8, v: 0.75 }, grade: 6, stat: 'skillDmg', per: 0.000931, price: 12000,
         fx: { col: 0x3ff0b0, col2: 0xd8ffe8, aura: 0.7, glow: 0.3, parts: 'leaf', rate: 6 } },
-      { id: 'royal', name: '불멸의 황제', desc: '황금 불꽃 기운을 두른 황제의 갑옷', art: 'cos7', outfit: { h: 44, s: 0.95, v: 0.6 }, grade: 7, stat: 'atkPct', per: 0.4, price: 22000,
+      { id: 'royal', name: '불멸의 황제', desc: '황금 불꽃 기운을 두른 황제의 갑옷', art: 'cos7', outfit: { h: 44, s: 0.95, v: 0.6 }, grade: 7, stat: 'atkPct', per: 0.00233, price: 22000,
         fx: { col: 0xffb02e, col2: 0xff4a1a, aura: 0.75, glow: 0.32, parts: 'ember', rate: 6 } },
-      { id: 'celestial', name: '천상의 대천사', desc: '성스러운 빛이 은은하게 감싸는 흰 갑옷', art: 'cos8', outfit: { h: 48, s: 0.12, v: 1.25 }, grade: 8, stat: 'superDmg', per: 0.3, price: 40000,
+      { id: 'celestial', name: '천상의 대천사', desc: '성스러운 빛이 은은하게 감싸는 흰 갑옷', art: 'cos8', outfit: { h: 48, s: 0.12, v: 1.25 }, grade: 8, stat: 'superDmg', per: 0.0007, price: 40000,
         fx: { col: 0xfff2b0, col2: 0xffffff, aura: 0.8, glow: 0.3, parts: 'light', rate: 7 } },
-      { id: 'chaos', name: '혼돈의 마왕', desc: '보랏빛 혼돈의 기운이 소용돌이치는 마왕 갑옷', art: 'cos9', outfit: { h: 275, s: 0.9, v: 0.42 }, grade: 9, stat: 'finalPct', per: 0.03, price: 70000,
+      { id: 'chaos', name: '혼돈의 마왕', desc: '보랏빛 혼돈의 기운이 소용돌이치는 마왕 갑옷', art: 'cos9', outfit: { h: 275, s: 0.9, v: 0.42 }, grade: 9, stat: 'finalPct', per: 0.00014, price: 70000,
         fx: { col: 0xa04bff, col2: 0xff6bf0, aura: 0.85, glow: 0.35, parts: 'void', rate: 7, horns: true, eyes: 0xd27bff } },
-      { id: 'doom', name: '멸망의 군주', desc: '핏빛 지옥 기운이 타오르는 악마 갑옷', art: 'cos10', outfit: { h: 356, s: 0.95, v: 0.38 }, grade: 10, stat: 'finalPct', per: 0.05, price: 120000,
+      { id: 'doom', name: '멸망의 군주', desc: '핏빛 지옥 기운이 타오르는 악마 갑옷', art: 'cos10', outfit: { h: 356, s: 0.95, v: 0.38 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
         fx: { col: 0xff2a2a, col2: 0xff8a2a, aura: 0.9, glow: 0.38, parts: 'doom', rate: 8, horns: true, eyes: 0xff3030 } },
       // four more 멸망 costumes (user's pictures, 2026-11-14), the same grade and strength as 멸망의 군주.
       // Their look is quiet on purpose (user, 2026-11-14: no thick coloured halo): sheen = light on the armour (scene.js SHEEN_FS),
       // parts = one small sign of each costume (fx.js quietParticle)
-      { id: 'doomHoly', name: '순백의 대성기사', desc: '분홍 보석과 진주로 꾸민 순백·황금 성당 갑주', art: 'cos11', outfit: { h: 40, s: 0.35, v: 1.15 }, grade: 10, stat: 'finalPct', per: 0.05, price: 120000,
+      { id: 'doomHoly', name: '순백의 대성기사', desc: '분홍 보석과 진주로 꾸민 순백·황금 성당 갑주', art: 'cos11', outfit: { h: 40, s: 0.35, v: 1.15 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
         fx: { col: 0xffd6e6, col2: 0xfff0c0, aura: 0.3, glow: 0.1, parts: 'holy', rate: 3, sheen: { rim: 0.48, sweep: 0.90, glint: 1.20, period: 4.2 } } },
-      { id: 'doomDragon', name: '청룡의 군주', desc: '황금 용이 감아 오르는 비취빛 용린 갑주', art: 'cos12', outfit: { h: 150, s: 0.8, v: 0.5 }, grade: 10, stat: 'finalPct', per: 0.05, price: 120000,
+      { id: 'doomDragon', name: '청룡의 군주', desc: '황금 용이 감아 오르는 비취빛 용린 갑주', art: 'cos12', outfit: { h: 150, s: 0.8, v: 0.5 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
         fx: { col: 0x3ae0a0, col2: 0xffd86a, aura: 0.3, glow: 0.1, parts: 'qi', rate: 2.4, sheen: { rim: 0.40, sweep: 0.83, glint: 0.96, period: 3.8 } } },
-      { id: 'doomFrost', name: '서리 성채의 기사', desc: '얼음 결정이 빛나는 은빛 성채 갑옷과 진주 망토', art: 'cos13', outfit: { h: 220, s: 0.6, v: 0.55 }, grade: 10, stat: 'finalPct', per: 0.05, price: 120000,
+      { id: 'doomFrost', name: '서리 성채의 기사', desc: '얼음 결정이 빛나는 은빛 성채 갑옷과 진주 망토', art: 'cos13', outfit: { h: 220, s: 0.6, v: 0.55 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
         fx: { col: 0xcfeaff, col2: 0xffffff, aura: 0.3, glow: 0.1, parts: 'rime', rate: 2.6, sheen: { rim: 0.51, sweep: 0.90, glint: 1.20, period: 3.4 } } },
-      { id: 'doomPlume', name: '진홍 깃털 기사', desc: '붉은 깃털과 호박 보석의 진홍 기사 갑주', art: 'cos14', outfit: { h: 355, s: 0.85, v: 0.5 }, grade: 10, stat: 'finalPct', per: 0.05, price: 120000,
+      { id: 'doomPlume', name: '진홍 깃털 기사', desc: '붉은 깃털과 호박 보석의 진홍 기사 갑주', art: 'cos14', outfit: { h: 355, s: 0.85, v: 0.5 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
         fx: { col: 0xc8202a, col2: 0xffc060, aura: 0.3, glow: 0.1, parts: 'feather', rate: 2.2, sheen: { rim: 0.35, sweep: 0.75, glint: 0.96, period: 4.0 } } },
-      { id: 'doomPrism', name: '오색 별빛 마녀', desc: '무지갯빛 수정 깃과 별 모자를 두른 밤하늘 마녀', art: 'cos15', outfit: { h: 268, s: 0.6, v: 0.85 }, grade: 10, stat: 'finalPct', per: 0.05, price: 120000,
+      { id: 'doomPrism', name: '오색 별빛 마녀', desc: '무지갯빛 수정 깃과 별 모자를 두른 밤하늘 마녀', art: 'cos15', outfit: { h: 268, s: 0.6, v: 0.85 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
         fx: { col: 0xd8c0ff, col2: 0xbff0ff, aura: 0.3, glow: 0.1, parts: 'prism', rate: 3, sheen: { rim: 0.45, sweep: 0.90, glint: 1.20, period: 3.6, rainbow: 0.75 } } },
-      { id: 'doomRose', name: '루비 장미 마녀', desc: '루비 결정 날개와 붉은 장미의 검붉은 마녀 드레스', art: 'cos16', outfit: { h: 350, s: 0.85, v: 0.6 }, grade: 10, stat: 'finalPct', per: 0.05, price: 120000,
+      { id: 'doomRose', name: '루비 장미 마녀', desc: '루비 결정 날개와 붉은 장미의 검붉은 마녀 드레스', art: 'cos16', outfit: { h: 350, s: 0.85, v: 0.6 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
         fx: { col: 0xb0102e, col2: 0xffb0c0, aura: 0.3, glow: 0.1, parts: 'petal', rate: 2.2, sheen: { rim: 0.35, sweep: 0.75, glint: 1.08, period: 4.4 } } },
-      { id: 'doomNight', name: '밤하늘 수정 마녀', desc: '은빛 거미줄 수정과 별이 박힌 검은 마녀 망토', art: 'cos17', outfit: { h: 240, s: 0.5, v: 0.45 }, grade: 10, stat: 'finalPct', per: 0.05, price: 120000,
+      { id: 'doomNight', name: '밤하늘 수정 마녀', desc: '은빛 거미줄 수정과 별이 박힌 검은 마녀 망토', art: 'cos17', outfit: { h: 240, s: 0.5, v: 0.45 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
         fx: { col: 0xb4b0ff, col2: 0xeef0ff, aura: 0.3, glow: 0.1, parts: 'stars', rate: 2.4, sheen: { rim: 0.45, sweep: 0.75, glint: 1.20, period: 4.6 } } },
-      { id: 'doomClock', name: '시계태엽 가면 백작', desc: '호박빛 시계 지팡이와 비취 보석의 태엽 백작 옷', art: 'cos18', outfit: { h: 168, s: 0.7, v: 0.45 }, grade: 10, stat: 'finalPct', per: 0.05, price: 120000,
+      { id: 'doomClock', name: '시계태엽 가면 백작', desc: '호박빛 시계 지팡이와 비취 보석의 태엽 백작 옷', art: 'cos18', outfit: { h: 168, s: 0.7, v: 0.45 }, grade: 10, stat: 'finalPct', per: 0.000145, price: 120000,
         fx: { col: 0xffb24a, col2: 0x6af0c0, aura: 0.3, glow: 0.1, parts: 'tick', rate: 2.6, sheen: { rim: 0.38, sweep: 0.83, glint: 0.96, period: 3.0 } } }
     ],
     // enhance with diamonds: cost = upBase × upGrowth^grade × (1 + lv × upLv); a star every starEvery levels (+starBonus each);
@@ -226,7 +226,7 @@
       { id: 'doomProjector', name: '최후의 영사기사', desc: '렌즈가 필름을 비추면 마지막 칸에서 긴 발톱의 귀신이 기어 나와요', art: 'cos28', grade: 10, price: 30000, look: true }
     ],
     // every owned costume adds collect to all damage
-    costumeConf: { maxLv: 50, upBase: 20, upGrowth: 1.6, upLv: 0.15, starEvery: 10, starBonus: 0.1, collect: 0.05 },
+    costumeConf: { maxLv: 50, upBase: 20, upGrowth: 1.6, upLv: 0.15, starEvery: 10, starBonus: 0.1, collect: 0.00171 },
     // shop packages (practice only, no real payment)
     // Packages (practice only, no real payment). cat = the shop section; need.tier = only after that job; limit = how
     // many times it can be bought. give: gems, goldMin (minutes of hunting gold at the current stage), potionMin (every
@@ -271,24 +271,24 @@
     packCalDefault: [{ id: 'winterS', from: '2026-11-17', until: '2027-02-28' }, { id: 'winterM', from: '2026-11-17', until: '2027-02-28' }, { id: 'winterL', from: '2026-11-17', until: '2027-02-28' }],
     // the three star items (staff, cape, charm): level with gold, stars from boss shards
     divine: [
-      { id: 'staff', name: '별무리 지팡이', desc: '별똥별 천 개를 묶어 만든 지팡이', stat: 'atkPct', per: 0.03, icon: '🪄', kind: '무기' },
-      { id: 'robe', name: '은하수 망토', desc: '밤하늘을 통째로 접어 만든 망토', stat: 'critDmg', per: 0.01, icon: '🧥', kind: '방어구' },
-      { id: 'charm', name: '태양 고양이 방울', desc: '울리면 보스가 움찔하는 황금 방울', stat: 'bossDmg', per: 0.015, icon: '🔔', kind: '장신구' }
+      { id: 'staff', name: '별무리 지팡이', desc: '별똥별 천 개를 묶어 만든 지팡이', stat: 'atkPct', per: 0.000333, icon: '🪄', kind: '무기' },
+      { id: 'robe', name: '은하수 망토', desc: '밤하늘을 통째로 접어 만든 망토', stat: 'critDmg', per: 0.00005, icon: '🧥', kind: '방어구' },
+      { id: 'charm', name: '태양 고양이 방울', desc: '울리면 보스가 움찔하는 황금 방울', stat: 'bossDmg', per: 0.000166, icon: '🔔', kind: '장신구' }
     ],
     divineConf: { unlockTier: 4, maxLv: 500, costBase: 5e5, costGrowth: 1.35, starMax: 20, starBonus: 0.25, shardBoss: 1, shardRegion: 5 },
     // training: talent tree (points from player level), marks + rank (mana stones), mana circle
     talents: [
-      { id: 'tSkill', name: '마력 집중', row: 0, stat: 'skillDmg', per: 0.1, max: 5, icon: '✨' },
-      { id: 'tBoss', name: '보스 사냥꾼', row: 0, stat: 'bossDmg', per: 0.1, max: 5, icon: '🎯' },
-      { id: 'tCrit', name: '발톱 갈기', row: 0, stat: 'critDmg', per: 0.2, max: 5, icon: '🐾' },
-      { id: 'tChain', name: '약점 공략', row: 1, stat: 'weakDmg', per: 0.1, max: 10, icon: '🎯' },
+      { id: 'tSkill', name: '마력 집중', row: 0, stat: 'skillDmg', per: 0.0067, max: 5, icon: '✨' },
+      { id: 'tBoss', name: '보스 사냥꾼', row: 0, stat: 'bossDmg', per: 0.015, max: 5, icon: '🎯' },
+      { id: 'tCrit', name: '발톱 갈기', row: 0, stat: 'critDmg', per: 0.0067, max: 5, icon: '🐾' },
+      { id: 'tChain', name: '약점 공략', row: 1, stat: 'weakDmg', per: 0.0133, max: 10, icon: '🎯' },
       { id: 'tGold', name: '황금 수염', row: 2, stat: 'goldMul', per: 0.1, max: 5, icon: '💰' },
       { id: 'tXp', name: '호기심 많은 눈', row: 2, stat: 'xpMul', per: 0.06, max: 5, icon: '📚' },
-      { id: 'tChain3', name: '폭주 증폭', row: 2, stat: 'surgeDmg', per: 0.2, max: 5, icon: '💥' },
+      { id: 'tChain3', name: '폭주 증폭', row: 2, stat: 'surgeDmg', per: 0.02, max: 5, icon: '💥' },
       // 초월 row (2026-11-14)
-      { id: 'tManaBurst', name: '마력 해방', row: 3, stat: 'hyperDmg', per: 0.1, max: 5, icon: '⚡' },
-      { id: 'tRift', name: '차원 파열', row: 3, stat: 'ultimateDmg', per: 0.1, max: 5, icon: '🌀' },
-      { id: 'tOrigin', name: '태초의 섭리', row: 3, stat: 'finalPct', per: 0.05, max: 5, icon: '🌟' },
+      { id: 'tManaBurst', name: '마력 해방', row: 3, stat: 'hyperDmg', per: 0.0133, max: 5, icon: '⚡' },
+      { id: 'tRift', name: '차원 파열', row: 3, stat: 'ultimateDmg', per: 0.0133, max: 5, icon: '🌀' },
+      { id: 'tOrigin', name: '태초의 섭리', row: 3, stat: 'finalPct', per: 0.0067, max: 5, icon: '🌟' },
       // 크리티컬 row (2026-11-16): a rate talent and a damage talent per crit tier, 2 levels each (+5%p rate / +5% damage a
       // level), open once that tier is open; they do not go past their max. stat/per are filled in below.
       { id: 'tcCritR', name: '매서운 눈빛', row: 4, crit: 0, kind: 'rate', max: 2, icon: '🎯' }, { id: 'tcCritD', name: '날카로운 발톱', row: 4, crit: 0, kind: 'dmg', max: 2, icon: '🐾' },
@@ -306,63 +306,68 @@
     // row 4 (크리티컬) needs no points above it: each talent opens with its crit tier
     talentConf: { levelsPerPoint: 20, rowLevel: [10, 120, 300, 300, 10], rowNeed: [0, 8, 13, 14, 0], critPer: { rate: 0.05, dmg: 0.05 } },
     marks: [
-      { id: 'mStar', name: '별의 징표', stat: 'atkPct', per: 0.04, icon: '⭐' },
+      { id: 'mStar', name: '별의 징표', stat: 'atkPct', per: 0.0022, icon: '⭐' },
       { id: 'mClaw', name: '발톱의 징표', stat: 'critRate', per: 0.001, icon: '🐾' },
-      { id: 'mMoon', name: '달의 징표', stat: 'critDmg', per: 0.04, icon: '🌙' },
+      { id: 'mMoon', name: '달의 징표', stat: 'critDmg', per: 0.00037, icon: '🌙' },
       { id: 'mComet', name: '혜성의 징표', stat: 'superRate', per: 0.0008, icon: '☄️' },
-      { id: 'mCrown', name: '왕관의 징표', stat: 'bossDmg', per: 0.03, icon: '👑' },
-      { id: 'mBook', name: '마도서의 징표', stat: 'skillDmg', per: 0.03, icon: '📕' },
+      { id: 'mCrown', name: '왕관의 징표', stat: 'bossDmg', per: 0.000425, icon: '👑' },
+      { id: 'mBook', name: '마도서의 징표', stat: 'skillDmg', per: 0.000185, icon: '📕' },
       // extra marks (2026-11-14): open at openRank, not needed for rank up
-      { id: 'mArcane', name: '비전의 징표', stat: 'alphaDmg', per: 0.02, icon: '🔮', extra: true, openRank: 3 },
-      { id: 'mJudge', name: '심판의 징표', stat: 'bossDmg', per: 0.02, icon: '⚖️', extra: true, openRank: 3 }
+      { id: 'mArcane', name: '비전의 징표', stat: 'alphaDmg', per: 0.00037, icon: '🔮', extra: true, openRank: 3 },
+      { id: 'mJudge', name: '심판의 징표', stat: 'bossDmg', per: 0.000425, icon: '⚖️', extra: true, openRank: 3 }
     ],
     // 2026-11-15 (user): 6 → 10 steps, the four new ones packed between Lv.745 and 800 (the level cap stays 800)
-    rankConf: { names: ['견습 마법사', '정식 마법사', '숙련 마법사', '상급 마법사', '대마법사', '현자', '천상 마법사', '성좌 마법사', '별빛 군주', '시공의 지배자', '태초의 마법왕'], capPerRank: 20, rankLevel: [0, 60, 150, 260, 400, 560, 720, 745, 765, 785, 800], rankCost: [0, 300, 1500, 6000, 25000, 100000, 400000, 1600000, 6400000, 25000000, 100000000], rankFinal: 0.5, markBase: 5, markGrowth: 1.07 },
-    circleConf: { base: 20, growth: 1.06, perLv: 0.02, tierEvery: 25, tierFinal: 0.5, maxLv: 225 },
+    rankConf: { names: ['견습 마법사', '정식 마법사', '숙련 마법사', '상급 마법사', '대마법사', '현자', '천상 마법사', '성좌 마법사', '별빛 군주', '시공의 지배자', '태초의 마법왕'], capPerRank: 20, rankLevel: [0, 60, 150, 260, 400, 560, 720, 745, 765, 785, 800], rankCost: [0, 300, 1500, 6000, 25000, 100000, 400000, 1600000, 6400000, 25000000, 100000000], rankFinal: 0.005, overMarks: 100, markBase: 5, markGrowth: 1.07 },
+    circleConf: { base: 20, growth: 1.06, perLv: 0.00019, tierEvery: 25, tierFinal: 0.0055, maxLv: 225, capLv: 300 },   // capLv: 한계점 (2026-12-02)
     manaConf: { bossBase: 2, bossPerStage: 0.3, bossGrowth: 1.012, regionMul: 5 },
     // element weakness: a skill whose element the region is weak to hits ×weak (×(1 + 약점 피해) on top)
     // mana surge: every cast fills the gauge by 1 (×(1 + 충전 속도)); when it reaches charge the next cast hits ×mul (×(1 + 폭주 피해))
     elements: { paw: { name: '냥냥', color: '#ff8fd8' }, fire: { name: '불', color: '#ff6a2b' }, bolt: { name: '번개', color: '#7fc8ff' }, ice: { name: '얼음', color: '#9fe8ff' },
       star: { name: '별', color: '#ffe14a' }, moon: { name: '달', color: '#c8c0ff' }, sun: { name: '태양', color: '#ffb02e' }, void: { name: '어둠', color: '#b04bff' }, wood: { name: '나무', color: '#5cbf3a' }, water: { name: '물', color: '#3a8cff' }, wind: { name: '바람', color: '#4fe3b8' }, all: { name: '모든 원소', color: '#ffffff' } },
     weakConf: { mul: 1.6 },
-    surgeConf: { charge: 10, mul: 4 },
-    potConf: { cost: 40, lines: 3, gradeMul: 0.6, stats: [
-      { stat: 'atkPct', min: 0.05, max: 0.2 }, { stat: 'critRate', min: 0.005, max: 0.02 }, { stat: 'critDmg', min: 0.1, max: 0.4 },
-      { stat: 'superRate', min: 0.004, max: 0.015 }, { stat: 'bossDmg', min: 0.05, max: 0.2 }, { stat: 'skillDmg', min: 0.05, max: 0.2 }, { stat: 'weakDmg', min: 0.05, max: 0.2 },
+    surgeConf: { charge: 10, mul: 4, spillDmg: 0.05 },   // spillDmg (2026-12-02): 충전 10 넘친 1마다 폭주 피해 +5%
+    // 성장 예산표 (2026-12-02): 줄 값은 gear.potValue 가 q·등급으로 매번 셈. 멸망 줄 최대 = max × (1 + 9 × 0.15) = max × 2.35,
+    // 21줄(3줄 × 7칸)이 다 약점 피해여도 +30% 안
+    potConf: { cost: 40, lines: 3, gradeMul: 0.15, stats: [
+      { stat: 'atkPct', min: 0.0042, max: 0.0179 }, { stat: 'critRate', min: 0.00042, max: 0.00179 }, { stat: 'critDmg', min: 0.00315, max: 0.0126 },
+      { stat: 'superRate', min: 0.000315, max: 0.00136 }, { stat: 'bossDmg', min: 0.0042, max: 0.0179 }, { stat: 'skillDmg', min: 0.0042, max: 0.0179 }, { stat: 'weakDmg', min: 0.0015, max: 0.00598 },
       // 초월 crit damages (2026-11-14)
-      { stat: 'hyperDmg', min: 0.05, max: 0.2 }, { stat: 'megaDmg', min: 0.04, max: 0.15 }, { stat: 'alphaDmg', min: 0.03, max: 0.1 }] },
-    gearCodex: { gradePoints: 5, per: 0.002 },
+      { stat: 'hyperDmg', min: 0.0042, max: 0.0179 }, { stat: 'megaDmg', min: 0.00315, max: 0.0137 }, { stat: 'alphaDmg', min: 0.00263, max: 0.0084 }] },
+    gearCodex: { gradePoints: 5, max: 0.105, k: 30000 },   // 2026-12-02: 공격력 % = max × (1 − e^(−보유 레벨 합/k))
     // bag: subMul = power step between I~IV of one grade; ownedFrac = owned effect as a share of the worn effect
     // starMax/starLv/starMul/starFinal: transcend stars (each needs max level and copies of the same item)
-    bagConf: { subMul: 1.22, lvPer: 0.01, maxLvBase: 100, lvCostBase: 120, lvCostGrowth: 1.035, lvCostTier: 0.4, mergeCount: 3, ownedFrac: 0.25, tierPoints: 5,
-      starMax: 5, starLv: 50, starMul: 0.3, starFinal: 0.03, starGold: 20 },
+    // oldLvPer: 성장 예산표 전 레벨 한 칸 몫 — 가방 생기기 전 아주 옛 저장의 장비 레벨을 예전과 같은 칸 수로 옮길 때만 (gear.migrateBag)
+    bagConf: { ringBoss: 1.0, subMul: 1.06, lvPer: 0.003, oldLvPer: 0.01, maxLvBase: 100, lvCostBase: 120, lvCostGrowth: 1.035, lvCostTier: 0.4, mergeCount: 3, ownedFrac: 0.04, tierPoints: 5,
+      starMax: 5, starLv: 50, starMul: 0.15, starFinal: 0.00007, starGold: 20,
+      // 골드 허리띠는 예전 값 그대로 (2026-12-02 성장 예산표 — 골드 경제 안 건드림)
+      gold: { subMul: 1.22, lvPer: 0.01, starMul: 0.3, ownedFrac: 0.25 } },
     // runes: six stones levelled with rune stones; resonance = lowest rune level / resEvery
     runes: [
       // w = how often the kind comes from drops and summons (among the kinds that are open)
-      { id: 'rFire', name: '불꽃 룬', stat: 'atkPct', per: 0.03, icon: '🔥', color: '#ff6a2b', w: 13 },
-      { id: 'rWind', name: '바람 룬', stat: 'surgeRate', per: 0.004, icon: '🍃', color: '#5fe39a', w: 13 },
-      { id: 'rEarth', name: '대지 룬', stat: 'bossDmg', per: 0.03, icon: '🪨', color: '#c99a5b', w: 13 },
-      { id: 'rDark', name: '어둠 룬', stat: 'skillDmg', per: 0.03, icon: '🌑', color: '#a77bff', w: 13 },
-      { id: 'rOrigin', name: '태초 룬', stat: 'finalPct', per: 0.01, icon: '🌟', color: '#ffffff', w: 4 },
+      { id: 'rFire', name: '불꽃 룬', stat: 'atkPct', per: 0.000361, icon: '🔥', color: '#ff6a2b', w: 13 },
+      { id: 'rWind', name: '바람 룬', stat: 'surgeRate', per: 0.000665, icon: '🍃', color: '#5fe39a', w: 13 },
+      { id: 'rEarth', name: '대지 룬', stat: 'bossDmg', per: 0.000179, icon: '🪨', color: '#c99a5b', w: 13 },
+      { id: 'rDark', name: '어둠 룬', stat: 'skillDmg', per: 0.000115, icon: '🌑', color: '#a77bff', w: 13 },
+      { id: 'rOrigin', name: '태초 룬', stat: 'finalPct', per: 0.000035, icon: '🌟', color: '#ffffff', w: 4 },
       // crit runes. crit = the tier it is about (it only drops once that tier is open), kind = 'rate' or 'dmg'.
       // 기존 계열 (치명타~알파): the old runes keep their names and numbers (2026-11-16, the user: keep what was invested);
       // the new ones of this family work the same way — rate in %p, damage in 배, nothing capped.
-      { id: 'rWave', name: '물결 룬', stat: 'critDmg', per: 0.04, crit: 0, kind: 'dmg', icon: '🌊', color: '#3fb6ff', w: 13 },
-      { id: 'rLight', name: '빛의 룬', stat: 'superDmg', per: 0.02, crit: 2, kind: 'dmg', icon: '☀️', color: '#ffe14a', w: 13 },
-      { id: 'rBolt', name: '천둥 룬', stat: 'hyperDmg', per: 0.02, crit: 4, kind: 'dmg', icon: '⚡', color: '#5ff4ff', w: 6 },
-      { id: 'rNebula', name: '성운 룬', stat: 'megaDmg', per: 0.02, crit: 5, kind: 'dmg', icon: '🌌', color: '#ff4fa8', w: 6 },
-      { id: 'rComet', name: '혜성 룬', stat: 'alphaDmg', per: 0.015, crit: 7, kind: 'dmg', icon: '☄️', color: '#7dff6a', w: 6 },
-      { id: 'rUltraD', name: '격파의 룬', stat: 'ultraDmg', per: 0.02, crit: 3, kind: 'dmg', icon: '💢', color: '#b05bff', w: 4 },
-      { id: 'rUltiD', name: '심판의 룬', stat: 'ultimateDmg', per: 0.015, crit: 6, kind: 'dmg', icon: '⚖️', color: '#e6e6ff', w: 4 },
-      { id: 'rCritR', name: '예리함의 룬', stat: 'critRate', per: 0.0002, crit: 0, kind: 'rate', icon: '🎯', color: '#ffd84a', w: 4 },
-      { id: 'rCriticalR', name: '집중의 룬', stat: 'criticalRate', per: 0.0002, crit: 1, kind: 'rate', icon: '🔆', color: '#ffc870', w: 4 },
-      { id: 'rCriticalD', name: '연격의 룬', stat: 'criticalDmgPct', per: 0.004, crit: 1, kind: 'dmg', icon: '🔥', color: '#ffb84a', w: 6 },
-      { id: 'rSuperR', name: '섬광의 룬', stat: 'superRate', per: 0.0002, crit: 2, kind: 'rate', icon: '✨', color: '#ff9a5a', w: 4 },
-      { id: 'rUltraR', name: '통찰의 룬', stat: 'ultraRate', per: 0.0002, crit: 3, kind: 'rate', icon: '👁️', color: '#d07bff', w: 4 },
-      { id: 'rHyperR', name: '직감의 룬', stat: 'hyperRate', per: 0.0002, crit: 4, kind: 'rate', icon: '💡', color: '#8ff9ff', w: 4 },
-      { id: 'rMegaR', name: '별무리의 룬', stat: 'megaRate', per: 0.0002, crit: 5, kind: 'rate', icon: '🌠', color: '#ff86c8', w: 4 },
-      { id: 'rUltiR', name: '운명의 룬', stat: 'ultimateRate', per: 0.0002, crit: 6, kind: 'rate', icon: '🎲', color: '#f3f3f8', w: 4 },
-      { id: 'rAlphaR', name: '기원의 룬', stat: 'alphaRate', per: 0.0002, crit: 7, kind: 'rate', icon: '🌱', color: '#a6ff8f', w: 4 },
+      { id: 'rWave', name: '물결 룬', stat: 'critDmg', per: 0.000136, crit: 0, kind: 'dmg', icon: '🌊', color: '#3fb6ff', w: 13 },
+      { id: 'rLight', name: '빛의 룬', stat: 'superDmg', per: 0.000091, crit: 2, kind: 'dmg', icon: '☀️', color: '#ffe14a', w: 13 },
+      { id: 'rBolt', name: '천둥 룬', stat: 'hyperDmg', per: 0.000091, crit: 4, kind: 'dmg', icon: '⚡', color: '#5ff4ff', w: 6 },
+      { id: 'rNebula', name: '성운 룬', stat: 'megaDmg', per: 0.000091, crit: 5, kind: 'dmg', icon: '🌌', color: '#ff4fa8', w: 6 },
+      { id: 'rComet', name: '혜성 룬', stat: 'alphaDmg', per: 0.000091, crit: 7, kind: 'dmg', icon: '☄️', color: '#7dff6a', w: 6 },
+      { id: 'rUltraD', name: '격파의 룬', stat: 'ultraDmg', per: 0.000091, crit: 3, kind: 'dmg', icon: '💢', color: '#b05bff', w: 4 },
+      { id: 'rUltiD', name: '심판의 룬', stat: 'ultimateDmg', per: 0.000091, crit: 6, kind: 'dmg', icon: '⚖️', color: '#e6e6ff', w: 4 },
+      { id: 'rCritR', name: '예리함의 룬', stat: 'critRate', per: 0.00007, crit: 0, kind: 'rate', icon: '🎯', color: '#ffd84a', w: 4 },
+      { id: 'rCriticalR', name: '집중의 룬', stat: 'criticalRate', per: 0.00007, crit: 1, kind: 'rate', icon: '🔆', color: '#ffc870', w: 4 },
+      { id: 'rCriticalD', name: '연격의 룬', stat: 'criticalDmgPct', per: 0.000136, crit: 1, kind: 'dmg', icon: '🔥', color: '#ffb84a', w: 6 },
+      { id: 'rSuperR', name: '섬광의 룬', stat: 'superRate', per: 0.00007, crit: 2, kind: 'rate', icon: '✨', color: '#ff9a5a', w: 4 },
+      { id: 'rUltraR', name: '통찰의 룬', stat: 'ultraRate', per: 0.00007, crit: 3, kind: 'rate', icon: '👁️', color: '#d07bff', w: 4 },
+      { id: 'rHyperR', name: '직감의 룬', stat: 'hyperRate', per: 0.00007, crit: 4, kind: 'rate', icon: '💡', color: '#8ff9ff', w: 4 },
+      { id: 'rMegaR', name: '별무리의 룬', stat: 'megaRate', per: 0.00007, crit: 5, kind: 'rate', icon: '🌠', color: '#ff86c8', w: 4 },
+      { id: 'rUltiR', name: '운명의 룬', stat: 'ultimateRate', per: 0.00007, crit: 6, kind: 'rate', icon: '🎲', color: '#f3f3f8', w: 4 },
+      { id: 'rAlphaR', name: '기원의 룬', stat: 'alphaRate', per: 0.00007, crit: 7, kind: 'rate', icon: '🌱', color: '#a6ff8f', w: 4 },
       // 각성 계열 (오메가·이터널·제네시스): awaken = worn only in the awakening slots (runeConf.awakenSlots), opened with 오메가.
       // Rate in %p, damage in % (×(1+%)), per level runeConf.critPer; all awakened runes worn add at most
       // critConf.caps.rune to one tier. stat/per are filled in below.
@@ -385,7 +390,7 @@
       earlyFlash: 3, lateFlash: 4
     },
     runeConf: { unlockTier: 3, costBase: 3, costGrowth: 1.045, lvPerGrade: 20, gradeStep: 0.25, gradeCostBase: 150, gradeCostGrowth: 2.4,
-      resEvery: 10, resFinal: 0.15, bossStone: 1, regionStone: 6, dungeonPerKill: 0.6,
+      resEvery: 10, resFinal: 0.00105, bossStone: 1, regionStone: 6, dungeonPerKill: 0.6,
       // rune items (2026-11-14): seven slots, a bag, drops, summons; three of a kind and grade fuse into the next grade
       slots: 7, awakenSlots: 2, cap: 300, critPer: { rate: 0.00025, dmg: 0.0005 }, dropRate: 0.25, regionDrops: 1, dungeonPerRune: 20,
       summon: { 5: 200, 10: 380 }, summonTable: [40, 32, 18, 7, 2.4, 0.5, 0.1, 0, 0, 0, 0],
@@ -397,33 +402,33 @@
     // awaken) are worn only in the awakening slots, grow gently (sigilConf.critRate / critDmg), add % damage (×(1+%)) and
     // add at most critConf.caps.sigil to one tier.
     sigilStats: [
-      { stat: 'superRate', base: 0.004, crit: 2, icon: '✴️' }, { stat: 'ultraRate', base: 0.003, crit: 3, icon: '💫' }, { stat: 'hyperRate', base: 0.002, crit: 4, icon: '🌀' },
-      { stat: 'megaRate', base: 0.0015, crit: 5, icon: '🌟' }, { stat: 'critDmg', base: 0.15, crit: 0, icon: '🗡️' }, { stat: 'criticalDmgPct', base: 0.01, crit: 1, icon: '🔥' }, { stat: 'criticalRate', base: 0.004, crit: 1, icon: '🔆' }, { stat: 'superDmg', base: 0.12, crit: 2, icon: '⚡' },
-      { stat: 'skillDmg', base: 0.08, icon: '📜' }, { stat: 'bossDmg', base: 0.08, icon: '👹' }, { stat: 'weakDmg', base: 0.08, icon: '🎯' },
-      { stat: 'surgeDmg', base: 0.12, icon: '💥' }, { stat: 'atkPct', base: 0.1, icon: '🐾' },
-      { stat: 'hyperDmg', base: 0.08, crit: 4, icon: '🌀' }, { stat: 'megaDmg', base: 0.06, crit: 5, icon: '🌟' }, { stat: 'alphaDmg', base: 0.04, crit: 7, icon: '☄️' },
-      { stat: 'ultimateRate', base: 0.001, crit: 6, icon: '🎲' }, { stat: 'alphaRate', base: 0.0007, crit: 7, icon: '🌱' },
-      { stat: 'ultraDmg', base: 0.1, crit: 3, icon: '💢' }, { stat: 'ultimateDmg', base: 0.05, crit: 6, icon: '⚖️' },
+      { stat: 'superRate', base: 0.00497, crit: 2, icon: '✴️' }, { stat: 'ultraRate', base: 0.00497, crit: 3, icon: '💫' }, { stat: 'hyperRate', base: 0.00497, crit: 4, icon: '🌀' },
+      { stat: 'megaRate', base: 0.00497, crit: 5, icon: '🌟' }, { stat: 'critDmg', base: 0.01, crit: 0, icon: '🗡️' }, { stat: 'criticalDmgPct', base: 0.00749, crit: 1, icon: '🔥' }, { stat: 'criticalRate', base: 0.00497, crit: 1, icon: '🔆' }, { stat: 'superDmg', base: 0.005, crit: 2, icon: '⚡' },
+      { stat: 'skillDmg', base: 0.007, icon: '📜' }, { stat: 'bossDmg', base: 0.0125, icon: '👹' }, { stat: 'weakDmg', base: 0.00997, icon: '🎯' },
+      { stat: 'surgeDmg', base: 0.015, icon: '💥' }, { stat: 'atkPct', base: 0.03, icon: '🐾' },
+      { stat: 'hyperDmg', base: 0.005, crit: 4, icon: '🌀' }, { stat: 'megaDmg', base: 0.005, crit: 5, icon: '🌟' }, { stat: 'alphaDmg', base: 0.005, crit: 7, icon: '☄️' },
+      { stat: 'ultimateRate', base: 0.00497, crit: 6, icon: '🎲' }, { stat: 'alphaRate', base: 0.00497, crit: 7, icon: '🌱' },
+      { stat: 'ultraDmg', base: 0.005, crit: 3, icon: '💢' }, { stat: 'ultimateDmg', base: 0.005, crit: 6, icon: '⚖️' },
       { stat: 'omegaRate', crit: 8, kind: 'rate', awaken: true, icon: '🔚' }, { stat: 'omegaDmg', crit: 8, kind: 'dmg', awaken: true, icon: '🩸' },
       { stat: 'eternalRate', crit: 9, kind: 'rate', awaken: true, icon: '♾️' }, { stat: 'eternalDmg', crit: 9, kind: 'dmg', awaken: true, icon: '💠' },
       { stat: 'genesisRate', crit: 10, kind: 'rate', awaken: true, icon: '🌅' }, { stat: 'genesisDmg', crit: 10, kind: 'dmg', awaken: true, icon: '🌞' }
     ],
     // critRate/critDmg: an awakened option = base × (1 + step × grade) × (0.85 + 0.15 × quality); awakenSlots: its own slots
-    sigilConf: { unlockTier: 5, cap: 300, awakenSlots: 2, critRate: { base: 0.015, step: 0.25 }, critDmg: { base: 0.025, step: 0.6 }, slotsBase: 4, slotsPer: 10, slotsMax: 20, lvCostBase: 20, lvCostGrowth: 1.09, lvFinal: 0.04, lvMax: 300,
+    sigilConf: { unlockTier: 5, cap: 300, awakenSlots: 2, critRate: { base: 0.015, step: 0.25 }, critDmg: { base: 0.025, step: 0.6 }, slotsBase: 4, slotsPer: 10, slotsMax: 20, lvCostBase: 20, lvCostGrowth: 1.09, lvFinal: 0.00014, lvMax: 300,
       dropRate: 0.3, regionDrops: 1, summon: { 5: 200, 10: 380 },
       // 신성석 from bosses (2026-11-17, the user: 보스한테 룬석 + 신성석도 — 강화할 때 필요): as rune stones, +25 % a region × the
       // difficulty's gemMul; twice the rune stones (more pushed the 일반 final boss too early, tests/balance)
       bossStone: 2, regionStone: 12,
-      gradeMul: [1, 2.2, 4.8, 10, 22, 48, 100, 210, 450, 950, 2000], stones: [2, 5, 12, 30, 75, 180, 420, 1000, 2400, 5600, 13000],
+      gradeMul: [1, 1.3, 1.7, 2.2, 2.9, 3.8, 4.9, 6.4, 8.3, 10.8, 14], stones: [2, 5, 12, 30, 75, 180, 420, 1000, 2400, 5600, 13000],
       dropTable: [[70, 25, 5, 0, 0, 0, 0, 0, 0, 0, 0], [50, 32, 14, 4, 0, 0, 0, 0, 0, 0, 0], [35, 33, 20, 9, 3, 0, 0, 0, 0, 0, 0], [25, 30, 25, 13, 6, 1, 0, 0, 0, 0, 0]],
       summonTable: [40, 32, 18, 7, 2.4, 0.5, 0.1, 0, 0, 0, 0] },
     // alchemy: timed potions; levels come from brewing
     potions: [
-      { id: 'rage', name: '분노의 물약', stat: 'potion', val: 0.5, icon: '🧪', desc: '모든 피해' },
+      { id: 'rage', name: '분노의 물약', stat: 'potion', val: 0.3, icon: '🧪', desc: '모든 피해' },
       { id: 'luck', name: '황금 물약', stat: 'potionGold', val: 1, icon: '🍯', desc: '골드 획득' },
       { id: 'wisdom', name: '지혜의 물약', stat: 'potionXp', val: 1, icon: '📘', desc: '경험치 획득' }
     ],
-    alchConf: { unlockTier: 2, minutes: 20, minPerLv: 1, effPerLv: 0.03, brewsPerLv: 5, maxLv: 30, costSec: 120, stackCap: 2 },
+    alchConf: { unlockTier: 2, minutes: 20, minPerLv: 1, effPerLv: 0.03, brewsPerLv: 5, maxLv: 30, capLv: 60, costSec: 120, stackCap: 2 },   // capLv: 한계점 (2026-12-02)
     dungeons: [
       { id: 'gold', name: '황금 고양이 굴', desc: '30초 동안 몰려오는 황금 몬스터를 잡은 만큼 골드', icon: '💰', time: 30 },
       { id: 'mana', name: '마력의 탑', desc: '30초 동안 마력 골렘에게 준 피해만큼 마력석', icon: '🔷', time: 30 },
@@ -452,9 +457,11 @@
     // 각성 (2026-11-16): a free rune or sigil of grade 'from' (불멸) or higher gives shards[grade - from] 각성 파편 when it is
     // taken apart; craftCost shards make one awakened rune or sigil of the chosen kind at craftGrade (불멸)
     awakenConf: { from: 7, shards: [1, 3, 9, 27], craftCost: 30, craftGrade: 7 },
-    // overPer: each 1%p of a tier's rate past 100% adds overPer% to that tier's damage, at most overMax.
+    // 넘침 사슬 (2026-12-02): a tier's rate past 100% flows into the next open tier's rate, carry for each 1%p; the last open
+    // tier turns what it can not use into its damage %, lastPer for each 1%p (economy.js chainRates).
     // caps: what runes, sigils and talents can add to ONE tier at most, summed over everything worn (rate in %p, dmg in %)
-    critConf: { overPer: 0.5, overMax: 0.15,
+    // overScale (성장 예산표 2026-12-02): 크리 단계 피해 %로 가는 한계 돌파 몫에 곱함 — 크리 줄은 단계마다 확률·피해 둘이라
+    critConf: { carry: 1, lastPer: 0.5, overScale: 0.1,
       caps: { rune: { rate: 0.10, dmg: 0.20 }, sigil: { rate: 0.10, dmg: 0.20 }, talent: { rate: 0.10, dmg: 0.10 } } },
     upgrades: {
       atk: { name: '공격력', costBase: 10, costGrowth: 1.12, max: null },
@@ -469,38 +476,38 @@
       superCrit: { name: '테라 크리티컬 확률', costBase: 2e6, costGrowth: 1.14, max: 100, tier: 3 },
       // 2026-11-16: every tier has a damage row too (슈퍼·울트라·하이퍼 had none); it opens with the tier's rate row.
       // per = '배' a level for the new damage rows: at the max they double the tier's base (the old ones keep highDmgPerLevel)
-      superDmg: { name: '테라 크리티컬 피해', costBase: 1e6, costGrowth: 1.1, max: 300, tier: 3, per: 0.01 },
+      superDmg: { name: '테라 크리티컬 피해', costBase: 1e6, costGrowth: 1.1, max: 300, tier: 3, per: 0.0013 },
       ultraCrit: { name: '루나 크리티컬 확률', costBase: 2e11, costGrowth: 1.14, max: 100, tier: 5 },
-      ultraDmg: { name: '루나 크리티컬 피해', costBase: 1e11, costGrowth: 1.1, max: 300, tier: 5, per: 0.0134 },
+      ultraDmg: { name: '루나 크리티컬 피해', costBase: 1e11, costGrowth: 1.1, max: 300, tier: 5, per: 0.0013 },
       hyperCrit: { name: '솔라 크리티컬 확률', costBase: 1.5e16, costGrowth: 1.14, max: 100, tier: 7 },
-      hyperDmg: { name: '솔라 크리티컬 피해', costBase: 7.5e15, costGrowth: 1.1, max: 300, tier: 7, per: 0.0167 },
+      hyperDmg: { name: '솔라 크리티컬 피해', costBase: 7.5e15, costGrowth: 1.1, max: 300, tier: 7, per: 0.0013 },
       // need: [upgrade, level] that must be reached first (the tier below)
       megaCrit: { name: '노바 크리티컬 확률', costBase: 1e20, costGrowth: 1.14, max: 100, need: ['hyperCrit', 50] },
-      megaDmg: { name: '노바 크리티컬 피해', costBase: 5e19, costGrowth: 1.1, max: 300, need: ['hyperCrit', 50] },
+      megaDmg: { name: '노바 크리티컬 피해', costBase: 5e19, costGrowth: 1.1, max: 300, need: ['hyperCrit', 50], per: 0.0013 },
       ultimateCrit: { name: '오라 크리티컬 확률', costBase: 5e24, costGrowth: 1.14, max: 100, need: ['megaCrit', 50] },
-      ultimateDmg: { name: '오라 크리티컬 피해', costBase: 2.5e24, costGrowth: 1.1, max: 300, need: ['megaCrit', 50] },
+      ultimateDmg: { name: '오라 크리티컬 피해', costBase: 2.5e24, costGrowth: 1.1, max: 300, need: ['megaCrit', 50], per: 0.0013 },
       alphaCrit: { name: '제로 크리티컬 확률', costBase: 2e29, costGrowth: 1.14, max: 100, need: ['ultimateCrit', 50] },
-      alphaDmg: { name: '제로 크리티컬 피해', costBase: 1e29, costGrowth: 1.1, max: 300, need: ['ultimateCrit', 50] },
+      alphaDmg: { name: '제로 크리티컬 피해', costBase: 1e29, costGrowth: 1.1, max: 300, need: ['ultimateCrit', 50], per: 0.0013 },
       // 2026-11-16: three more tiers. Each opens at the tier below's rate Lv.70 plus a late goal (diff: the hardest
       // difficulty reached, 2 = 루나틱, 4 = 엘리멘탈). Their own multiplier is ×2 on top of everything below.
       omegaCrit: { name: '오메가 크리티컬 확률', costBase: 1e34, costGrowth: 1.14, max: 100, need: ['alphaCrit', 70], tier: 10 },
-      omegaDmg: { name: '오메가 크리티컬 피해', costBase: 5e33, costGrowth: 1.1, max: 300, need: ['alphaCrit', 70], tier: 10, per: 0.0067 },
+      omegaDmg: { name: '오메가 크리티컬 피해', costBase: 5e33, costGrowth: 1.1, max: 300, need: ['alphaCrit', 70], tier: 10, per: 0.0013 },
       eternalCrit: { name: '이터널 크리티컬 확률', costBase: 5e38, costGrowth: 1.14, max: 100, need: ['omegaCrit', 70], tier: 10, diff: 2 },
-      eternalDmg: { name: '이터널 크리티컬 피해', costBase: 2.5e38, costGrowth: 1.1, max: 300, need: ['omegaCrit', 70], tier: 10, diff: 2, per: 0.0067 },
+      eternalDmg: { name: '이터널 크리티컬 피해', costBase: 2.5e38, costGrowth: 1.1, max: 300, need: ['omegaCrit', 70], tier: 10, diff: 2, per: 0.0013 },
       genesisCrit: { name: '에온 크리티컬 확률', costBase: 2e43, costGrowth: 1.14, max: 100, need: ['eternalCrit', 70], tier: 10, diff: 4 },
-      genesisDmg: { name: '에온 크리티컬 피해', costBase: 1e43, costGrowth: 1.1, max: 300, need: ['eternalCrit', 70], tier: 10, diff: 4, per: 0.0067 },
+      genesisDmg: { name: '에온 크리티컬 피해', costBase: 1e43, costGrowth: 1.1, max: 300, need: ['eternalCrit', 70], tier: 10, diff: 4, per: 0.0013 },
       // 초월 (2026-11-14): open when the stat before is maxed; adds = bonus per level (same keys as gear/relic bonuses).
       // costBase = the needed stat's last level cost. judge/origin/doomClaw/elemRule open inside the main story (user 2026-11-14).
-      catEye: { name: '고양이의 눈빛', costBase: 3.25e9, costGrowth: 1.1, max: 200, need: ['crit', 140], adds: { superDmg: 0.02 }, ascend: true },
-      manaBurst: { name: '마력 해방', costBase: 8.6e11, costGrowth: 1.1, max: 200, need: ['superCrit', 100], adds: { hyperDmg: 0.02 }, ascend: true },
-      resonance: { name: '극한 공명', costBase: 8.6e16, costGrowth: 1.1, max: 200, need: ['ultraCrit', 100], adds: { megaDmg: 0.02 }, ascend: true },
-      rift: { name: '차원 파열', costBase: 6.45e21, costGrowth: 1.1, max: 200, need: ['hyperCrit', 100], adds: { ultimateDmg: 0.02 }, ascend: true },
-      arcane: { name: '비전 폭발', costBase: 4.3e25, costGrowth: 1.1, max: 200, need: ['megaCrit', 100], adds: { alphaDmg: 0.02 }, ascend: true },
-      judge: { name: '왕의 심판', costBase: 2.23e26, costGrowth: 1.1, max: 200, need: ['ultimateCrit', 30], adds: { bossDmg: 0.01 }, ascend: true },
-      origin: { name: '태초의 섭리', costBase: 2e29, costGrowth: 1.1, max: 200, need: ['alphaCrit', 1], adds: { finalPct: 0.005 }, ascend: true },
-      haste: { name: '시간 가속', costBase: 1.2e8, costGrowth: 1.1, max: 200, need: ['speed', 100], adds: { skillDmg: 0.01 }, ascend: true },
-      doomClaw: { name: '파멸의 발톱', costBase: 7.35e25, costGrowth: 1.1, max: 200, need: ['megaDmg', 150], adds: { bossDmg: 0.01 }, ascend: true },
-      elemRule: { name: '원소 지배', costBase: 2.67e26, costGrowth: 1.1, max: 200, need: ['ultimateDmg', 50], adds: { weakDmg: 0.01, surgeDmg: 0.02 }, ascend: true }
+      catEye: { name: '고양이의 눈빛', costBase: 3.25e9, costGrowth: 1.1, max: 200, need: ['crit', 140], adds: { superDmg: 0.001 }, ascend: true },
+      manaBurst: { name: '마력 해방', costBase: 8.6e11, costGrowth: 1.1, max: 200, need: ['superCrit', 100], adds: { hyperDmg: 0.001 }, ascend: true },
+      resonance: { name: '극한 공명', costBase: 8.6e16, costGrowth: 1.1, max: 200, need: ['ultraCrit', 100], adds: { megaDmg: 0.001 }, ascend: true },
+      rift: { name: '차원 파열', costBase: 6.45e21, costGrowth: 1.1, max: 200, need: ['hyperCrit', 100], adds: { ultimateDmg: 0.001 }, ascend: true },
+      arcane: { name: '비전 폭발', costBase: 4.3e25, costGrowth: 1.1, max: 200, need: ['megaCrit', 100], adds: { alphaDmg: 0.001 }, ascend: true },
+      judge: { name: '왕의 심판', costBase: 2.23e26, costGrowth: 1.1, max: 200, need: ['ultimateCrit', 30], adds: { bossDmg: 0.0015 }, ascend: true },
+      origin: { name: '태초의 섭리', costBase: 2e29, costGrowth: 1.1, max: 200, need: ['alphaCrit', 1], adds: { finalPct: 0.001 }, ascend: true },
+      haste: { name: '시간 가속', costBase: 1.2e8, costGrowth: 1.1, max: 200, need: ['speed', 100], adds: { skillDmg: 0.0015 }, ascend: true },
+      doomClaw: { name: '파멸의 발톱', costBase: 7.35e25, costGrowth: 1.1, max: 200, need: ['megaDmg', 150], adds: { bossDmg: 0.0015 }, ascend: true },
+      elemRule: { name: '원소 지배', costBase: 2.67e26, costGrowth: 1.1, max: 200, need: ['ultimateDmg', 50], adds: { weakDmg: 0.001, surgeDmg: 0.0015 }, ascend: true }
     },
     slots: [
       { id: 'hat', kind: 'hat', name: '마법 모자', stat: 'critRate' },
@@ -517,18 +524,18 @@
     kindStat: { hat: 'critRate', staff: 'atk', robe: 'atkPct', belt: 'goldMul', necklace: 'skillDmg', ear: 'critDmg', ring: 'speedBoss' },
     kindName: { hat: '마법 모자', staff: '지팡이', robe: '로브', belt: '벨트', necklace: '목걸이', ear: '귀걸이', ring: '반지' },
     grades: [
-      { id: 0, name: '일반', color: '#a3a7ad', mainMul: 1, subs: 0 },
-      { id: 1, name: '고급', color: '#4fc46a', mainMul: 2.5, subs: 0 },
-      { id: 2, name: '희귀', color: '#3d8bfd', mainMul: 6, subs: 1 },
-      { id: 3, name: '영웅', color: '#a259ff', mainMul: 15, subs: 1 },
-      { id: 4, name: '전설', color: '#ff9f1c', mainMul: 40, subs: 2 },
-      { id: 5, name: '신화', color: '#ff4d6d', mainMul: 110, subs: 3 },
+      { id: 0, name: '일반', color: '#a3a7ad', mainMul: 1, goldMul: 1, subs: 0 },
+      { id: 1, name: '고급', color: '#4fc46a', mainMul: 1.25, goldMul: 2.5, subs: 0 },
+      { id: 2, name: '희귀', color: '#3d8bfd', mainMul: 1.56, goldMul: 6, subs: 1 },
+      { id: 3, name: '영웅', color: '#a259ff', mainMul: 1.95, goldMul: 15, subs: 1 },
+      { id: 4, name: '전설', color: '#ff9f1c', mainMul: 2.44, goldMul: 40, subs: 2 },
+      { id: 5, name: '신화', color: '#ff4d6d', mainMul: 3.05, goldMul: 110, subs: 3 },
       // 2026-11-15 (user): four more grades after 신화, I~IV each like the others. Same colours as the sigil grades of the
       // same name; the power keeps the step of the grades below (about ×2.75). Merging 신화 IV makes 태초 I.
-      { id: 6, name: '태초', color: '#2fd6b3', mainMul: 300, subs: 3 },
-      { id: 7, name: '불멸', color: '#ffc21a', mainMul: 820, subs: 3 },
-      { id: 8, name: '혼돈', color: '#7b3cff', mainMul: 2250, subs: 3 },
-      { id: 9, name: '멸망', color: '#ff2a3a', mainMul: 6200, subs: 3 }
+      { id: 6, name: '태초', color: '#2fd6b3', mainMul: 3.81, goldMul: 300, subs: 3 },
+      { id: 7, name: '불멸', color: '#ffc21a', mainMul: 4.77, goldMul: 820, subs: 3 },
+      { id: 8, name: '혼돈', color: '#7b3cff', mainMul: 5.96, goldMul: 2250, subs: 3 },
+      { id: 9, name: '멸망', color: '#ff2a3a', mainMul: 7.45, goldMul: 6200, subs: 3 }
     ],
     gacha: {
       // levels 11-13 (2026-11-15): past 3000 pulls the new grades (태초…멸망) can come, very rarely; rows are % per grade
@@ -574,11 +581,21 @@
       killPay: 0.8,
       bossGemsBase: 10, bossGemsPerRegion: 6, regionBossGems: 25, firstClearMul: 2,
       // 체력 다시 맞추기 (2026-11-17 대미지 계산식 정비, tools/hp-rescale.cjs): [진행 위치(난이도×310+스테이지), log10 배율]
+      fieldOfBoss: 5000, fieldMin: 30, bossOverField: 5,   // bossOverField: 보스는 그 자리 필드 몬스터의 5배 이상   // 보이고 싸우는 몬스터 = 지역 보스 체력의 1/5000 쯤 (평균 플레이어가 한 방에 잡음) (economy.fieldHp, 2026-12-02)
       wallFix: [1.5,0.145,-0.356,0.018,0.906,1.11,1.038,-0.285,0.457,-0.34],   // 벽 고르게 (tools/wall-even.cjs): 일반 지역 보스 체력 log10 조정
-      hpRescale: [[0,0],[30,-1.607],[61,-0.947],[92,-1.86],[123,-2.984],[154,-4.709],[185,-5.341],[216,-7.162],[247,-8.038],[278,-8.998],[309,-9.47],[340,-9.494],[371,-9.671],[402,-10.332],[433,-11.355],[464,-12.339],[495,-13.01],[526,-13.243],[557,-14.627],[588,-14.982],[619,-15.684],[650,-15.682],[681,-15.847],[712,-16.88],[743,-18.048],[774,-17.539],[805,-19.006],[836,-19.368]],
-      atkBase: 10, atkPerLevel: 0, atkCompound: 1.035,   // 2026-11-17 (형: 공격력 레벨 살짝 완만하게): 1.05 → 1.035
-      speedPerLevel: 0.01, critPerLevel: 0.005, critDmgBase: 1.5, critDmgPerLevel: 0.02,
+      hpRescale: [[0,0],[30,-2.416],[61,-5.579],[92,-8.959],[123,-11.576],[154,-14.658],[185,-16.371],[216,-19.232],[247,-21.084],[278,-23.067],[309,-24.504],[340,-18.024],[371,-22.387],[402,-25.965],[433,-28.026],[464,-30.344],[495,-32.715],[526,-34.718],[557,-37.073],[588,-38.705],[619,-40.388],[650,-32.611],[681,-37.824],[712,-41.756],[743,-43.782],[774,-46.024],[805,-48.42],[836,-50.325],[867,-52.751],[898,-54.434],[929,-56.07],[960,-48.134],[991,-53.498],[1022,-57.266],[1053,-59.276],[1084,-61.552],[1115,-63.906],[1146,-65.992],[1177,-68.412],[1208,-70.147],[1239,-71.838],[1270,-63.849],[1301,-69.389],[1332,-73.205],[1363,-75.268],[1394,-77.597],[1425,-80.002],[1456,-82.148],[1487,-84.626],[1518,-86.361],[1549,-88.051],[1580,-80.062],[1611,-85.604],[1642,-89.419],[1673,-91.481],[1704,-93.811],[1735,-96.216],[1766,-98.362],[1797,-100.839],[1828,-102.575],[1859,-104.265],[1890,-96.277],[1921,-101.817],[1952,-105.633],[1983,-107.695],[2014,-110.024],[2045,-112.43],[2076,-114.576],[2107,-117.053],[2138,-118.788],[2169,-120.479],[2200,-112.491],[2231,-118.031],[2262,-121.846],[2293,-123.909],[2324,-126.238],[2355,-128.644],[2386,-130.789],[2417,-133.267],[2448,-135.002],[2479,-136.692],[2510,-128.704],[2541,-134.245],[2572,-138.06],[2603,-140.122],[2634,-142.452],[2665,-144.858],[2696,-147.003],[2727,-149.48],[2758,-151.216],[2789,-152.906],[2820,-144.918],[2851,-150.458],[2882,-154.274],[2913,-156.336],[2944,-158.665],[2975,-161.071],[3006,-163.217],[3037,-165.694],[3068,-167.429],[3099,-169.12]],
+      // 성장 예산표 (2026-12-02, 형: 대미지가 말도 안 되게 세다): 10 × (1 + 0.012·Lv) × 1.0008^Lv — Lv.1 +1.3% … Lv.1613 +0.14%,
+      // Lv.1613 10^1.87 (예전 1.035^Lv 10^25). 골드 값(upgrades.atk costGrowth)은 그대로
+      atkBase: 10, atkPerLevel: 0.012, atkCompound: 1.0008,
+      // 한계 돌파 (2026-12-02, 형: 한계 돌파도 한계점): 최대를 넘은 처음 overSoft 레벨은 +1%씩, 그 뒤 overSoftPer씩, 최대 + overCap 에서 멈춤
+      overCap: 300, overSoft: 100, overSoftPer: 0.0025,
+      // overMul (2026-12-02 예산 맞추기): 돌파 몫에 곱함 — 줄마다 돌파 최대 +15% (크리 단계 피해 %는 critConf.overScale)
+      overMul: 0.1,
+      speedSpill: 0.5,   // 공격 속도 ×2 넘친 몫 × 0.5 → 폭주 충전 (2026-12-02)
+      speedPerLevel: 0.004, critPerLevel: 0.005, critDmgBase: 1.5, critDmgPerLevel: 0.02,
       goldPerLevel: 0.03, masteryPerLevel: 0.06,
+      // 갈수록 덜 오름 (2026-12-02): 숙련 = 1 + masteryMax × (1 − e^(−Lv/masteryK)), 치명타 피해 줄 = 1.5 + critDmgMax × (1 − e^(−Lv/critDmgK))
+      masteryMax: 3, masteryK: 800, critDmgMax: 1, critDmgK: 1500,
       gap: 0.25, freezeTaken: 1.3, shockBonus: 1.25,
       offlineRate: 0.5, offlineCapSec: 8 * 3600,
       // 룬 가루 · 신성력 가루 (2026-11-17, the user: 필드 사냥과 방치는 다이아 대신 가루, 모아서 룬·신성력을 만들게 — 보스는 다이아 그대로):
@@ -589,15 +606,17 @@
       dust: { killPer: 1 / 1440, awayPer30: 1, specialMul: 2 },
       // boss rune stones (runeConf.bossStone / regionStone) grow this much per region (the user: 지역이 올라갈수록 조금 더)
       runeStoneRegionStep: 0.25,
-      gearMainBase: { critRate: 0.003, atk: 0.03, atkPct: 0.02, goldMul: 0.03, skillDmg: 0.02, critDmg: 0.05, speedBoss: 0.006 },
+      // 성장 예산표 (2026-12-02): 멸망 IV 다 키운 착용+보유 = 공격력 +250%(도감 포함)·스킬 +100%·보스 +150%·속도 +35%·치명타 피해 +2배·확률 +30%p,
+      // goldMul(허리띠)은 예전 그대로
+      gearMainBase: { critRate: 0.00091, atk: 0.00336, atkPct: 0.00336, goldMul: 0.03, skillDmg: 0.00304, critDmg: 0.00367, speedBoss: 0.0044 },
       gearLevelPerLv: 0.12, enhanceBase: 200, enhanceGrowth: 1.6,
       mergeCount: 5,
       // 2026-11-16: every rate row reaches 70% at its max (치명타 140 × 0.5%); runes, sigils and talents bring the last 30%p
-      superPerLevel: 0.007, ultraPerLevel: 0.007, hyperPerLevel: 0.007, superDmg: 3, ultraDmg: 4, hyperDmg: 5,
+      superPerLevel: 0.007, ultraPerLevel: 0.007, hyperPerLevel: 0.007, superDmg: 1.3, ultraDmg: 1.35, hyperDmg: 1.4,
       criticalPerLevel: 0.007, criticalRateBase: 1, criticalDmg: 1,   // 크리티컬 (2026-11-17): 확률 기본 100%, 피해 기본 ×1
-      megaPerLevel: 0.007, ultimatePerLevel: 0.007, alphaPerLevel: 0.007, megaDmg: 6, ultimateDmg: 7, alphaDmg: 8, highDmgPerLevel: 0.05,
-      omegaPerLevel: 0.007, eternalPerLevel: 0.007, genesisPerLevel: 0.007, omegaDmg: 2, eternalDmg: 2, genesisDmg: 2,
-      skillUpBase: 150, skillOwnedPer: 0.01, skillUpGrowth: 1.6, skillLvBonus: 0.2, skillMaxLv: 50,
+      megaPerLevel: 0.007, ultimatePerLevel: 0.007, alphaPerLevel: 0.007, megaDmg: 1.45, ultimateDmg: 1.5, alphaDmg: 1.55, highDmgPerLevel: 0.0013,
+      omegaPerLevel: 0.007, eternalPerLevel: 0.007, genesisPerLevel: 0.007, omegaDmg: 1.6, eternalDmg: 1.6, genesisDmg: 1.6,
+      skillUpBase: 150, skillOwnedPer: 0.00016, skillUpGrowth: 1.6, skillLvBonus: 0.1, skillMaxLv: 50,
       levelMax: 800, levelXpBase: 40, levelXpPow: 2, levelXpStage: 1.004, levelXpPerDiff: 100, levelAtk: 0.004, levelBossXp: 30, levelGems: 20
     },
     // 펫 (2026-11-23, 형: 펫으로 기준 잡자 · 전설까지 · 전설은 크고 무섭고 웅장하게): 5 groups × grades 0-3 (hiGrades 일반~전설).
@@ -648,12 +667,13 @@
       buff: { cheer: { stat: 'surge', label: '폭주 충전', val: [0.4, 0.6, 0.9, 1.5] }, bubble: { stat: 'boss', label: '보스 피해', val: [0.12, 0.18, 0.27, 0.45] },
         flame: { stat: 'all', label: '모든 피해', val: [0.1, 0.15, 0.22, 0.35] }, bolt: { stat: 'crit', label: '치명타 피해', val: [0.12, 0.18, 0.27, 0.45] },
         star: { stat: 'gold', label: '골드 획득', val: [0.15, 0.25, 0.4, 0.7] } },
-      buffSecs: [6, 7, 8, 9], buffSecStar: 0.5 },
-    petConf: { maxStar: 5, setBonus: 0.05, allBonus: 0.10, dexFood: 20,
+      buffSecs: [6, 7, 8, 9], buffSecStar: 0.5, upGap: 1.6 },   // upGap (2026-12-02): 재사용 ≥ 지속 × 1.6
+    // 성장 예산표 (2026-12-02): 다 모아 다 키워도 펫의 힘 ×2 이하 (예전 ×3.6)
+    petConf: { maxStar: 5, setBonus: 0.03, allBonus: 0.05, dexFood: 20,
       eggEverySec: 900, bossEggChance: 0.10, regionBossEggs: 1, foodPerWave: 1, foodBoss: 30, foodRegionBoss: 120,
       gradeEarly: [70, 25, 5, 0], gradeLate: [45, 30, 18, 7], lateTier: 11,
       lvBase: 30, lvPerStar: 10, levelFood: 8, levelGrowth: 1.1, gradeFood: [1, 1.3, 1.7, 2.4], fragFood: 50,
-      equip: [0.04, 0.07, 0.11, 0.18], perLevel: 0.02, perStar: 0.15, ownedFrac: 0.2 }
+      equip: [0.013, 0.024, 0.038, 0.063], perLevel: 0.02, perStar: 0.15, ownedFrac: 0.2 }
   };
   // 하늘 세계 (2026-11-17): the ten regions of the second world, on the difficulties with world: 1. Same slots as DATA.regions
   // (stages 0-309, walls by slot). Until the user's pictures come (docs/하늘세계-GPT-그림-문구.md) each one borrows the

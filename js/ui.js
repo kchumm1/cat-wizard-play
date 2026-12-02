@@ -26,7 +26,7 @@
   // colors and names of the eleven grades (sigils, runes, costumes)
   function hc(g) { return CW.DATA.hiGrades[Math.max(0, Math.min(CW.DATA.hiGrades.length - 1, g))].color; }
   function hn(g) { return CW.DATA.hiGrades[Math.max(0, Math.min(CW.DATA.hiGrades.length - 1, g))].name; }
-  function pct(v) { return (Math.round(v * 1000) / 10) + '%'; }
+  function pct(v) { return CW.pctAuto(v); }   // 2026-12-02: 작은 몫도 보이게 (num.pctAuto)
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   function createUI(G) {
@@ -38,7 +38,7 @@
     // 장비 효과 숫자는 소수점 자리를 늘 같게 (형 2026-11-18 「숫자가 바뀌면 옆으로 퍼졌다 줄었다」): 47197.5% → 47244% 처럼 소수점이
     // 붙었다 떨어지며 한 레벨마다 글자 폭이 바뀌었음 → 1000% 미만은 소수 한 자리(6.0%), 1000% 이상은 정수
     function gpct(v) { var p = v * 100; return (p >= 999.95 ? String(Math.round(p)) : (Math.round(p * 10) / 10).toFixed(1)) + '%'; }
-    function statLine(stat, v) { return stat === 'speedBoss' ? '공격 속도 +' + gpct(v) + ' · 보스 피해 +' + gpct(v * 8) : (STAT_NAME[stat] || STAT_KO[stat] || stat) + ' +' + gpct(v); }
+    function statLine(stat, v) { return stat === 'speedBoss' ? '공격 속도 +' + gpct(v) + ' · 보스 피해 +' + gpct(v * DATA.bagConf.ringBoss) : (STAT_NAME[stat] || STAT_KO[stat] || stat) + ' +' + gpct(v); }
     function potTag(q) { return q > 0.85 ? ['레전더리', '#ff4d6d'] : q > 0.6 ? ['유니크', '#ffd84a'] : q > 0.3 ? ['에픽', '#c47bff'] : ['레어', '#6fb8ff']; }
     function bagCell(k, big) {
       var s = G.state, p = CW.parseKey(k), e = s.bag && s.bag[k], worn = s.equip[p.kind] === k;
@@ -59,7 +59,7 @@
       // padlock drawn closed (locked line, on gold) or with the shackle lifted (open line, grey outline), as in the picked design
       var LOCK = function (on) { return '<svg class="plk" viewBox="0 0 24 24" aria-hidden="true">' + (on ? '<path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="2.6" fill="currentColor"/><circle cx="12" cy="14.6" r="1.7" fill="#f6c95a"/><path d="M12 15.5v2.6" stroke="#f6c95a" stroke-width="1.8" stroke-linecap="round"/>' : '<path d="M7.5 10.5V6.8a4.5 4.5 0 0 1 8.8-1.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="4.8" y="10.3" width="14.4" height="10.4" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="14.6" r="1.5" fill="currentColor"/><path d="M12 15.4v2.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>') + '</svg>'; };
       var TAGC = { '레어': 'pr', '에픽': 'pe', '유니크': 'pu', '레전더리': 'pl' };
-      var pot = e && e.pot ? e.pot.map(function (pl, i) { var t = potTag(pl.q || 0); return '<p class="potline ' + (TAGC[t[0]] || 'pr') + '"><i class="pspark">✦</i><em class="ptag">' + t[0] + '</em><span>' + (STAT_KO[pl.stat] || pl.stat) + ' ' + CW.bonusAmount(pl.stat, pl.val) + '</span><button class="plock' + (pl.lock ? ' on' : '') + '" data-plock="' + k + '|' + i + '" aria-pressed="' + !!pl.lock + '" aria-label="이 줄 ' + (pl.lock ? '잠금 해제' : '잠금') + '">' + LOCK(pl.lock) + '</button></p>'; }).join('') + '' : '<p class="potnone"><b>잠재력 미개방</b><br>다이아로 개방할 수 있어요. 효과는 장착 중에만 적용돼요.</p>';
+      var pot = e && e.pot ? e.pot.map(function (pl, i) { var t = potTag(pl.q || 0); return '<p class="potline ' + (TAGC[t[0]] || 'pr') + '"><i class="pspark">✦</i><em class="ptag">' + t[0] + '</em><span>' + (STAT_KO[pl.stat] || pl.stat) + ' ' + CW.bonusAmount(pl.stat, CW.potValue(pl, CW.parseKey(k).grade)) + '</span><button class="plock' + (pl.lock ? ' on' : '') + '" data-plock="' + k + '|' + i + '" aria-pressed="' + !!pl.lock + '" aria-label="이 줄 ' + (pl.lock ? '잠금 해제' : '잠금') + '">' + LOCK(pl.lock) + '</button></p>'; }).join('') + '' : '<p class="potnone"><b>잠재력 미개방</b><br>다이아로 개방할 수 있어요. 효과는 장착 중에만 적용돼요.</p>';
       var pnote = e && e.pot ? '<div class="pnote"><span>잠근 줄은 유지 · 1줄마다 <span class="pcost">+<i class="gem"></i>' + DATA.potConf.cost + '</span></span></div>' : '';
       // 승인 시안 (2026-11-16 최종): 왼쪽 성운 전시대 위 선택 장비, 오른쪽 이름·Lv·별 + 한 덩어리 효과 영역(장착·보유·잠재력)
       var ST = CW.opalUI ? CW.opalUI.stage : function (x) { return x; };
@@ -93,9 +93,9 @@
       return top + kinds + '<div class="bgrid opgrade' + (bagAll ? ' all' : '') + '" data-grade="' + DATA.grades[p.grade].name + '">' + rows + '</div>' + bagActs +
         // 통합 효과 카드 (2026-11-17, 사용자: 장비 맨 밑 문구를 코스튬 맨 밑처럼 상자로): 코스튬 수집 카드와 같은 모양
         '<div class="opcard ccol gcodex"><div class="opcard-h"><b>장비 통합 효과</b></div>' +
-        '<div class="ccol-cells"><p><small>통합 레벨 Lv.' + fmt(tl) + '</small><b>공격력 +' + pct(tl * DATA.gearCodex.per) + '</b></p>' +
+        '<div class="ccol-cells"><p><small>통합 레벨 Lv.' + fmt(tl) + '</small><b>공격력 +' + pct(CW.codexPct(tl)) + '</b></p>' +
         '<p class="nx"><small>초월 통합 성급 ★' + ns + '</small><b>모든 피해 +' + pct(ns * BG.starFinal) + '</b></p></div>' +
-        '<p class="opcard-f">장비 레벨 1마다 공격력 +' + pct(DATA.gearCodex.per) + ' · 초월 ★1마다 모든 피해 +' + pct(BG.starFinal) + '</p></div>';
+        '<p class="opcard-f">장비 레벨이 쌓일수록 공격력이 올라요 (최대 +' + pct(DATA.gearCodex.max) + ') · 초월 ★1마다 모든 피해 +' + pct(BG.starFinal) + '</p></div>';
     }
     var ghdSeen = null, ghdPlay = false, ghdFrom = 0, ghdBar = 0;   // 뽑기 레벨 칸 움직임
     var skDetail = null, skRegOpen = false;   // 스킬 상세 (보기) · 유리한 지역 펼침
@@ -139,7 +139,7 @@
       var stars = ''; for (var di = 0; di < AC.brewsPerLv; di++) stars += '<i class="' + (di < AC.brewsPerLv - toNext ? 'on' : '') + '"></i>';
       var head = '<div class="alchhead opalch anw" ' + ph + '><div class="acaul" data-opfx="brew" data-opdur=".55" aria-hidden="true"><i class="aneb"></i><i class="aped"></i>' +
         '<i class="asteam s1"></i><i class="asteam s2"></i><img class="acimg" src="art/al-cauldron.webp" alt=""><i class="abub b1"></i><i class="abub b2"></i><i class="abub b3"></i></div>' +
-        '<div class="al-lv"><b>연금술 <span class="alvn">Lv.<span data-opv="alv">' + lv + '</span></span></b><small>다음 레벨까지 물약 ' + toNext + '개</small><span class="al-stars">' + stars + '</span></div></div>';
+        '<div class="al-lv"><b>연금술 <span class="alvn">Lv.<span data-opv="alv">' + lv + '</span></span></b>' + (lv >= AC.capLv ? '<small>최고 레벨</small>' : '<small>다음 레벨까지 물약 ' + toNext + '개</small>') + '<span class="al-stars">' + stars + '</span></div></div>';
       var flow = '<div class="opflow anw" title="같은 물약은 최대 ' + CW.potionMinutes(s) * AC.stackCap + '분까지 쌓여요 · 제작 비용 = 지금 사냥 약 ' + Math.round(AC.costSec / 60) + '분 수익"><span>제작</span><i></i><span>효과 즉시 적용</span><i></i><span>남은 시간</span></div>';
       var list = DATA.potions.map(function (p) {
         var left = CW.buffLeft(s, p.id, now);
@@ -201,7 +201,7 @@
       var t = selTalent && CW.talentById(selTalent), info = '';
       if (t) {
         var lv = (s.talents || {})[t.id] || 0;
-        var tart = CW.ICO.talentArt && CW.ICO.talentArt(t.id), tmax = lv >= t.max && t.crit !== undefined;
+        var tart = CW.ICO.talentArt && CW.ICO.talentArt(t.id), tmax = lv >= t.max && t.crit !== undefined || lv >= 2 * t.max;   // 한계점: 비치명 특성은 최대의 2배 (2026-12-02)
         // 조건 줄 = 실제 열림 규칙 그대로: 계정 레벨 + 위 줄들에 쓴 포인트 합 (특정 특성이 아님), 열렸으면 남은 포인트
         var tnote = (function () {   // 이 줄 = 지금 누르면 어떻게 되는지 / 왜 잠겼는지 (사용자 2026-11-16: 쉬운 말로, 한 가지만)
           var free = pts - spent, lvNow = s.level || 1, LK = '<i class="tnlock"></i>';
@@ -215,7 +215,7 @@
           return { txt: free > 0 ? '포인트 1개로 1레벨 올라가요' : '포인트가 없어요 · ' + TC.levelsPerPoint + '레벨마다 1개' };
         })();
         info = '<div class="tinfo tnw"><span class="tidome"><i class="tdome"></i><span class="ti">' + (tart ? '<img class="tico" src="' + tart + '" alt="">' : mi('talent', t)) + '</span><i class="tglint"></i><i class="tped"></i></span>' +
-          '<div class="tidesc"><b>' + t.name + ' <small>' + (lv > t.max ? 'Lv.' + lv : lv + '/' + t.max) + '</small></b><div class="tieff">' + STAT_KO[t.stat] + ' ' + CW.bonusAmount(t.stat, lv * t.per) + (t.crit === undefined || lv < t.max ? ' <i>→</i> <span>' + CW.bonusAmount(t.stat, (lv + 1) * t.per) + '</span>' : '') + '</div>' +
+          '<div class="tidesc"><b>' + t.name + ' <small>' + (lv > t.max ? 'Lv.' + lv : lv + '/' + t.max) + '</small></b><div class="tieff">' + STAT_KO[t.stat] + ' ' + CW.bonusAmount(t.stat, CW.talentValue(t.id, lv)) + (!tmax ? ' <i>→</i> <span>' + CW.bonusAmount(t.stat, CW.talentValue(t.id, lv + 1)) + '</span>' : '') + '</div>' +
           '<small class="tinote' + (tnote.lock ? ' lock' : '') + '">' + tnote.txt + '</small></div>' +
           '<button class="buy tupb' + (CW.talentCan(s, t.id) ? '' : ' off') + '" data-tup="' + t.id + '">' + (tmax ? '최대' : '포인트 1로 강화') + '</button></div>';
       }
@@ -245,10 +245,11 @@
       cond += '<div class="rk-cmp2"><i></i><span class="rkc-l">모든 피해</span><span class="rkc-a">+' + pct(r * RC.rankFinal) + '</span>' + (next ? '<em></em><b>+' + pct((r + 1) * RC.rankFinal) + '</b>' : '') + '</div>';
       cond += (next ? '<button class="buy rkup' + (ready.ok ? '' : ' off') + '" data-act="rankup">승급하기</button>' : '<p class="note">최고 계급 달성</p>') + '</div>';
       var list = DATA.marks.map(function (m) {
-        var lv = mlv(m), cost = CW.markCost(lv), full = false, ov = lv - cap, rate = ({ critRate: '치명타 피해', superRate: '테라 피해' })[m.stat];   // 한계 돌파 (2026-11-15)
+        var lv = mlv(m), cost = CW.markCost(lv), full = lv >= cap + RC.overMarks, ov = lv - cap, rate = ({ critRate: '치명타 피해', superRate: '테라 피해' })[m.stat];   // 한계 돌파 (2026-11-15) · 한계점 (2026-12-02)
+        var eLv = Math.min(lv, cap) + 0.5 * Math.max(0, Math.min(lv, cap + RC.overMarks) - cap), ovPct = (Math.round(CW.overAdd(Math.min(ov, RC.overMarks)) * DATA.critConf.overScale * 1000) / 10).toFixed(1);
         var ico = '<span class="rkr-ico" data-opfx="mk:' + m.id + '" data-opdur=".26"><i class="rkv-dome"></i><img src="art/rk-' + m.id + '.webp" alt=""></span>';
         if (!CW.markOpen(s, m.id)) return '<div class="row lockrow rkrow">' + ico + '<div class="info"><div class="name">' + m.name + '</div><div class="desc need">' + RC.names[m.openRank] + ' 달성 시 해금 · ' + STAT_KO[m.stat] + '</div></div><span class="lockic"></span></div>';
-        return '<div class="row rkrow' + (m.extra ? ' mkextra' : '') + '">' + ico.replace('<span class="rkr-ico"', '<span class="rkr-ico" data-mkhold="' + m.id + '"') + '<div class="info"><div class="name"><span class="nm">' + m.name + '</span> <span class="lv" data-opv="mk:' + m.id + '">' + (ov > 0 ? 'Lv.' + lv : lv + '/' + cap) + '</span></div><div class="desc">' + STAT_KO[m.stat] + ' ' + CW.bonusAmount(m.stat, (rate && ov > 0 ? cap : lv) * m.per) + (rate && ov > 0 ? '<br>' + rate + ' +' + ov + '%' : '') + '</div></div>' +
+        return '<div class="row rkrow' + (m.extra ? ' mkextra' : '') + '">' + ico.replace('<span class="rkr-ico"', '<span class="rkr-ico" data-mkhold="' + m.id + '"') + '<div class="info"><div class="name"><span class="nm">' + m.name + '</span> <span class="lv" data-opv="mk:' + m.id + '">' + (ov > 0 ? 'Lv.' + lv : lv + '/' + cap) + '</span></div><div class="desc">' + STAT_KO[m.stat] + ' ' + CW.bonusAmount(m.stat, (rate ? Math.min(lv, cap) : eLv) * m.per) + (rate && ov > 0 ? '<br>' + rate + ' +' + ovPct + '%' : '') + '</div></div>' +
           '<button class="buy rkbuy' + (full || (s.mana || 0) < cost ? ' off' : '') + '" data-mark="' + m.id + '"><i class="rkgem"></i>' + (full ? '최대' : fmt(cost)) + '</button></div>';
       }).join('');
       return head + cond + '<div class="list rkl">' + list + '</div>';
@@ -277,7 +278,8 @@
         return '<g><circle class="gl" cx="' + x + '" cy="' + y + '" r="' + (L * 1.9).toFixed(1) + '"/>' + dg + '<path class="sp" d="' + d + '"/><circle class="co" cx="' + x + '" cy="' + y + '" r="' + (L * 0.34).toFixed(1) + '"/></g>';
       };
     function circlePanel() {
-      var s = G.state, CC = DATA.circleConf, lv = s.circle || 0, tier = CW.circleTier(s), cost = CW.circleCost(lv), max = lv >= CC.maxLv;
+      var s = G.state, CC = DATA.circleConf, lv = s.circle || 0, tier = CW.circleTier(s), cost = CW.circleCost(lv), max = lv >= CC.maxLv, top = lv >= CC.capLv;
+      var cEff = Math.min(lv, CC.maxLv) + 0.5 * Math.max(0, Math.min(lv, CC.capLv) - CC.maxLv);   // 225 넘은 몫은 반 (2026-12-02)
       if (lastCircle && lv > lastCircle.lv) circleFx = tier > lastCircle.tier ? 'tierup' : 'lvup';
       lastCircle = { lv: lv, tier: tier };
       circleVm = { lv: lv, tier: tier };
@@ -285,7 +287,7 @@
       // → 고리 앞 반쪽 → 고리를 도는 은구슬(결정 뒤로 지나갈 땐 뒤에). 계속 도는 움직임은 시계로 이어서 다시 그려도 처음부터 안 돌아감.
       // 레벨·서클·비용·판정은 기존 함수 그대로
       if (circleFx === 'tierup' && CW.opalUI) CW.opalUI.fx('mctier');
-      var inTier = lv - tier * CC.tierEvery, ok = (s.mana || 0) >= cost;   // 움직임 시각(--ph)은 renderPanel 이 그린 뒤 넣음
+      var inTier = lv - tier * CC.tierEvery, ok = !top && (s.mana || 0) >= cost;   // 움직임 시각(--ph)은 renderPanel 이 그린 뒤 넣음
       // 별자리 별 (사용자: 「빛나는 게 없어」): 시안처럼 분홍빛 빛번짐 + 굵은 네 갈래 반짝이 + 하얀 심. 큰 별은 짧은 대각선 빛줄기도
       var star = opStar;
       var cst = '<svg class="mcv-cst" viewBox="0 0 359 245"><defs><radialGradient id="mcCstGlow"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".28" stop-color="#ffe4f4" stop-opacity=".6"/><stop offset=".62" stop-color="#e3d2ff" stop-opacity=".2"/><stop offset="1" stop-color="#e3d2ff" stop-opacity="0"/></radialGradient></defs>' +
@@ -298,8 +300,8 @@
         '<span class="mcv-bw w1"><i><b></b></i></span><span class="mcv-bw w2"><i><b></b></i></span><span class="mcv-bw w3"><i><b></b></i></span>' +
         '<i class="mcv-burst" data-opfx="mctier" data-opdur="1.3"></i></div>' +
         '<div class="mc-pill" data-opfx="circle" data-opdur=".5"><b>' + (tier + 1) + '서클</b><i></i><b class="lv" data-opv="mcn">Lv.' + lv + '</b></div></div>';
-      var eff = '<div class="mc-eff"><p><i class="s1"></i><span>스킬 피해</span><b data-opv="mcs">+' + pct(lv * CC.perLv) + '</b></p><p><i class="s2"></i><span>모든 피해</span><b>+' + pct(tier * CC.tierFinal) + '</b></p></div>';
-      var prog = max ? '<div class="mc-prog"><span>최고 서클 · 한계 돌파 Lv.' + (lv - CC.maxLv) + '</span><b>최대</b><i class="trk"><em style="width:100%"></em></i></div>'
+      var eff = '<div class="mc-eff"><p><i class="s1"></i><span>스킬 피해</span><b data-opv="mcs">+' + pct(cEff * CC.perLv) + '</b></p><p><i class="s2"></i><span>모든 피해</span><b>+' + pct(tier * CC.tierFinal) + '</b></p></div>';
+      var prog = max ? '<div class="mc-prog"><span>최고 서클 · 한계 돌파 Lv.' + (lv - CC.maxLv) + '/' + (CC.capLv - CC.maxLv) + '</span><b>' + (top ? '돌파 최대' : '최대') + '</b><i class="trk"><em style="width:100%"></em></i></div>'
         : '<div class="mc-prog"><span>다음 서클 Lv.' + ((tier + 1) * CC.tierEvery) + '</span><b data-opv="mcp">' + inTier + '/' + CC.tierEvery + '</b><i class="trk"><em style="width:' + (100 * inTier / CC.tierEvery).toFixed(1) + '%"></em></i></div>';
       return dev + eff + prog +
         '<button class="buy mcup' + (ok ? '' : ' off') + '" data-circle="1"><i class="sp a"></i><span class="t">레벨업</span><i class="sep"></i><span class="c"><i class="gem"></i>' + fmt(cost) + '</span><i class="sp z"></i></button>' +
@@ -360,12 +362,13 @@
       // 층별 보상 (형 2026-11-25: 「몇 층인데 보상이 이거다」를 들어가기 전에 층수와 보상까지 보기 좋게) — 다음 5층을 한 줄씩
       // (층·종류 | 처음 깨면 받는 골드·마력석·룬석·탑의 가호), 그 안에 10층마다 오는 탑의 가호 층이 없으면 그 층도 맨 밑에
       var TW=CW.tower, every=TW.conf.blessEvery, ico=CW.giveIco||function(){return '';}, run=TW.runs(G.state);   // 던전 한 판 값은 한 번만 계산
+      var gpc=function(v){ var p=v*100; return Number(p.toFixed(p>=1?1:p>=0.1?2:3))+'%'; };   // 가호 몫 (갈수록 작아짐, 2026-12-02)
       function rewardRow(f,cls){
         var kk=TW.kind(f), r=TW.reward(G.state,f,run), items=[];
         if(r.gold) items.push('<span class="tw-rc">'+ico('gold')+'<em>골드</em>'+fmtG(r.gold)+'</span>');
         if(r.mana) items.push('<span class="tw-rc">'+ico('mana')+'<em>마력석</em>'+fmt(r.mana)+'</span>');
         if(r.runeStone) items.push('<span class="tw-rc">'+ico('runeStone')+'<em>룬석</em>'+fmt(r.runeStone)+'</span>');
-        if(f%every===0) items.push('<span class="tw-rc tw-bless"><em>탑의 가호</em>모든 피해 +'+Math.round(TW.conf.bless*100)+'%</span>');
+        if(f%every===0) items.push('<span class="tw-rc tw-bless"><em>탑의 가호</em>모든 피해 +'+gpc(TW.blessPct({tower:{best:f}})-TW.blessPct({tower:{best:f-1}}))+'</span>');   // 2026-12-02: 가호는 갈수록 덜 오름
         return '<li class="tw-r tw-'+kk.id+(cls?' '+cls:'')+'"><span class="tw-rf"><b>'+f+'층</b><em>'+kk.label+'</em></span><span class="tw-rg">'+items.join('')+'</span></li>';
       }
       var goal=Math.ceil(next/every)*every;
@@ -1539,8 +1542,9 @@
     function upPanel() {
       var s = G.state, st = CW.stats(s);
       var eff = {
-        atk: '공격력 ' + fmt(st.atk) + ' · 강화마다 +5%',
-        speed: '속도 ×' + st.speedMul.toFixed(2) + ' (최대 ×2)',
+        // 2026-12-02 성장 예산표: 실제 다음 레벨 몫, 속도는 ×2 넘친 몫이 폭주 충전으로
+        atk: '공격력 ' + fmt(st.atk) + ' · 이번 강화 +' + (Math.round(CW.atkLevelGain(s.up.atk || 0) * 10000) / 100).toFixed(2) + '%',
+        speed: '속도 ×' + st.speedMul.toFixed(2) + (st.speedOut > 0 ? ' (최대 · 넘친 몫 폭주 충전 +' + Math.round(st.speedOut * 1000) / 10 + '%)' : ' (최대 ×2)'),
         crit: '확률 ' + pct(st.critRate) + ' (최대 100%)',
         critDmg: '치명타 피해 ×' + st.critDmg.toFixed(2),
         gold: '골드 +' + pct(st.goldMul - 1),
@@ -1570,12 +1574,12 @@
       return '<div class="ophead"><h3>성장</h3>' + mul + '</div><div class="list">' + Object.keys(DATA.upgrades).filter(function (k) { return !(CW.FRIEND && DATA.upgrades[k].tier > CW.FRIEND_MAX_TIER); }).map(function (k) { // 체험판: no 10차 rows (오메가 and up)
         var u = DATA.upgrades[k], lv = s.up[k] || 0, oi = CW.overInfo(s, k), one = CW.upgradeCost(k, lv, s), cost = one, nBuy = 1;
         // ×10·×100 show what the gold buys now (up to that many), so the price never runs past what one can hold
-        if (upMul > 1) { var sum = 0, n = 0; while (n < upMul && sum + CW.upgradeCost(k, lv + n, s) <= s.gold) { sum += CW.upgradeCost(k, lv + n, s); n++; } if (n > 0) { cost = sum; nBuy = n; } }
-        var max = u.max !== null && lv >= u.max && !oi;
+        if (upMul > 1) { var bb = CW.bulkBuy(s, k, upMul); if (bb.n > 0) { cost = bb.cost; nBuy = bb.n; } }   // 한계점 넘는 레벨은 안 셈 (2026-12-02)
+        var capped = !!(oi && oi.capped), max = (u.max !== null && lv >= u.max && !oi) || capped;   // 한계점 (2026-12-02): 「돌파 최대」
         // 한계 돌파 (2026-11-15): past the row's max, each level adds 1% to the damage it is about
-        var OVK = { finalMul: '모든 피해', critDmg: '치명타 피해', criticalDmg: '크리티컬 피해', superDmg: '테라 피해', ultraDmg: '루나 피해', hyperDmg: '솔라 피해', megaDmg: '노바 피해', ultimateDmg: '오라 피해', alphaDmg: '제로 피해', omegaDmg: '오메가 피해', eternalDmg: '이터널 피해', genesisDmg: '에온 피해', bossDmg: '보스 피해', skillDmg: '스킬 피해', weakMul: '약점 피해', surgeMul: '폭주 피해' };
+        var OVK = { finalMul: '모든 피해', finalPct: '모든 피해', critDmg: '치명타 피해', criticalDmg: '크리티컬 피해', superDmg: '테라 피해', ultraDmg: '루나 피해', hyperDmg: '솔라 피해', megaDmg: '노바 피해', ultimateDmg: '오라 피해', alphaDmg: '제로 피해', omegaDmg: '오메가 피해', eternalDmg: '이터널 피해', genesisDmg: '에온 피해', bossDmg: '보스 피해', skillDmg: '스킬 피해', weakMul: '약점 피해', surgeMul: '폭주 피해' };
         var past = oi && u.max !== null && lv > u.max, effTxt = past ? (eff[k] || '').replace(/ \((최대|1레벨당) [^)]*\)/g, '') : eff[k];
-        var overTxt = past ? '<br>' + OVK[oi.stat] + ' +' + Math.round(oi.pct * 100) + '%' : '';
+        var overTxt = past ? '<br>' + oi.stats.map(function (t) { return (oi.stats.length > 1 ? OVK[t].replace(/ 피해$/, '') : OVK[t]) + ' +' + (Math.round(oi.pct * 1000) / 10).toFixed(1) + '%'; }).join(' · ') : '';   // 원소 지배는 약점 · 폭주 둘 다
         var lvTxt = 'Lv.' + lv + (u.max !== null && lv <= u.max ? '<small>/' + u.max + '</small>' : '');   // 「최대」 줄 대신 Lv 옆에 (장비 Lv.41/400 처럼)
         if (!CW.upgradeOpen(s, k)) {
           var nd = CW.upgradeNeed(k), why = u.tier && (s.tier || 1) < u.tier ? u.tier + '차 전직 후 해금' : u.diff && (s.diffUnlocked || 0) < u.diff ? DATA.difficulties[u.diff].name + ' 난이도 해금 후 · ' + DATA.upgrades[nd.key].name + ' Lv.' + nd.lv : DATA.upgrades[nd.key].name + ' Lv.' + nd.lv + ' 달성 시 해금';
@@ -1591,7 +1595,7 @@
           (gMore.length ? '<div class="gmore">' + gMore.map(function (l) { return '<span><em>' + l[0] + '</em> ' + l[1] + '</span>'; }).join('') + '</div>' : '');
         var ga = CW.ICO.growArt && CW.ICO.growArt(k);   // 성장 부품 아이콘 (없으면 예전 아이콘)
         return '<div class="row grow' + (upSel === k ? ' sel' : '') + '"><div class="ricon gorb' + (ga ? ' gnew' : '') + '" data-opfx="up:' + k + '" data-opdur=".26">' + (ga ? '<i class="gorbbg"></i><i class="gped"></i><img class="gico" src="' + ga + '" alt="">' : CW.ICO.stat(k)) + '</div><div class="info"><div class="name"><span class="nm">' + u.name + '</span><span class="lv">' + lvTxt + '</span></div>' + glHtml + '</div>' +
-          '<button class="buy ' + (max ? 'off max' : s.gold < one ? 'off' : '') + '" data-up="' + k + '">' + (max ? '최대' : '<span class="bp"><i class="coin"></i>' + gh(cost) + '</span><em class="blab">강화</em>') + '</button></div>';
+          '<button class="buy ' + (max ? 'off max' : s.gold < one ? 'off' : '') + '" data-up="' + k + '">' + (max ? (capped ? '돌파 최대' : '최대') : '<span class="bp"><i class="coin"></i>' + gh(cost) + '</span><em class="blab">강화</em>') + '</button></div>';
       }).join('') + '</div><p class="ophold"><i>✦</i>길게 누르면 연속 강화</p>';
     }
     // element match-ups on each skill (2026-11-15, the user: 불 지역이면 얼음 스킬이 추가 피해 — on the skill's element tag,
@@ -3274,7 +3278,8 @@
         if (!overAny) cell = undefined;
         else if (raw > 1) {
           rate = '<em class="over">' + pctBig(raw) + '</em>';
-          cell = '<em class="pfov">+' + Math.round(over * 1000) / 10 + '%</em>';
+          // 넘침 사슬 (2026-12-02): 넘친 확률은 다음 단계로 — 마지막 열린 단계만 그 단계 피해 +%
+          cell = over > 0 ? '<em class="pfov">+' + Math.round(over * 1000) / 10 + '%</em>' : '<em class="pfov">↓ 다음</em>';
         } else cell = '<em class="pfov none">-</em>';
         return profRow(t.name, rate, [t.rate, t.dmg, t.dmg + 'Pct'], by, x(st[t.dmg] || 0), ['확률', '배율', '피해'], cell);
       }).join('');
@@ -3298,9 +3303,9 @@
         '<b>타이틀</b><span class="pfbar"></span><span class="pfbadge">' + esc(CW.titleById(worn).name) + '</span><em>변경</em></button><div class="pfin"><div class="ttls">' + titles + '</div></div></section>';
       return top + '<div class="pfbody">' + srcBox +
         profBox('atk', 'atk', '공격 효과', '', profRow('스킬·모든 피해', x(st.skillDmg * st.mastery), ['skillDmg', 'finalPct'], by) + profRow('보스 피해', x(st.bossDmg), ['bossDmg'], by) + profRow('분노의 물약', x(st.finalMul), ['potion'], by) + profRow('펫의 힘', x(st.petMul || 1), [], by)) +
-        profBox('crit', 'crit', '크리티컬', '확률 ' + pct(st.critRate || 0) + ' · 배율 ' + x(st.critDmg || 0), '<div class="pfcols' + (overAny ? ' four' : '') + '"><span></span><em>확률</em><em>배율</em>' + (overAny ? '<em>초과 피해</em>' : '') + '</div>' + crit +
-          (overAny ? '<div class="pfhint"><p class="hd">✦ 초과 피해란?</p>' +
-            '<p>확률은 <b>100%</b>까지만 쓰여요. 넘은 확률 <b>1%p</b>마다 그 단계 피해가 <b>+' + DATA.critConf.overPer + '%</b> 더 붙어요.<span class="cap">최대 +' + Math.round(DATA.critConf.overMax * 100) + '%</span></p></div>' : '')) +
+        profBox('crit', 'crit', '크리티컬', '확률 ' + pct(st.critRate || 0) + ' · 배율 ' + x(st.critDmg || 0), '<div class="pfcols' + (overAny ? ' four' : '') + '"><span></span><em>확률</em><em>배율</em>' + (overAny ? '<em>넘침</em>' : '') + '</div>' + crit +
+          (overAny ? '<div class="pfhint"><p class="hd">✦ 넘친 확률은?</p>' +
+            '<p>확률이 <b>100%</b>를 넘으면 넘친 만큼 <b>다음 단계 확률</b>로 이어져요. 마지막 단계에서 넘친 <b>1%p</b>마다 그 단계 피해가 <b>+' + DATA.critConf.lastPer + '%</b> 붙어요.</p></div>' : '')) +
         profBox('spec', 'spec', '특수 효과', '', profRow('약점 피해', x(st.weakMul), ['weakDmg'], by) + profRow('폭주 피해', x(st.surgeMul), ['surgeDmg', 'surgeRate'], by) +
           profRow('골드 획득', x(st.goldMul), ['goldMul', 'potionGold'], by) + profRow('경험치 획득', x(st.xpMul), ['xpMul', 'potionXp'], by)) +
         titleBox + '<p class="pfnote"><img src="art/prof-ico-hand.webp" alt="">능력치를 선택하면 증가 내역을 확인할 수 있어요.</p></div>';

@@ -41,8 +41,9 @@
   // a bonus as the player reads it: crit-tier damage (super…alpha) adds to a ×multiplier, so it reads in 배; the rest in %
   function bonusAmount(stat, v) {
     // a crit tier's damage: '배' is added to the multiplier, 'Pct' multiplies it (×(1 + %)) — 2026-11-16 both read as they count
-    if (/^(super|ultra|hyper|mega|ultimate|alpha|omega|eternal|genesis)Dmg$/.test(stat)) return "+" + (Math.round(v * 100) / 100) + "배";
-    return "+" + (Math.round(v * 1000) / 10) + "%";
+    if (/^(super|ultra|hyper|mega|ultimate|alpha|omega|eternal|genesis)Dmg$/.test(stat)) return "+" + Number(v.toFixed(Math.abs(v) < 0.1 ? 3 : 2)) + "배";   // 0.1배 밑은 소수 셋째 (2026-12-02)
+    // 1% 밑은 소수 둘째 자리까지 (2026-12-02 성장 예산표 — 작은 몫도 「+0%」로 보이지 않게)
+    return "+" + (Math.abs(v) < 0.01 ? (Math.round(v * 10000) / 100) : (Math.round(v * 1000) / 10)) + "%";
   }
   // Monster and boss health (2026-11-15, the user: "11.9재" is hard to read): Korean units like fmt, rounded to a whole
   // number in the unit — 11.9재 -> 12재, 1545재 stays; 9999.6재 rounds up to 1극.
@@ -55,5 +56,7 @@
     if (r >= 10000) { k += 1; r = Math.round(n / Math.pow(10, 4 * k)); }
     return r + unit(k);
   }
-  return { fmt: fmt, fmtGold: fmtGold, setGoldScale: setGoldScale, fmtGoldLetters: fmtGoldLetters, fmtHp: fmtHp, bonusAmount: bonusAmount };
+  // 2026-12-02 성장 예산표 (최종 검토): 화면 % 하나로 — 작은 몫도 「+0%」가 안 되게
+  function pctAuto(v) { var p = v * 100, a = Math.abs(p), d = a >= 1 ? 1 : a >= 0.1 ? 2 : 3; return Number(p.toFixed(d)) + '%'; }
+  return { pctAuto: pctAuto, fmt: fmt, fmtGold: fmtGold, setGoldScale: setGoldScale, fmtGoldLetters: fmtGoldLetters, fmtHp: fmtHp, bonusAmount: bonusAmount };
 });

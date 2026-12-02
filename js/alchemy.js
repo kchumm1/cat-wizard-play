@@ -9,7 +9,8 @@
   function box(state) { if (!state.alch) state.alch = { brews: 0, until: {} }; if (!state.alch.until) state.alch.until = {}; return state.alch; }
   function alchemyOpen(state) { return (state.tier || 1) >= C.unlockTier; }
   // 한계 돌파 (2026-11-15): the level keeps going past maxLv (stronger, longer potions); maxLv is now just the old top
-  function alchLevel(state) { return Math.floor(((state.alch && state.alch.brews) || 0) / C.brewsPerLv); }
+  // 한계점 (2026-12-02, 형: 한계 돌파도 한계점): 레벨은 capLv 에서 멈춤 (끓이면 물약 시간은 늘어남)
+  function alchLevel(state) { return Math.min(C.capLv, Math.floor(((state.alch && state.alch.brews) || 0) / C.brewsPerLv)); }
   function potionMinutes(state) { return C.minutes + alchLevel(state) * C.minPerLv; }
   function potionPower(state, id) { var p = potionById(id); return p ? p.val * (1 + alchLevel(state) * C.effPerLv) : 0; }
   function potionCost(state) { return Math.max(100, econ().goldPerSecond(state) * C.costSec); }

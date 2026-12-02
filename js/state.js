@@ -7,7 +7,7 @@
 
   function newState() {
     return {
-      version: 1, nick: '', stage: 0, best: -1, kills: 0, tier: 1, farming: false, bossTry: false, diff: 0, diffUnlocked: 0, diffBest: {}, level: 1, xp: 0,
+      version: 2, nick: '', stage: 0, best: -1, kills: 0, tier: 1, farming: false, bossTry: false, diff: 0, diffUnlocked: 0, diffBest: {}, level: 1, xp: 0,
       gold: 0, gems: DATA.balance.startGems,
       up: { atk: 0, speed: 0, crit: 0, critDmg: 0, gold: 0, mastery: 0, criticalCrit: 0, criticalDmg: 0, superCrit: 0, ultraCrit: 0, hyperCrit: 0, megaCrit: 0, megaDmg: 0, ultimateCrit: 0, ultimateDmg: 0, alphaCrit: 0, alphaDmg: 0,
         superDmg: 0, ultraDmg: 0, hyperDmg: 0, omegaCrit: 0, omegaDmg: 0, eternalCrit: 0, eternalDmg: 0, genesisCrit: 0, genesisDmg: 0,
@@ -56,13 +56,26 @@
     });
     return s;
   }
+  // 판 2 (2026-12-02 성장 예산표): 대미지 숫자가 10^50 → 수억으로 바뀌어, 저장에 대미지 절대값이 든 칸만 새 숫자로 —
+  // 보스 기록의 전투력(자동 재도전이 비교)은 지우고(다음 판에 새로 잼), 마력 던전 최고 대미지(소탕·원정이 골렘 레벨을 셈)는
+  // 지금 보스 DPS × 30초로. 진행·아이템·골드(골드 경제는 그대로)는 손대지 않음.
+  // 새 판이 쓴 두 기록에는 dv(대미지 판) = DMG_VER 표시 (2026-12-02): 옛 판 화면(앱이 새 판으로 바뀌기 전)이 판 2 저장에
+  // 옛 숫자로 기록을 다시 쓰면 표시가 없어지므로, 열 때마다 표시 없는 기록만 다시 잼 — 판 1 저장은 둘 다 표시가 없어 예전과 같음
+  var DMG_VER = 2;
+  function migrateV2(s) {
+    if (s.bossResult && s.bossResult.dv !== DMG_VER) s.bossResult = null;
+    var b = s.dungeon && s.dungeon.best && s.dungeon.best.mana;
+    if (b && b.dv !== DMG_VER && econ.bossDps) { var d = econ.bossDps(s); b.dmg = isFinite(d) && d > 0 ? d * 30 : 0; b.dv = DMG_VER; }
+    if (!(s.version >= 2)) s.version = 2;
+    return s;
+  }
   function load(storage) {
     try {
       if (!storage) return null;
       var raw = storage.getItem(KEY); if (!raw) return null;
       var obj = JSON.parse(raw);
       if (!obj || typeof obj !== 'object' || typeof obj.stage !== 'number') return null;
-      return migrateWood(migrateChain(fill(newState(), obj)));
+      return migrateV2(migrateWood(migrateChain(fill(newState(), obj))));
     } catch (e) { return null; }
   }
   // save code: the whole progress as one copy-and-paste text, to move it between phones without a server
@@ -112,5 +125,5 @@
     state.firstBuy[i] = true; state.gems += n;
     return n;
   }
-  return { newState: newState, save: save, load: load, exportCode: exportCode, importCode: importCode, clearSave: clear, offlineReward: offlineReward, addKillDust: addKillDust, dustScale: dustScale, dustSpecial: dustSpecial, buy: buy };
+  return { DMG_VER: DMG_VER, newState: newState, save: save, load: load, exportCode: exportCode, importCode: importCode, clearSave: clear, offlineReward: offlineReward, addKillDust: addKillDust, dustScale: dustScale, dustSpecial: dustSpecial, buy: buy };
 });
