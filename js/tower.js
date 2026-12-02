@@ -17,7 +17,11 @@
   var name = '무한의 탑';
   // hard: each floor's monsters are this much tougher again on top of the place they stand at (piles up floor after floor)
   // runKills: 「던전 한 판」 for gold·룬석; share: how much of one run a first clear pays, by kind of floor
+  // firstSpawn · spawnGap · eliteGap · pause: how a floor runs on the phone (js/main.js) — the first monster comes after
+  // firstSpawn, the next ones every spawnGap (a 정예 every eliteGap), and the next floor starts pause after the last one
+  // falls; the ranking server reads them for the quickest real fight of a floor (minSec)
   var C = { step: 3, span: 310, hard: 1.01270, runKills: 300, blessEvery: 10, bless: 0.01, blessMax: 0.1, blessK: 30, quickMax: 300,
+    firstSpawn: 0.2, spawnGap: 0.22, eliteGap: 0.45, pause: 1.1,
     share: { normal: { gold: 0.3 }, curse: { gold: 0.4 }, elite: { gold: 0.5 }, boss: { gold: 0.5, mana: 0.3 }, big: { gold: 1, mana: 0.6, runeStone: 1 } } };
   // count: monsters on the floor; hp: each one's health in normal tower monsters; sec: the time; quick: how many ordinary
   // hits of the player one may take and still count as an easy floor for 바로 깨기
@@ -98,6 +102,19 @@
     if (floor % C.blessEvery === 0) r.bless = true;
     return r;
   }
+  // the hit 바로 깨기 measures by: the strongest equipped skill's ordinary hit with the average crit (랭킹 서버도 같은 식)
+  function hit(state, st) {
+    var E = dep('economy'), top = 0;
+    st = st || E.stats(state);
+    (state.slots || []).forEach(function (id) {
+      var sk = E.skillById(id); if (!sk) return;
+      var d = E.hitDamage(st, sk, { boss: false, critTier: 0 }) * E.critFactor(st);
+      if (d > top) top = d;
+    });
+    return top;
+  }
+  // the quickest a floor can really go: every monster has come out, and the breath before the next floor
+  function minSec(floor) { var k = kind(floor); return C.firstSpawn + (k.count - 1) * (k.elite ? C.eliteGap : C.spawnGap) + C.pause; }
   // 바로 깨기: floors whose every monster falls to one ordinary hit (a 정예 to two, a boss to eight) are climbed at once
   function easy(floor, hit) { return hit > 0 && unitHp(floor) <= hit * kind(floor).quick; }
   function quickTo(state, hit) {
@@ -114,5 +131,5 @@
   function blessPct(state) { return C.blessMax * (1 - Math.exp(-Math.floor(best(state) / C.blessEvery) / C.blessK)); }
   function towerStats(state) { var b = state && state.tower ? blessPct(state) : 0; return b ? { finalPct: b } : {}; }
   return { name: name, conf: C, kinds: KINDS, data: data, best: best, open: open, place: place, regionOf: regionOf, kind: kind, isBoss: isBoss, monstersOf: monstersOf,
-    mobHp: mobHp, unitHp: unitHp, runs: runs, reward: reward, clear: clear, quickTo: quickTo, quickClimb: quickClimb, blessPct: blessPct, towerStats: towerStats };
+    mobHp: mobHp, unitHp: unitHp, runs: runs, reward: reward, clear: clear, quickTo: quickTo, quickClimb: quickClimb, hit: hit, minSec: minSec, blessPct: blessPct, towerStats: towerStats };
 });

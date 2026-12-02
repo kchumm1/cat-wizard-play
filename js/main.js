@@ -771,15 +771,9 @@
   // One run climbs floor after floor: every monster of a floor beaten in time → the next floor after a short breath;
   // the time running out (or 나가기) ends the run and shows what it brought. Nothing of a run is saved but the record.
   var tower = CW.tower;
-  // the hit 빠른 등반 measures by: the strongest equipped skill's ordinary hit with the average crit
+  // the hit 빠른 등반 measures by (js/tower.js hit: the ranking server works it out the same way)
   function towerHit() {
-    var top = 0;
-    (state.slots || []).forEach(function (id) {
-      var sk = CW.skillById(id); if (!sk) return;
-      var d = CW.hitDamage(st, sk, { boss: false, critTier: 0 }) * CW.critFactor(st);
-      if (d > top) top = d;
-    });
-    return top;
+    return tower.hit(state, st);
   }
   function towerStatus() {
     if (!tower.open(state)) return null;
@@ -803,7 +797,7 @@
     if (key !== d.sceneKey) { d.sceneKey = key; sc.setRegion(key, decor); fx.setRegion(decor); fx.setBright(isBright(decor)); }
     d.R = R; d.k = k; d.mobs = tower.monstersOf(f);
     d.mobs.forEach(needArt);
-    d.goal = k.count; d.kills = 0; d.spawned = 0; d.t = k.sec; d.sp = 0.2;
+    d.goal = k.count; d.kills = 0; d.spawned = 0; d.t = k.sec; d.sp = tower.conf.firstSpawn;
     d.hp = tower.unitHp(f);
     ui.banner(f + '층');   // 형 (2026-11-25): 「정예 · 보스」 같은 말 없이 층수만
   }
@@ -824,15 +818,17 @@
     d.t -= dt;
     if (d.t <= 0) { towerEnd(false); return; }
     d.sp -= dt;
-    if (d.spawned < d.goal && d.sp <= 0) d.sp = spawnTowerMob() ? (d.k.elite ? 0.45 : 0.22) : 0.1;
+    if (d.spawned < d.goal && d.sp <= 0) d.sp = spawnTowerMob() ? (d.k.elite ? tower.conf.eliteGap : tower.conf.spawnGap) : 0.1;
   }
   function addAll(total, r) { ['gold', 'mana', 'runeStone'].forEach(function (k) { if (r[k]) total[k] = (total[k] || 0) + r[k]; }); }
   function towerFloorWon() {
     var d = dun, r = tower.clear(state, d.floor);
+    // 랭킹 (js/rank.js): the floor goes into the queue and is sent in the background (the fight never waits)
+    if (r && G.rank) G.rank.add({ k: 'f', from: d.floor - 1, to: d.floor, ms: Date.now() });
     goalCount('tower', 1);   // 이야기 퀘스트 「무한의 탑 1층」
     if (r) { addAll(d.total, r); if (r.bless) { d.bless++; refreshStats(); ui.toast('탑의 가호 · 모든 피해 +' + Math.round(tower.blessPct(state) * 100) + '%'); } }
     save(); ui.hud();
-    fx.clear(); d.pause = 1.1;   // the floor number goes up when the next floor starts, so the HUD keeps 「N층 · 돌파!」 meanwhile
+    fx.clear(); d.pause = tower.conf.pause;   // the floor number goes up when the next floor starts, so the HUD keeps 「N층 · 돌파!」 meanwhile
   }
   function towerReward(total) {
     var fG = function (v) { return '+' + CW.fmtGold(v); }, fN = function (v) { return '+' + CW.fmt(v); }, rw = [];
@@ -858,6 +854,7 @@
     if (dun || boss || state.bossTry || !tower.open(state)) return null;
     var r = tower.quickClimb(state, towerHit());
     if (!r) return null;
+    if (G.rank) G.rank.add({ k: 'q', from: r.from, to: r.to, ms: Date.now() });
     if (r.bless) refreshStats();
     save(); ui.hud(); snd.play('win');
     return r;
@@ -1548,7 +1545,8 @@
   // 아이디 로그인 (js/login-gate.js): the game opens on the login screen until this browser holds a login with an id
   var loginGate = CW.startLoginGate ? CW.startLoginGate({
     maxTier: CW.FRIEND ? CW.FRIEND_MAX_TIER : null, allowed: CW.playerSyncAllowed(location), store: storage, fetch: root.fetch ? root.fetch.bind(root) : null,
-    reload: function () { location.reload(); }, info: function () { return (navigator.userAgent || '').slice(0, 160); }
+    reload: function () { location.reload(); }, info: function () { return (navigator.userAgent || '').slice(0, 160); },
+    build: CW.FRIEND ? 'friend' : 'owner'   // 랭킹: the server keeps friend-address accounts off the boards
   }) : null;
   G.loginGate = loginGate;
   var playerSync = CW.createPlayerSync ? CW.createPlayerSync({
@@ -1568,6 +1566,18 @@
     setInterval(function () { if (ready && !document.hidden) playerSync.tick(); }, 60000);
     // back on screen: renew a login that is about to run out now, so the send made when the app is put away needn't
     document.addEventListener('visibilitychange', function () { if (ready) { if (document.hidden) playerSync.push('hide'); else playerSync.warm(); } });
+  }
+  // ---------- 랭킹 (2026-12-02, js/rank.js): 형꺼 only, on the real site — tower floors are queued and sent in the
+  // background with this device's login (player-sync); once a minute and when the game comes back
+  var rankSync = CW.createRankSync ? CW.createRankSync({
+    enabled: !CW.FRIEND && CW.playerSyncAllowed(location), store: storage, fetch: root.fetch ? root.fetch.bind(root) : null,
+    sync: playerSync, who: function () { return loginGate ? loginGate.loginId() : ''; }, build: CW.FRIEND ? 'friend' : 'owner'
+  }) : null;
+  G.rank = rankSync;
+  if (rankSync) {
+    setInterval(function () { if (ready && !document.hidden) rankSync.flush(); }, 60000);
+    // also as the app goes away (the save goes up then too — the floors should not be left behind it)
+    document.addEventListener('visibilitychange', function () { if (ready) rankSync.flush(document.hidden ? { keepalive: true } : null); });
   }
   G.playerSync = playerSync;
   // ---------- 서버 점검 (2026-11-24, js/maint.js): 점검 중이면 저장하고 게임을 멈춘 뒤 점검 화면으로 덮음 ----------

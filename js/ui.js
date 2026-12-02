@@ -1921,10 +1921,11 @@
         '</div></details>');
       // each button shows only its own part (2026-11-15: they used to scroll down one long page of all three)
       // 체험판 (js/friend.js): no 패키지 part at all
-      var parts = [['전직', tiers], [CW.FRIEND ? '다이아' : '패키지', packs], ['설정', settings]];
+      // 랭킹 (2026-12-02, js/rank-ui.js): 형꺼 only, between 패키지 and 설정; drawn (and its board asked for) only while open
+      var parts = [['전직', tiers], [CW.FRIEND ? '다이아' : '패키지', packs]].concat(CW.FRIEND || !CW.rankPanel ? [] : [['랭킹', function () { return CW.rankPanel(G); }]]).concat([['설정', settings]]);
       if (moreSub >= parts.length) moreSub = 0;
       var jump = '<div class="jump three" role="tablist">' + parts.map(function (p, i) { return '<button role="tab" aria-selected="' + (i === moreSub) + '" data-jump="' + i + '">' + p[0] + '</button>'; }).join('') + '</div>';
-      return jump + parts[moreSub][1];
+      return jump + (typeof parts[moreSub][1] === 'function' ? parts[moreSub][1]() : parts[moreSub][1]);
     }
     // 패키지 상자 (morePanel): pkInfo is set there each time 더보기 › 패키지 is drawn; pkBuy gives the package (no payment)
     var pkInfo = function () {}, pkHeldAt = -1e9, pkHoldT = null;
@@ -2656,6 +2657,8 @@
       else if (d.dgo) { var r3 = G.dungeon(d.dgo); if (r3 === 'busy') toast('진행 중인 보스전이나 던전을 먼저 마쳐 주세요.'); else if (r3 === 'ticket') toast('오늘 입장권을 모두 사용했어요.'); }
       else if (d.dsw) { var r4 = G.sweep(d.dsw); if (!r4) toast('소탕할 수 없어요. 입장권과 클리어 기록을 확인해 주세요.'); else toast((r4.discovery ? r4.discovery+' · ' : '')+'소탕 완료 · ' + (r4.gold ? '골드 +' + fmtG(r4.gold) : r4.gems ? '다이아 +' + fmt(r4.gems) : r4.runeStone ? '룬석 +' + fmt(r4.runeStone) + (r4.got && r4.got.length ? ' · 룬 ' + r4.got.length + '개' : '') + (r4.overflow ? ' · 가방 초과 보상 룬석 +' + fmt(r4.overflow) : '') : '마력석 +' + fmt(r4.mana))); renderPanel(true); hud(); }
       else if (d.jump !== undefined) { moreSub = +d.jump; tierAnim = moreSub === 0; renderTop(); }
+      else if (d.rkTab) { CW.rankTab(d.rkTab); renderTop(); }
+      else if (d.rkRetry !== undefined) { CW.rankRetry(); renderTop(); }
       else if (d.gsub) { gearSub = d.gsub; selSigil = selRune = null; rnBag = sgBag = false; renderTop(); }
       else if (d.relic) { G.later(G.summonRelics(+d.relic), function (rr) { if (!rr) toast('다이아가 부족해요.'); else { showRelics(rr); renderPanel(true); hud(); } }); }
       else if (d.cbuy) { G.later(G.buyCostume(d.cbuy), function (ok2) { if (ok2) toast('새 코스튬 획득 · ' + CW.costumeById(d.cbuy).name); else toast('다이아가 부족해요.'); renderPanel(true); hud(); }); }

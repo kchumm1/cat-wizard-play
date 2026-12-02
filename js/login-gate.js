@@ -60,6 +60,8 @@
       return a;
     }
     function info() { return o.info ? String(o.info() || '').slice(0, 200) : ''; }
+    // 랭킹 (2026-12-02): which address the game was opened on — the server keeps friend-address accounts off the boards
+    function build() { return o.build === 'owner' || o.build === 'friend' ? o.build : undefined; }
     function save(a) { return put(AUTH_KEY, JSON.stringify(a)) && get(AUTH_KEY) === JSON.stringify(a); }
     // this device: made once, kept through logins and logouts (the saves it sends say "sid=..." so the server knows who wrote them)
     var memSid = '';
@@ -102,7 +104,7 @@
         if (d.err === 'net' || !d.a) return { ok: false, msg: NET };
         if (d.err === 'already') return { ok: true, id: d.a.lid };
         var a = d.a;
-        return req(ACCOUNT, { act: 'register', id: id, pw: pw, info: info() }, { Authorization: 'Bearer ' + a.access }).then(function (r) {
+        return req(ACCOUNT, { act: 'register', id: id, pw: pw, info: info(), build: build() }, { Authorization: 'Bearer ' + a.access }).then(function (r) {
           if (r.ok) {
             if (r.j.now) mark(r.j.now);   // this device's own progress is the newest from here on
             // giving the account its id ends the old login of this device: sign in again with the new password for a fresh one
@@ -129,7 +131,7 @@
       return req(AUTH + '/token?grant_type=password', { email: id + MAIL, password: String(pw) }).then(function (r) {
         var a = r.ok ? rec(r.j, id) : null;
         if (!a) return { ok: false, msg: say(r.code, '') };
-        return req(ACCOUNT, { act: 'enter', info: info() }, { Authorization: 'Bearer ' + a.access }).then(function (e) {
+        return req(ACCOUNT, { act: 'enter', info: info(), build: build() }, { Authorization: 'Bearer ' + a.access }).then(function (e) {
           if (!e.ok) return { ok: false, msg: e.code === 404 ? say(400, '') : say(e.code, e.j.msg) };
           if (o.maxTier && e.j.data && e.j.data.tier > o.maxTier) return { ok: false, msg: '체험판에서는 9차까지의 캐릭터로 로그인할 수 있어요.' };
           var mine = get(SAVE), data = e.j.data && typeof e.j.data === 'object' ? JSON.stringify(e.j.data) : '';
@@ -156,7 +158,7 @@
       if (!loggedIn()) return Promise.resolve({ skip: 'nologin' });
       return current().then(function (a) {
         if (!a) return { skip: 'noauth' };
-        return req(ACCOUNT, { act: 'open', sid: sid(), mark: mark(), info: info() }, { Authorization: 'Bearer ' + a.access }).then(function (r) {
+        return req(ACCOUNT, { act: 'open', sid: sid(), mark: mark(), info: info(), build: build() }, { Authorization: 'Bearer ' + a.access }).then(function (r) {
           if (suspended(r)) return { ok: false, suspended: true };
           if (!r.ok) return { ok: false, code: r.code };
           kicked = false;
@@ -350,7 +352,7 @@
   function startGate(env) {
     env = env || {};
     if (!env.allowed) return null;
-    var g = createGate({ maxTier: env.maxTier, store: env.store, fetch: env.fetch, now: env.now, reload: env.reload, info: env.info,
+    var g = createGate({ maxTier: env.maxTier, store: env.store, fetch: env.fetch, now: env.now, reload: env.reload, info: env.info, build: env.build,
       onSuspended: function () { if (env.doc !== false) kickedScreen({ doc: env.doc, reload: env.reload, suspended: true }); },
       onKicked: function () { if (env.doc !== false) kickedScreen({ doc: env.doc, reload: env.reload }); },
       onAdopt: function () { if (env.doc !== false) busyScreen('다른 기기에서 한 진행을 받아 오는 중이에요…', { doc: env.doc }); } });
