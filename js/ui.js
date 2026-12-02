@@ -1467,7 +1467,7 @@
       var tier = DATA.tiers[s.tier - 1];
       var lastT = CW.FRIEND ? CW.FRIEND_MAX_TIER : DATA.tiers.length; // 체험판 ends at the 9th job
       var next = s.tier < lastT ? CW.tierNeed(s.tier + 1) + ' ' + (s.tier + 1) + '차' : (s.best >= 309 ? '마왕 토벌 완료!' : '최종 목표 10-31 늑대 왕');
-      var nk = G.nickName(); if ($('nick').textContent !== nk) { $('nick').textContent = nk; fitNick(); } if ($('questTxt').textContent !== next) $('questTxt').textContent = next;
+      var nk = G.nickName(); if ($('nick').textContent !== nk) { $('nick').textContent = nk; fitNick(); } if (CW.storyUI) CW.storyUI.line(s); else if ($('questTxt').textContent !== next) $('questTxt').textContent = next;   // 이야기 퀘스트 줄 (js/story-ui.js)
       powerHud(s);
       petBtnHud(s);
       goalsBtnHud(s);

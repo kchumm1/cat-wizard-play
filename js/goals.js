@@ -163,7 +163,7 @@
     return g.owed.length > 0 || goalBoxReady(state) || weekBoxReady(state) || g.list.some(due) || g.week.list.some(due) || achReady(state, friend).length > 0;
   }
   return { weekKey: weekKey, goalsWeek: goalsWeek, weekClaim: weekClaim, weekBoxReady: weekBoxReady, weekOpenBox: weekOpenBox, rewardOf: rewardOf,
-    goalsBox: goalsBox, goalCount: goalCount, goalsToday: goalsToday, goalHave: goalHave, goalText: goalText, goalClaim: goalClaim,
+    goalsBox: goalsBox, goalCount: goalCount, goalGive: give, goalNice: nice, goalsToday: goalsToday, goalHave: goalHave, goalText: goalText, goalClaim: goalClaim,
     goalBoxReady: goalBoxReady, goalOpenBox: goalOpenBox, goalOwedClaim: goalOwedClaim, goalsHasClaim: goalsHasClaim,
     ACHIEVEMENTS: ACHIEVEMENTS, achSteps: achSteps, achValue: achValue, achReward: achReward, achTaken: achTaken, achReady: achReady, achClaim: achClaim, achBonus: achBonus };
 });

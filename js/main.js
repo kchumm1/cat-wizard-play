@@ -230,6 +230,7 @@
     var stage = state.stage, diff = state.diff || 0;
     if (manual === undefined) manual = !!(pendingBossEntry && pendingBossEntry.stage === stage && pendingBossEntry.diff === diff);
     var info = CW.stageInfo(stage), R = CW.regionAt(diff, info.region);
+    if (CW.storyUI && CW.storyOnBossStart) CW.storyUI.push(CW.storyOnBossStart(state, stage, diff));   // 이야기: 지역 보스 첫 도전 (js/story.js)
     if (mins) mins.scatter();
     clearField(false);
     var sb = CW.stageBoss(stage, diff), a = mobArt(sb.art, R.boss.art) || mobArt(R.boss.art);
@@ -388,7 +389,9 @@
     if (CW.idleNote) CW.idleNote({ kill: 1, gold: gold, xp: bx, rune: rstone });
     onLevel(CW.gainXp(state, bx));
     if (sameBossResult(state.bossResult, boss)) state.bossResult = null;
+    var storyStage = state.stage, storyDiff = state.diff || 0, storyFirst = state.best < storyStage;   // 이야기: 처음 깬 지역 보스인지
     var res = CW.onBossResult(state, true);
+    if (CW.storyUI && CW.storyOnBossWin) CW.storyUI.push(CW.storyOnBossWin(state, storyStage, storyDiff, storyFirst, !!CW.FRIEND));
     boss = null;
     // no pop-up for a win: the wizard cheers, and what was won scrolls by quietly in the corner list
     sc.slowmo(0.7, 0.3); snd.play('win'); sc.heroCheer(1.5);
@@ -399,12 +402,10 @@
     if (runeGot.length) gained.more.push({ t: '룬 ' + runeGot.map(function (x) { return DATA.hiGrades[x.grade].name + ' ' + CW.runeById(x.kind).name; }).join('·'), c: '#c9a8ff' });
     if (runeGot.overflow) gained.more.push({ t: '룬 가방이 꽉 차 룬석 +' + CW.fmt(runeGot.overflow), c: '#c9a8ff' });
     gained.t = 1;
-    if (res.tierUp) pendingTier.push({ tier: res.tierUp, at: 1.1 });
-    if (res.final) setTimeout(function () {
-      var nd = res.unlocked !== null && res.unlocked !== undefined ? DATA.difficulties[res.unlocked] : null;
-      ui.modal('<h2>' + CW.regionAt(state.diff, 9).boss.name + ' 토벌 완료</h2><p class="guide-lead">' + CW.diffOf(state).name + ' 난이도를 완료했어요.</p>' + (nd ? '<div class="guide-section"><h3>다음 난이도 해금 · <strong>' + nd.name + '</strong></h3><p>몬스터와 보스가 더 강해지고 등장 수가 늘어요.</p></div>' : '<div class="guide-section"><p>원하는 지역에서 계속 사냥할 수 있어요.</p></div>'),
-        nd ? [{ label: '나중에' }, { label: nd.name + ' 도전', pri: true, fn: function () { G.setDifficulty(res.unlocked); } }] : [{ label: '확인', pri: true }], { variant: 'guide' });
-    }, 1400);
+    // 전직 (2026-12-02 이야기): the new job works at once (skill slot, aura, save); only the celebration waits for the story
+    // (page → 보스 뒤 대사 → 전직 축하 → 토벌 완료 창), see tick()'s calm
+    if (res.tierUp) { doTierEffect(res.tierUp); state.tierShow = res.tierUp; state.tierShowFx = res.tierUp; pendingTier.push({ tier: res.tierUp, at: 1.1 }); }   // tierShow: owed even across a reload
+    if (res.final) pendingFinal = { at: 1.4, res: res };
     castT = Math.max(castT, 0.9); restT = 1.1;
     save();
   }
@@ -470,12 +471,27 @@
     restT = 0.8; save();
     if (!(fight.manual && ui.showBossResult())) ui.banner('도전 시간이 끝났어요');
   }
-  function doTierUp(t) {
-    if (state.tierShow === t) delete state.tierShow;
-    var id = DATA.tiers[t - 1].skill, sk = id && CW.skillById(id);
+  // 전직 (2026-12-02 이야기 퀘스트, spec 6-8): the effects at once — a fight goes on with the new skill even while a story line
+  // waits for a tap — and the celebration later, when the story has shown the page and the 보스 뒤 대사 (tick: calm)
+  function doTierEffect(t) {
+    var id = DATA.tiers[t - 1].skill;
     if (id) CW.autoSlotNew(state, id);
-    sc.setTierAura(t); fx.levelUp(t, [0xffd84a, 0xff6a2b, 0x9fd8ff, 0xbfefff, 0xffe14a, 0xe6e6ff, 0xffd84a, 0xb04bff, 0xffffff][t - 1]);
-    snd.play('tier'); ui.showTierUp(t, sk); ui.slots(); save();
+    sc.setTierAura(t); ui.slots(); save();
+  }
+  var pendingFinal = null, storyOn = false, storyAt = { s: -1, d: -1 };
+  // 이야기 (js/story-ui.js): a celebration owed or on screen (#tierfx is not #modal), or the 토벌 완료 window owed — the next
+  // chapter's card and words wait for them (only the page and the 보스 뒤 대사 come before the celebration)
+  CW.storyHold = function () { return pendingTier.length > 0 || !!pendingFinal || !!document.getElementById('tierfx'); };
+  function showFinal(res) {
+    var nd = res.unlocked !== null && res.unlocked !== undefined ? DATA.difficulties[res.unlocked] : null;
+    ui.modal('<h2>' + CW.regionAt(state.diff, 9).boss.name + ' 토벌 완료</h2><p class="guide-lead">' + CW.diffOf(state).name + ' 난이도를 완료했어요.</p>' + (nd ? '<div class="guide-section"><h3>다음 난이도 해금 · <strong>' + nd.name + '</strong></h3><p>몬스터와 보스가 더 강해지고 등장 수가 늘어요.</p></div>' : '<div class="guide-section"><p>원하는 지역에서 계속 사냥할 수 있어요.</p></div>'),
+      nd ? [{ label: '나중에' }, { label: nd.name + ' 도전', pri: true, fn: function () { G.setDifficulty(res.unlocked); } }] : [{ label: '확인', pri: true }], { variant: 'guide' });
+  }
+  function doTierShow(t) {
+    if (state.tierShow === t) { delete state.tierShow; delete state.tierShowFx; }
+    var id = DATA.tiers[t - 1].skill, sk = id && CW.skillById(id);
+    fx.levelUp(t, [0xffd84a, 0xff6a2b, 0x9fd8ff, 0xbfefff, 0xffe14a, 0xe6e6ff, 0xffd84a, 0xb04bff, 0xffffff][t - 1]);
+    snd.play('tier'); ui.showTierUp(t, sk); save();
   }
   function pickTargets(skill) {
     // nearest first, leaning toward the ones the wizard already faces so it does not keep turning round
@@ -595,7 +611,7 @@
     var def = dunDef(kind); if (!def) return 'none';
     if (dun || boss || state.bossTry) return 'busy';
     if (!CW.useTicket(state, kind, Date.now())) return 'ticket';
-    goalCount('dungeon', 1);
+    goalCount('dungeon', 1); goalCount('dun_' + kind, 1);   // dun_<종류>: 이야기 퀘스트 「룬의 신전 1번」
     clearField(true); restT = 0;
     dun = { kind: kind, t: def.time, kills: 0, dmg: 0, golem: null, sp: 0.3, def: def };
     var R0 = CW.regionAt(state.diff, CW.stageInfo(Math.max(0, state.best)).region);
@@ -813,6 +829,7 @@
   function addAll(total, r) { ['gold', 'mana', 'runeStone'].forEach(function (k) { if (r[k]) total[k] = (total[k] || 0) + r[k]; }); }
   function towerFloorWon() {
     var d = dun, r = tower.clear(state, d.floor);
+    goalCount('tower', 1);   // 이야기 퀘스트 「무한의 탑 1층」
     if (r) { addAll(d.total, r); if (r.bless) { d.bless++; refreshStats(); ui.toast('탑의 가호 · 모든 피해 +' + Math.round(tower.blessPct(state) * 100) + '%'); } }
     save(); ui.hud();
     fx.clear(); d.pause = 1.1;   // the floor number goes up when the next floor starts, so the HUD keeps 「N층 · 돌파!」 meanwhile
@@ -986,7 +1003,7 @@
       cv.width = Math.round(big.width * s); cv.height = Math.round(big.height * s); cv.getContext('2d').drawImage(big, 0, 0, cv.width, cv.height);
       return (thumbs[key] = cv.toDataURL('image/png'));
     },
-    divineUp: function (id) { var ok = CW.divineUp(state, id); if (ok) { refreshStats(); snd.play('click'); save(); } return ok; },
+    divineUp: function (id) { var ok = CW.divineUp(state, id); if (ok) { goalCount('divineUp', 1); refreshStats(); snd.play('click'); save(); } return ok; },
     starUp: function (id) { var ok = CW.starUp(state, id); if (ok) { refreshStats(); snd.play('win'); fx.levelUp(state.tier, 0xffd84a, true); save(); } return ok; },
     switchPreset: function (i) { var ok = CW.switchPreset(state, i); if (ok) { snd.play('click'); save(); } return ok; },
     skillUpAll: function () { var n = CW.skillUpAll(state); if (n) { goalCount('skillUp', n); refreshStats(); snd.play('click'); fx.levelUp(state.tier, 0x9fd8ff, true); save(); } return n; },
@@ -994,7 +1011,7 @@
     equipBest: function () { CW.equipBest(state); refreshStats(); save(); },
     mergeAll: function () { var n = CW.mergeAll(state); if (n) { refreshStats(); snd.play('win'); save(); } return n; },
     equipKey: function (k) { var ok = CW.equip(state, k); if (ok) { refreshStats(); snd.play('click'); save(); } return ok; },
-    levelUp: function (k) { var ok = CW.levelUp(state, k); if (ok) { refreshStats(); snd.play('click'); } return ok; },
+    levelUp: function (k) { var ok = CW.levelUp(state, k); if (ok) { goalCount('gearUp', 1); refreshStats(); snd.play('click'); } return ok; },
     merge: function (k) { var ok = CW.merge(state, k); if (ok) { refreshStats(); snd.play('win'); save(); } return ok; },
     transcend: function (k) { var ok = CW.transcend(state, k); if (ok) { refreshStats(); snd.play('tier'); fx.levelUp(state.tier, 0xffd84a, true); save(); } return ok; },
     brew: function (id) { var ok = CW.brew(state, id, Date.now()); if (ok) { goalCount('potion', 1); refreshStats(); buffKey = CW.buffKey(state); snd.play('win'); save(); } return ok; },
@@ -1023,7 +1040,7 @@
     delMail: function (l) { var ok = CW.mailDel(state, l); if (ok) save(); return ok; },
     delMailAll: function (list) { var n = CW.mailDelAll(state, list); if (n) save(); return n; },
     claimDaily: function () { if (G.wallet) return walletDo('claimDaily', {}, function () { snd.play('win'); }); var n = CW.claimDaily(state, G.dayKey()); if (n) { snd.play('win'); save(); } return n; },
-    runeUp: function (id) { var ok = CW.runeUp(state, id); if (ok) { refreshStats(); snd.play('click'); } return ok; },
+    runeUp: function (id) { var ok = CW.runeUp(state, id); if (ok) { goalCount('runeUp', 1); refreshStats(); snd.play('click'); } return ok; },
     runeSwap: function (oldId, newId) { var ok = CW.runeSwap(state, oldId, newId); if (ok) { refreshStats(); snd.play('click'); save(); } return ok; },
     runeEquipToggle: function (id) { var ok = CW.runeIsWorn(state, id) ? CW.runeUnequip(state, id) : CW.runeEquip(state, id); if (!ok) return 'full'; refreshStats(); snd.play('click'); save(); return 'ok'; },
     runeLock: function (id) { var ok = CW.runeLock(state, id); if (ok) save(); return ok; },
@@ -1069,7 +1086,7 @@
     expeditionChest: function(kind) { if(dun)return null;var msg=CW.expeditions.treasure(state,kind);if(msg)save();return msg; },
     expeditionWear: function() { var j=CW.expeditions.journal(state);if(!j.maps)return;j.wearing=!j.wearing;applyLook(false);save(); },
     dunState: function () { return dun ? { kind: dun.kind, t: dun.t, kills: dun.kills, dmg: dun.dmg, finds:dun.finds, name: dun.library ? '도서관 ' + dun.library.floor + '층' : dun.tower ? dun.floor + '층' : dun.def.name, tower: !!dun.tower, pause: dun.pause || 0, towerKind: dun.tower ? dun.k.id : '', goal: dun.goal, level: dun.kind === 'mana' ? CW.golemLevel(state, dun.dmg) : 0 } : null; },
-    pull: function (n) { if (G.wallet) return walletDo('pull', { n: n }); var items = CW.pull(state, n); if (items) { refreshStats(); save(); } return items; },
+    pull: function (n) { if (G.wallet) return walletDo('pull', { n: n }, function () { goalCount('gacha', n); }); var items = CW.pull(state, n); if (items) { goalCount('gacha', n); refreshStats(); save(); } return items; },
     buy: function (i) { if (CW.FRIEND) return 0; if (G.wallet) return walletDo('buyShop', { i: i }); var g = CW.buy(state, i); save(); return g; },
     goStage: function (i) {
       if (dun) return false;
@@ -1255,9 +1272,18 @@
   function tick(dt) {
     clockT += dt;
     buffT -= dt; if (buffT <= 0) { buffT = 1; var bk = CW.buffKey(state); if (bk !== buffKey) { buffKey = bk; refreshStats(); } }
-    var mEl = $('modal'), calm = !mEl || mEl.hidden;
-    if (begun && calm && state.tierShow && !pendingTier.length) pendingTier.push({ tier: state.tierShow, at: 1.0 });
-    for (var i = pendingTier.length - 1; i >= 0; i--) { if (!calm) break; pendingTier[i].at -= dt; if (pendingTier[i].at <= 0) { doTierUp(pendingTier[i].tier); pendingTier.splice(i, 1); } }
+    // 이야기 (2026-12-02, js/story-ui.js): mounted once the game runs; a new place (stage, difficulty) may start a chapter's story
+    if (begun && CW.storyUI) {
+      if (!storyOn) { storyOn = true; CW.storyUI.mount(G); }
+      if (state.stage !== storyAt.s || (state.diff || 0) !== storyAt.d) { storyAt = { s: state.stage, d: state.diff || 0 }; CW.storyUI.push(CW.storyOnArea(state)); }
+    }
+    // calm: no window up and the story is not telling a page or the words after a boss (the celebration comes after those)
+    var mEl = $('modal'), calm = (!mEl || mEl.hidden) && !document.getElementById('tierfx') && !(CW.storyBusy && CW.storyBusy());
+    if (begun && calm && state.tierShow && !pendingTier.length) pendingTier.push({ tier: state.tierShow, at: 1.0, fx: state.tierShowFx !== state.tierShow });   // a job given on loading: its effects too (not again for one already in effect: a skill taken out stays out)
+    // one celebration at a time, in the order they came (two can wait now that the story goes first)
+    if (calm && pendingTier.length) { pendingTier[0].at -= dt; if (pendingTier[0].at <= 0) { var pt = pendingTier.shift(); if (pt.fx) doTierEffect(pt.tier); doTierShow(pt.tier); } }
+    // 토벌 완료 · 다음 난이도 (10-31): after the celebration
+    if (pendingFinal && calm && !pendingTier.length) { pendingFinal.at -= dt; if (pendingFinal.at <= 0) { var fres = pendingFinal.res; pendingFinal = null; showFinal(fres); } }
     // how many little ones: only in a plain stage fight (not a boss, not a dungeon), fewer on a phone and at lower quality
     if (mins) mins.setWant(dun || boss || state.bossTry ? 0 : CW.minionCap(drawing.minionQuality, CW.PHONE), minionPick);
     if (dun) { dunTick(dt); if (dun && dun.library && dun.library.cards) return; }

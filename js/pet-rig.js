@@ -160,7 +160,7 @@
         sy -= 0.016 * c3; sx += 0.012 * c3; sway = Math.sin(ph) * 0.008 * w;
       } else if (kind === 'fly') {
         flutT -= dt;
-        var fhz = (fast ? 6 : heavy ? 1.5 : 3.2) * (flutT > 0 ? 1.4 : 1), th = t * fhz * Math.PI * 2;
+        var fhz = (R.flapHz || (fast ? 6 : heavy ? 1.5 : 3.2)) * (flutT > 0 ? 1.4 : 1), th = t * fhz * Math.PI * 2;
         lift += wob(t * 0.9, seed) * 0.035 + Math.cos(th) * (heavy ? 0.018 : 0.01);
         roll = clamp(-vx * 0.22, -0.2, 0.2) + wob(t * 0.6, seed + 3) * 0.025;
       } else {
@@ -220,7 +220,8 @@
           a = side * (Math.sin(Math.max(0, p.twT) / 0.32 * Math.PI * 2) * 0.16 * (1 - doze) + driveY * 0.5 + happy * 0.06 - doze * 0.06);
         } else if (p.kind === 'wingL' || p.kind === 'wingR') {
           var wf, wa;
-          if (kind === 'fly') { var th2 = t * (fast ? 6 : heavy ? 1.5 : 3.2) * (flutT > 0 ? 1.4 : 1) * Math.PI * 2; wf = Math.sin(th2 + 0.35 * Math.sin(th2)); wa = (heavy ? 0.26 : fast ? 0.26 : 0.32) + walk * 0.08 + roar * 0.12; }
+          // R.flapHz / R.flapA (2026-12-02, 길잡이 갈피의 책장): a flyer of its own pace; the pets leave them out
+          if (kind === 'fly') { var th2 = t * (R.flapHz || (fast ? 6 : heavy ? 1.5 : 3.2)) * (flutT > 0 ? 1.4 : 1) * Math.PI * 2; wf = Math.sin(th2 + 0.35 * Math.sin(th2)); wa = (R.flapA || (heavy ? 0.26 : fast ? 0.26 : 0.32)) + walk * 0.08 + roar * 0.12 + happy * (R.flapA ? 0.12 : 0); }
           else { wf = heavy ? Math.sin(t * 1.8) : Math.sin(t * 10) + 0.3; wa = (heavy ? 0.035 : 0.03) + walk * (heavy ? 0.1 : 0.16) + happy * 0.16 + roar * 0.3 + airK * 0.2; }
           a = (p.kind === 'wingL' ? 1 : -1) * (wf * wa + roar * (heavy ? 0.28 : 0.08));
         } else if (p.kind === 'fin') a = Math.sin(t * (2.4 + walk * 2.5) + p.ph) * 0.2 * p.s;
