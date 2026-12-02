@@ -157,7 +157,6 @@
     '.sqtabs{display:flex;justify-content:center;gap:8px;margin:0 0 10px}',
     '.sqtabs button{height:34px;min-width:70px;padding:0 14px;border:0;border-radius:999px;font:400 13px var(--display);color:#e8d7ad;background:rgba(22,22,56,.9);box-shadow:0 0 0 1px rgba(226,190,116,.45);-webkit-tap-highlight-color:transparent}',
     '.sqtabs button.on{color:#3a2400;background:linear-gradient(180deg,#fff0bd,#e9b24a);box-shadow:none}',
-    '.sqslot.p2 img{background:radial-gradient(circle,var(--pc) 0,transparent 62%);border-radius:12px}',
     '.sqrow .pr{font-size:12px;color:#d9c79d}',
     '@media (prefers-reduced-motion:reduce){.sqline.ready .sqprog,.sqgot .rays{animation:none}}'
   ].join('\n');
@@ -165,8 +164,13 @@
 
   // ---------- 퀘스트 줄 ----------
   var line = null, lineKey = '', lineT = 0, lineQ = null, claiming = false;
+  // the look goes in with the first line: js/ui.js draws the line before the game starts (behind the nickname window), and an
+  // unstyled line showed the 128px Galpi face and the old 목표 label (2026-12-02)
+  var cssOn = false;
+  function addCss() { if (cssOn) return; var st = el('style'); st.textContent = CSS; doc.head.appendChild(st); cssOn = true; }
   function mountLine() {
     var host = $('quest'); if (!host) return false; if (line && line.isConnected) return true;
+    addCss();
     host.classList.add('sq');
     line = el('div', 'sqline', '<span class="sqprog"></span><span class="sqico"><img src="' + art('galpi-face') + '" alt="" draggable="false"></span>' +
       '<span class="sqtag"></span><span class="sqtxt"><span class="sqt"></span></span>' +
@@ -340,15 +344,13 @@
   }
 
   // ---------- 페이지 되찾기 ----------
-  // 2부 페이지(나무·물·바람·태풍)는 GPT 그림이 아직 없어서 빈 페이지에 그 색 빛
-  var PAGE_GLOW = { wood: '#7fe08a', water: '#7fc8ff', wind: '#dfe6ff', storm: '#a9b8ff' };
-  function pageImg(id) { return art('sq-page-' + (PAGE_GLOW[id] ? 'blank' : id)); }
+  // 2부 페이지(나무·물·바람·태풍)도 GPT 그림 G7 (2026-12-02)
+  function pageImg(id) { return art('sq-page-' + id); }
   function gotPage(id) {
     return new Promise(function (done) {
       var app = $('app'); if (!app || !id) { done(); return; }
       var g = el('div', 'sqgot', '<i class="rays"></i><img src="' + pageImg(id) + '" alt="" draggable="false"><p></p>');
       g.querySelector('p').textContent = (LN().pageName[id] || '') + ' 페이지를 되찾았어요!';
-      if (PAGE_GLOW[id]) g.querySelector('img').style.filter = 'drop-shadow(0 0 22px ' + PAGE_GLOW[id] + ')';
       app.appendChild(g);
       var ar = app.getBoundingClientRect();
       setTimeout(function () { sparks(ar.width / 2, ar.height * 0.44, 22, app); }, 560);
@@ -371,8 +373,7 @@
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function slot(p, cls) {
     if (!p.got) return '<div class="sqslot lock' + (cls || '') + '" aria-label="잠김">' + LOCK + '</div>';
-    var g = PAGE_GLOW[p.id] ? ' style="--pc:' + PAGE_GLOW[p.id] + '"' : '';
-    return '<div class="sqslot' + (cls || '') + '"' + g + '><img src="' + pageImg(p.id) + '" alt="' + esc((LN().pageName[p.id] || '') + ' 페이지') + '" draggable="false"></div>';
+    return '<div class="sqslot' + (cls || '') + '"><img src="' + pageImg(p.id) + '" alt="' + esc((LN().pageName[p.id] || '') + ' 페이지') + '" draggable="false"></div>';
   }
   function unlockedTo(state) { return Math.max(state.diffUnlocked || 0, state.diff || 0); }
   function bookHtml(state) {
@@ -399,7 +400,7 @@
       for (var d = from; d <= to; d++) {
         var b = CW.storyBestOf(state, d), cleared = 0; for (var r = 0; r < 10; r++) if (b >= r * 31 + 30) cleared++;
         var st2 = d > top ? 'lock' : cleared < 10 && d === F.d ? 'cur' : 'done', R0 = CW.regionAt(d, 0);
-        rows += '<div class="sqrow ' + st2 + '" style="animation-delay:' + (0.25 + (d - from) * 0.05) + 's"><i class="th" style="background-image:url(' + art((R0 && R0.bg) || 'bg-flower') + ')"></i><span class="nm">' + esc(CW.DATA.difficulties[d].name + ' · ' + (LN().actName[d] || '')) + '</span>' +
+        rows += '<div class="sqrow ' + st2 + '" style="animation-delay:' + (0.25 + (d - from) * 0.05) + 's"><i class="th" style="background-image:url(' + art(LN().actBg[d] || (R0 && R0.bg) || 'bg-flower') + ')"></i><span class="nm">' + esc(CW.DATA.difficulties[d].name + ' · ' + (LN().actName[d] || '')) + '</span>' +
           (st2 === 'lock' ? '<span class="lk" aria-label="잠김">🔒</span>' : '<span class="pr">' + cleared + '/10</span>') + '<button type="button" data-re="a:' + d + '">▶ 다시 보기</button></div>';
       }
     }
@@ -487,10 +488,10 @@
   }
 
   // ---------- 시작 ----------
-  var cssOn = false, pumpT = 0;
+  var pumpT = 0;
   function mount(g) {
     G = g;
-    if (!cssOn) { var st = el('style'); st.textContent = CSS; doc.head.appendChild(st); cssOn = true; }
+    addCss();
     if (G && G.state) { queue = CW.storyQueueLoad(G.state); push(CW.storyOnArea(G.state)); }
     if (!pumpT) pumpT = setInterval(pump, 400);
     root.addEventListener('resize', function () { placeDlg(); fit(); });
