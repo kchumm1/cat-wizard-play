@@ -3572,6 +3572,12 @@ html.cw-calm #tabs>.tabneb,html.cw-calm #tabs::before,html.cw-calm #tabs::after,
 #hud.nh .nh-nm{display:flex;align-items:baseline;gap:5px;min-width:0;white-space:nowrap;font:700 15px/1 var(--serif);color:var(--crm)}
 #hud.nh #lvTxt{flex:none;font:700 13px/1 var(--serif);color:var(--gdl);-webkit-text-stroke:0;text-shadow:none}
 #hud.nh #nick{min-width:0;max-width:78px;font-size:14px;overflow:hidden;text-overflow:ellipsis;color:var(--crm);-webkit-text-stroke:0;text-shadow:none}
+/* 긴 닉네임 (2026-12-02): 13px 밑으로 줄이지 않고, 넘치면 천천히 끝까지 흘렀다가 돌아옴 (ui.js fitNick) */
+#nick.nkrun{text-overflow:clip;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 3px,#000 calc(100% - 7px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 3px,#000 calc(100% - 7px),transparent)}
+#nick .nkr{display:inline-block;white-space:nowrap;will-change:transform}
+#nick.nkrun .nkr{animation:nkRun var(--nkt,8s) ease-in-out infinite}
+@keyframes nkRun{0%,20%{transform:translateX(0)}48%,68%{transform:translateX(var(--nkd,0))}96%,100%{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){#nick.nkrun .nkr{animation:none}}
 #hud.nh .nh-xp{display:block;height:3px;border-radius:2px;background:rgba(246,226,166,.2);overflow:hidden}
 #hud.nh .nh-xp i{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,var(--gd),var(--gdl));box-shadow:0 0 4px rgba(255,220,130,.8)}
 #hud.nh .nh-wallet{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;align-self:flex-start;margin-top:2px}

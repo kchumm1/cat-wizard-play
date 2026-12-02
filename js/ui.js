@@ -1508,16 +1508,33 @@
     }
     // 2026-11-18 형: 운영자 상단도 내 핸드폰처럼 — a long nickname (귤귤귤귤귤, up to 8 letters) made the Lv box run under the
     // place tag and the stage plate in the middle. The box now ends before the place tag: the name gets smaller (down to
-    // 11px), and only if that is not enough its end becomes …  (measured, so every screen width and orientation fits)
+    // NICK_MIN), and only if that is not enough it slides (measured, so every screen width and orientation fits)
+    // 2026-12-02 형: 긴 닉네임 → 너무 작게는 하지 마, 작게+흘러가기. The name shrinks only down to NICK_MIN px; if it still
+    // does not fit, the box keeps its room and the name slides slowly to its end and back (#nick.nkrun, index.html).
+    // The whole name is also on the 내 정보 card (누르면 열림).
+    var NICK_MIN = 13;
     function fitNick() {
       var nk = $('nick'), tag = $('placeName'); if (!nk || !tag) return;
-      nk.style.fontSize = ''; nk.style.maxWidth = '';
+      var txt = nk.textContent;
+      if (nk.firstElementChild) nk.textContent = txt;   // take the sliding line out before measuring again
+      nk.classList.remove('nkrun'); nk.style.fontSize = ''; nk.style.maxWidth = ''; nk.style.removeProperty('--nkd'); nk.style.removeProperty('--nkt');
       var box = nk.closest('div,button') || nk.parentElement, t = tag.getBoundingClientRect(), b = box.getBoundingClientRect();
-      if (!t.width || !b.width || b.left >= t.left) return;   // hidden, or not side by side (another layout)
-      var over = b.right - (t.left + 6); if (over <= 0) return;   // +6: about where the box ends with a short name (우유) on 형's phone, which looks right
-      var w = nk.getBoundingClientRect().width, want = Math.max(18, w - over), fs = parseFloat(getComputedStyle(nk).fontSize) || 15;
-      nk.style.fontSize = Math.max(11, Math.floor(fs * want / w * 10) / 10) + 'px';
-      if (nk.getBoundingClientRect().width > want + 0.5) nk.style.maxWidth = Math.floor(want) + 'px';
+      if (t.width && b.width && b.left < t.left) {   // side by side with the place tag (other layouts: the CSS max-width alone)
+        var over = b.right - (t.left + 6);   // +6: about where the box ends with a short name (우유) on 형's phone, which looks right
+        if (over > 0) {
+          var w = nk.getBoundingClientRect().width, want = Math.max(18, w - over), fs = parseFloat(getComputedStyle(nk).fontSize) || 15;
+          nk.style.fontSize = Math.max(NICK_MIN, Math.floor(fs * want / w * 10) / 10) + 'px';
+          if (nk.getBoundingClientRect().width > want + 0.5) nk.style.maxWidth = Math.floor(want) + 'px';
+        }
+      }
+      var room = nk.clientWidth, run;
+      if (!room || nk.scrollWidth <= room + 1) return;
+      run = document.createElement('span'); run.className = 'nkr'; run.textContent = txt;
+      nk.textContent = ''; nk.appendChild(run);
+      var d = Math.ceil(run.offsetWidth - room) + 3;   // layout px like clientWidth (a scaled page would shrink the rect)   // +3: the last letter clears the soft edge
+      nk.style.setProperty('--nkd', -d + 'px');
+      nk.style.setProperty('--nkt', (6 + d / 12).toFixed(1) + 's');   // slow: about 12px a second each way, with rests
+      nk.classList.add('nkrun');
     }
     if (typeof root.addEventListener === 'function') root.addEventListener('resize', function () { clearTimeout(fitNick.t); fitNick.t = setTimeout(fitNick, 120); });
     // 바로가기 줄 (2026-11-23, 펫 칸이 들어가 8칸): on a short phone (iPhone SE 667, small Galaxy 640, 568) the column ran into
