@@ -87,6 +87,8 @@
     }
     return bought;
   }
+  // 열린 스킬이 모두 최대 레벨 (2026-12-02 공개 전 점검: 일괄 강화가 「골드가 부족해요」라고 했음)
+  function skillsAllMax(state) { return unlockedSkills(state.tier).every(function (s) { return skillLevel(state, s.id) >= B.skillMaxLv; }); }
   // three saved slot layouts; switching keeps the current layout in the preset it came from
   function switchPreset(state, i) {
     if (!(i >= 0 && i < 3)) return false;
@@ -115,5 +117,5 @@
   }
   // the skill menu says who a skill hits (2026-11-15)
   function skillTargetText(n) { return n >= 99 ? '전체 공격' : n <= 1 ? '단일 공격' : '여러 마리 공격'; }
-  return { skillOwnedStats: skillOwnedStats, skillTargetText: skillTargetText, skillUpAll: skillUpAll, switchPreset: switchPreset, unequipSkill: unequipSkill, placeSkill: placeSkill, autoFillSkills: autoFillSkills, autoFillWeak: autoFillWeak, skillScore: skillScore, skillLevel: skillLevel, skillUpCost: skillUpCost, trySkillUp: trySkillUp, rotation: rotation, castTime: castTime, unlockedSkills: unlockedSkills, equipSkill: equipSkill, autoSlotNew: autoSlotNew, skillById: byId };
+  return { skillsAllMax: skillsAllMax, skillOwnedStats: skillOwnedStats, skillTargetText: skillTargetText, skillUpAll: skillUpAll, switchPreset: switchPreset, unequipSkill: unequipSkill, placeSkill: placeSkill, autoFillSkills: autoFillSkills, autoFillWeak: autoFillWeak, skillScore: skillScore, skillLevel: skillLevel, skillUpCost: skillUpCost, trySkillUp: trySkillUp, rotation: rotation, castTime: castTime, unlockedSkills: unlockedSkills, equipSkill: equipSkill, autoSlotNew: autoSlotNew, skillById: byId };
 });

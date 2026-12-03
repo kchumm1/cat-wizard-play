@@ -15,13 +15,19 @@
   function potionPower(state, id) { var p = potionById(id); return p ? p.val * (1 + alchLevel(state) * C.effPerLv) : 0; }
   function potionCost(state) { return Math.max(100, econ().goldPerSecond(state) * C.costSec); }
   function buffLeft(state, id, now) { var u = (state.alch && state.alch.until && state.alch.until[id]) || 0; return Math.max(0, (u - (now || Date.now())) / 1000); }
+  // 끓여도 더해질 시간이 없음 (쌓는 한도까지 차 있음, 우편·패키지로 그보다 길 수도 있음)
+  function brewRoom(state, id, now) { var dur = potionMinutes(state) * 60000, u = (state.alch && state.alch.until && state.alch.until[id]) || 0; return now + dur * C.stackCap - Math.max(now, u); }
+  // 「가득」 (2026-12-02 공개 전 점검): 시간이 차 있고 연금술 레벨도 끝이면 끓여 봐야 골드만 씀 — 버튼을 끔. 한 번 끓일 시간의
+  // 10%보다 적게 빈 것도 가득 (몇 초 더하려고 값을 다 받지 않게)
+  function brewFull(state, id, now) { return alchemyOpen(state) && brewRoom(state, id, now || Date.now()) < potionMinutes(state) * 60000 * 0.1 && alchLevel(state) >= C.capLv; }
   function brew(state, id, now) {
     now = now || Date.now();
-    if (!potionById(id) || !alchemyOpen(state)) return false;
+    if (!potionById(id) || !alchemyOpen(state) || brewFull(state, id, now)) return false;
     var c = potionCost(state); if (!(state.gold >= c)) return false;
-    var a = box(state), dur = potionMinutes(state) * 60000, start = Math.max(now, a.until[id] || 0);
+    var a = box(state), dur = potionMinutes(state) * 60000, old = a.until[id] || 0, start = Math.max(now, old);
     state.gold = Math.max(0, state.gold - c);
-    a.until[id] = Math.min(start + dur, now + dur * C.stackCap); a.brews++;
+    // 이미 쌓는 한도보다 긴 시간(우편·패키지 물약)은 깎지 않음 (2026-12-02 공개 전 점검: 600분 → 52분이 됐었음)
+    a.until[id] = Math.max(old, Math.min(start + dur, now + dur * C.stackCap)); a.brews++;
     return true;
   }
   // a short text of the potions that are running, so the game knows when to refresh its numbers
@@ -33,5 +39,5 @@
     return b;
   }
   return { potionById: potionById, alchemyOpen: alchemyOpen, alchLevel: alchLevel, potionMinutes: potionMinutes, potionPower: potionPower, potionCost: potionCost,
-    buffLeft: buffLeft, brew: brew, buffKey: buffKey, alchemyStats: alchemyStats };
+    buffLeft: buffLeft, brew: brew, brewFull: brewFull, buffKey: buffKey, alchemyStats: alchemyStats };
 });

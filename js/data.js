@@ -119,25 +119,26 @@
       // 10차 나무 (2026-11-16): the phoenix skills' places with their numbers (rootSpikes ← 불사조 날개, leafBlades ← 불꽃
       // 깃털비, flytrap ← 재탄생의 불꽃 (덩굴 조이기 until the user turned it down twice), worldTree ← 불사조 강림; old saves move over in js/state.js). Real 3D: shapes made
       // in Blender (js/mesh-wood.js), the scenes in js/fx-wood.js (docs/superpowers/specs/2026-11-16-tier10-wood-scenes.md)
-      { id: 'rootSpikes', name: '뿌리 가시', tier: 10, el: 'wood', dur: 0.9, mult: 27, targets: 99, shape: 'rootSpikes', status: null, color: 0x7a5230, how: '땅속을 기어간 뿌리가 몬스터마다 가시로 솟아요' },
-      { id: 'flytrap', name: '수호목의 흰 울림', tier: 10, el: 'wood', dur: 0.95, mult: 57, targets: 1, splash: 0.3, shape: 'flytrap', status: null, color: 0xe6efcf, how: '수호 순록이 나무 앞에 서서 흰 반원 충격파를 한 번 쏴요' },
-      { id: 'leafBlades', name: '나뭇잎 칼날 폭풍', tier: 10, el: 'wood', dur: 0.95, mult: 26, targets: 99, shape: 'leafBlades', status: null, color: 0x3fa83a, how: '칼날 같은 잎이 소용돌이치다 쏟아져 베어요' },
-      { id: 'worldTree', name: '세계수 열매 폭탄', tier: 10, el: 'wood', dur: 1.0, mult: 30, targets: 99, shape: 'worldTree', status: null, color: 0x6fbf3a, how: '세계수가 솟아 금빛 열매를 떨어뜨려요' },
+      // 10·11·12차 스킬 배율 ×1.39·×1.45·×1.55 (2026-12-03 공개 전 점검, 형: 「10~12차 스킬 세게」): 9차(모든 원소, 어디서나 약점)가 다 키운 10·11차보다 셌음 — 형 저장 지역 평균 9차를 1로 10차 1.15·11차 1.39·12차 1.65
+      { id: 'rootSpikes', name: '뿌리 가시', tier: 10, el: 'wood', dur: 0.9, mult: 37.5, targets: 99, shape: 'rootSpikes', status: null, color: 0x7a5230, how: '땅속을 기어간 뿌리가 몬스터마다 가시로 솟아요' },
+      { id: 'flytrap', name: '수호목의 흰 울림', tier: 10, el: 'wood', dur: 0.95, mult: 79.2, targets: 1, splash: 0.3, shape: 'flytrap', status: null, color: 0xe6efcf, how: '수호 순록이 나무 앞에 서서 흰 반원 충격파를 한 번 쏴요' },
+      { id: 'leafBlades', name: '나뭇잎 칼날 폭풍', tier: 10, el: 'wood', dur: 0.95, mult: 36.1, targets: 99, shape: 'leafBlades', status: null, color: 0x3fa83a, how: '칼날 같은 잎이 소용돌이치다 쏟아져 베어요' },
+      { id: 'worldTree', name: '세계수 열매 폭탄', tier: 10, el: 'wood', dur: 1.0, mult: 41.7, targets: 99, shape: 'worldTree', status: null, color: 0x6fbf3a, how: '세계수가 솟아 금빛 열매를 떨어뜨려요' },
 
       // 11차 물 (2026-11-17): about 1.09× the wood numbers; real 3D like the wood — shapes from Blender (js/mesh-water.js),
       // the scenes in js/fx-water.js. Deep sea blue with a heavy outline, never pale ice
-      { id: 'tidalWave', name: '대해일', tier: 11, el: 'water', dur: 0.9, mult: 31, targets: 99, shape: 'tidalWave', status: null, color: 0x2f7fe0, how: '거대한 파도가 덮쳐 부서져요' },
-      { id: 'bubblePrison', name: '물방울 감옥', tier: 11, el: 'water', dur: 0.95, mult: 66, targets: 1, splash: 0.3, shape: 'bubblePrison', status: null, color: 0x3fb0e8, how: '물방울에 가둬 조인 뒤 펑 터뜨려요' },
-      { id: 'waterBurst', name: '물폭발', tier: 11, el: 'water', dur: 0.95, mult: 30, targets: 99, shape: 'waterBurst', status: null, color: 0x2fb8d8, how: '몬스터마다 발밑에서 물기둥이 솟구쳐 터져요' },
-      { id: 'skyFalls', name: '하늘 폭포', tier: 11, el: 'water', dur: 1.0, mult: 35, targets: 99, shape: 'skyFalls', status: null, color: 0x1f6fd6, how: '하늘에서 폭포가 쏟아져 물벽이 퍼져요' },
+      { id: 'tidalWave', name: '대해일', tier: 11, el: 'water', dur: 0.9, mult: 44.9, targets: 99, shape: 'tidalWave', status: null, color: 0x2f7fe0, how: '거대한 파도가 덮쳐 부서져요' },
+      { id: 'bubblePrison', name: '물방울 감옥', tier: 11, el: 'water', dur: 0.95, mult: 95.7, targets: 1, splash: 0.3, shape: 'bubblePrison', status: null, color: 0x3fb0e8, how: '물방울에 가둬 조인 뒤 펑 터뜨려요' },
+      { id: 'waterBurst', name: '물폭발', tier: 11, el: 'water', dur: 0.95, mult: 43.5, targets: 99, shape: 'waterBurst', status: null, color: 0x2fb8d8, how: '몬스터마다 발밑에서 물기둥이 솟구쳐 터져요' },
+      { id: 'skyFalls', name: '하늘 폭포', tier: 11, el: 'water', dur: 1.0, mult: 50.8, targets: 99, shape: 'skyFalls', status: null, color: 0x1f6fd6, how: '하늘에서 폭포가 쏟아져 물벽이 퍼져요' },
 
       // 12차 바람 (2026-11-25): about 1.09× the water numbers; light ribbons and particles, sharp, fast and see-through
       // mint wind with a deep teal edge — no tornado, storm cloud, rain or lightning (those are the 13th, the typhoon's).
       // The scenes in js/fx-wind.js (docs/superpowers/specs/2026-11-25-tier12-wind-design.md)
-      { id: 'galeSlash', name: '칼바람 일섬', tier: 12, el: 'wind', dur: 0.9, mult: 34, targets: 99, shape: 'galeSlash', status: null, color: 0xc8d8ff, how: '바람결이 지나간 뒤 한꺼번에 베여요' },
-      { id: 'sonicArrow', name: '소닉붐 화살', tier: 12, el: 'wind', dur: 0.9, mult: 72, targets: 1, splash: 0.3, shape: 'sonicArrow', status: null, color: 0xeef2ff, how: '바람 화살이 소닉붐을 남기며 꿰뚫어요' },
-      { id: 'downdraft', name: '짓누르는 바람', tier: 12, el: 'wind', dur: 0.95, mult: 33, targets: 99, shape: 'downdraft', status: null, color: 0xa9c0ff, how: '위에서 바람이 쿵 내려찍어 납작하게 눌러요' },
-      { id: 'airBomb', name: '응축공기폭탄', tier: 12, el: 'wind', dur: 1.0, mult: 38, targets: 99, shape: 'airBomb', status: null, color: 0xb4c8ff, how: '바람 발바닥을 응축해 쏘면 발바닥 모양으로 터져요' }
+      { id: 'galeSlash', name: '칼바람 일섬', tier: 12, el: 'wind', dur: 0.9, mult: 52.7, targets: 99, shape: 'galeSlash', status: null, color: 0xc8d8ff, how: '바람결이 지나간 뒤 한꺼번에 베여요' },
+      { id: 'sonicArrow', name: '소닉붐 화살', tier: 12, el: 'wind', dur: 0.9, mult: 111.6, targets: 1, splash: 0.3, shape: 'sonicArrow', status: null, color: 0xeef2ff, how: '바람 화살이 소닉붐을 남기며 꿰뚫어요' },
+      { id: 'downdraft', name: '짓누르는 바람', tier: 12, el: 'wind', dur: 0.95, mult: 51.2, targets: 99, shape: 'downdraft', status: null, color: 0xa9c0ff, how: '위에서 바람이 쿵 내려찍어 납작하게 눌러요' },
+      { id: 'airBomb', name: '응축공기폭탄', tier: 12, el: 'wind', dur: 1.0, mult: 58.9, targets: 99, shape: 'airBomb', status: null, color: 0xb4c8ff, how: '바람 발바닥을 응축해 쏘면 발바닥 모양으로 터져요' }
     ],
     // relics: each copy raises the level; per = bonus per level (fractions, 0.05 = +5%)
     relics: [
@@ -398,7 +399,7 @@
     runeConf: { unlockTier: 3, costBase: 3, costGrowth: 1.045, lvPerGrade: 20, gradeStep: 0.25, gradeCostBase: 150, gradeCostGrowth: 2.4,
       resEvery: 10, resFinal: 0.00105, bossStone: 1, regionStone: 6, dungeonPerKill: 0.6,
       // rune items (2026-11-14): seven slots, a bag, drops, summons; three of a kind and grade fuse into the next grade
-      slots: 7, awakenSlots: 2, cap: 300, critPer: { rate: 0.00025, dmg: 0.0005 }, dropRate: 0.25, regionDrops: 1, dungeonPerRune: 20,
+      slots: 7, awakenSlots: 2, cap: 300, reserveMax: 100, critPer: { rate: 0.00025, dmg: 0.0005 }, dropRate: 0.25, regionDrops: 1, dungeonPerRune: 20,
       summon: { 5: 200, 10: 380 }, summonTable: [40, 32, 18, 7, 2.4, 0.5, 0.1, 0, 0, 0, 0],
       dropTable: [[70, 25, 5, 0, 0, 0, 0, 0, 0, 0, 0], [50, 32, 14, 4, 0, 0, 0, 0, 0, 0, 0], [35, 33, 20, 9, 3, 0, 0, 0, 0, 0, 0], [25, 30, 25, 13, 6, 1, 0, 0, 0, 0, 0]],
       dismantleBase: [10, 24, 58, 138, 332, 796, 1911, 4586, 11007, 26417, 63400] },
@@ -420,7 +421,7 @@
       { stat: 'genesisRate', crit: 10, kind: 'rate', awaken: true, icon: '🌅' }, { stat: 'genesisDmg', crit: 10, kind: 'dmg', awaken: true, icon: '🌞' }
     ],
     // critRate/critDmg: an awakened option = base × (1 + step × grade) × (0.85 + 0.15 × quality); awakenSlots: its own slots
-    sigilConf: { unlockTier: 5, cap: 300, awakenSlots: 2, critRate: { base: 0.015, step: 0.25 }, critDmg: { base: 0.025, step: 0.6 }, slotsBase: 4, slotsPer: 10, slotsMax: 20, lvCostBase: 20, lvCostGrowth: 1.09, lvFinal: 0.00014, lvMax: 300,
+    sigilConf: { unlockTier: 5, cap: 300, reserveMax: 100, awakenSlots: 2, critRate: { base: 0.015, step: 0.25 }, critDmg: { base: 0.025, step: 0.6 }, slotsBase: 4, slotsPer: 10, slotsMax: 20, lvCostBase: 20, lvCostGrowth: 1.09, lvFinal: 0.00014, lvMax: 300,
       dropRate: 0.3, regionDrops: 1, summon: { 5: 200, 10: 380 },
       // 신성석 from bosses (2026-11-17, the user: 보스한테 룬석 + 신성석도 — 강화할 때 필요): as rune stones, +25 % a region × the
       // difficulty's gemMul; twice the rune stones (more pushed the 일반 final boss too early, tests/balance)
@@ -473,9 +474,9 @@
       atk: { name: '공격력', costBase: 10, costGrowth: 1.12, max: null },
       speed: { name: '공격 속도', costBase: 50, costGrowth: 1.16, max: 100 },
       crit: { name: '치명타 확률', costBase: 40, costGrowth: 1.14, max: 140 },
-      critDmg: { name: '치명타 피해', costBase: 60, costGrowth: 1.1, max: null },
+      critDmg: { name: '치명타 피해', costBase: 60, costGrowth: 1.1, max: 4500, noOver: true },   // 최대 (2026-12-03, 형: 「최대 레벨 두기」): 효과가 95% 찬 곳 — 그 뒤로는 한 번에 +0.007% 밑이었음
       gold: { name: '골드 획득', costBase: 30, costGrowth: 1.1, max: null },
-      mastery: { name: '마법 숙련', costBase: 200, costGrowth: 1.12, max: null },
+      mastery: { name: '마법 숙련', costBase: 200, costGrowth: 1.12, max: 2400, noOver: true },   // 최대 (2026-12-03, 형): 효과 95% (1 - e^-3)
       // 크리티컬 (2026-11-17): 확률은 기본 100% — 올린 만큼은 100% 를 넘어 크리티컬 피해로 (critConf.overPer), 피해 ×1 + 레벨당 0.003 (최대 ×1.9)
       criticalCrit: { name: '크리티컬 확률', costBase: 2e7, costGrowth: 1.14, max: 100, tier: 2 },
       criticalDmg: { name: '크리티컬 피해', costBase: 1e7, costGrowth: 1.1, max: 300, tier: 2, per: 0.003 },   // 밸런스 시뮬 (tools/sim.cjs, 시드 6개): 원래보다 약 5% 빠름
@@ -583,13 +584,15 @@
       // on a harder difficulty a monster gives at most 1/goldCapKills of the next attack level (economy.js stageGold);
       // 400 until 2026-11-15 (the user: 골드 버는 게 너무 약하다 — with four at a time and killPay that was ~2000 kills a level)
       goldCapKills: 200,
+      // 상한에 걸려도 골드 배율이 log 로 조금 (2026-12-02, 형: 「조금 빨라지게」): × (1 + 0.1 × log10 배율), 배율 ×5,521 → ×1.37
+      goldCapBonus: 0.1,
       // a plain monster pays this share of its gold and experience (user 2026-11-15: too much came in) — not bosses, not dungeons
       killPay: 0.8,
       bossGemsBase: 10, bossGemsPerRegion: 6, regionBossGems: 25, firstClearMul: 2,
       // 체력 다시 맞추기 (2026-11-17 대미지 계산식 정비, tools/hp-rescale.cjs): [진행 위치(난이도×310+스테이지), log10 배율]
       fieldOfBoss: 5000, fieldMin: 30, bossOverField: 5,   // bossOverField: 보스는 그 자리 필드 몬스터의 5배 이상   // 보이고 싸우는 몬스터 = 지역 보스 체력의 1/5000 쯤 (평균 플레이어가 한 방에 잡음) (economy.fieldHp, 2026-12-02)
       wallFix: [1.5,0.145,-0.356,0.018,0.906,1.11,1.038,-0.285,0.457,-0.34],   // 벽 고르게 (tools/wall-even.cjs): 일반 지역 보스 체력 log10 조정
-      hpRescale: [[0,0],[30,-2.416],[61,-5.579],[92,-8.959],[123,-11.576],[154,-14.658],[185,-16.371],[216,-19.232],[247,-21.084],[278,-23.067],[309,-24.504],[340,-18.024],[371,-22.387],[402,-25.965],[433,-28.026],[464,-30.344],[495,-32.715],[526,-34.718],[557,-37.073],[588,-38.705],[619,-40.388],[650,-32.611],[681,-37.824],[712,-41.756],[743,-43.782],[774,-46.024],[805,-48.42],[836,-50.325],[867,-52.751],[898,-54.434],[929,-56.07],[960,-48.134],[991,-53.498],[1022,-57.266],[1053,-59.276],[1084,-61.552],[1115,-63.906],[1146,-65.992],[1177,-68.412],[1208,-70.147],[1239,-71.838],[1270,-63.849],[1301,-69.389],[1332,-73.205],[1363,-75.268],[1394,-77.597],[1425,-80.002],[1456,-82.148],[1487,-84.626],[1518,-86.361],[1549,-88.051],[1580,-80.062],[1611,-85.604],[1642,-89.419],[1673,-91.481],[1704,-93.811],[1735,-96.216],[1766,-98.362],[1797,-100.839],[1828,-102.575],[1859,-104.265],[1890,-96.277],[1921,-101.817],[1952,-105.633],[1983,-107.695],[2014,-110.024],[2045,-112.43],[2076,-114.576],[2107,-117.053],[2138,-118.788],[2169,-120.479],[2200,-112.491],[2231,-118.031],[2262,-121.846],[2293,-123.909],[2324,-126.238],[2355,-128.644],[2386,-130.789],[2417,-133.267],[2448,-135.002],[2479,-136.692],[2510,-128.704],[2541,-134.245],[2572,-138.06],[2603,-140.122],[2634,-142.452],[2665,-144.858],[2696,-147.003],[2727,-149.48],[2758,-151.216],[2789,-152.906],[2820,-144.918],[2851,-150.458],[2882,-154.274],[2913,-156.336],[2944,-158.665],[2975,-161.071],[3006,-163.217],[3037,-165.694],[3068,-167.429],[3099,-169.12]],
+      hpRescale: [[0,0],[30,-2.416],[61,-5.579],[92,-8.959],[123,-11.576],[154,-14.658],[185,-16.371],[216,-19.232],[247,-21.084],[278,-23.067],[309,-24.504],[340,-18.024],[371,-22.387],[402,-25.965],[433,-28.026],[464,-30.344],[495,-32.715],[526,-34.718],[557,-37.073],[588,-38.705],[619,-40.388],[650,-32.611],[681,-37.824],[712,-41.756],[743,-43.782],[774,-46.024],[805,-48.377],[836,-50.282],[867,-52.685],[898,-54.4],[929,-56.008],[960,-48.134],[991,-53.498],[1022,-57.266],[1053,-59.276],[1084,-61.552],[1115,-63.906],[1146,-65.992],[1177,-68.412],[1208,-70.147],[1239,-71.838],[1270,-63.849],[1301,-69.389],[1332,-73.205],[1363,-75.268],[1394,-77.597],[1425,-80.002],[1456,-82.148],[1487,-84.626],[1518,-86.361],[1549,-88.051],[1580,-80.062],[1611,-85.604],[1642,-89.419],[1673,-91.481],[1704,-93.811],[1735,-96.216],[1766,-98.362],[1797,-100.839],[1828,-102.575],[1859,-104.265],[1890,-96.277],[1921,-101.817],[1952,-105.633],[1983,-107.695],[2014,-110.024],[2045,-112.43],[2076,-114.576],[2107,-117.053],[2138,-118.788],[2169,-120.479],[2200,-112.491],[2231,-118.031],[2262,-121.846],[2293,-123.909],[2324,-126.238],[2355,-128.644],[2386,-130.789],[2417,-133.267],[2448,-135.002],[2479,-136.692],[2510,-128.704],[2541,-134.245],[2572,-138.06],[2603,-140.122],[2634,-142.452],[2665,-144.858],[2696,-147.003],[2727,-149.48],[2758,-151.216],[2789,-152.906],[2820,-144.918],[2851,-150.458],[2882,-154.274],[2913,-156.336],[2944,-158.665],[2975,-161.071],[3006,-163.217],[3037,-165.694],[3068,-167.429],[3099,-169.12]],
       // 성장 예산표 (2026-12-02, 형: 대미지가 말도 안 되게 세다): 10 × (1 + 0.012·Lv) × 1.0008^Lv — Lv.1 +1.3% … Lv.1613 +0.14%,
       // Lv.1613 10^1.87 (예전 1.035^Lv 10^25). 골드 값(upgrades.atk costGrowth)은 그대로
       atkBase: 10, atkPerLevel: 0.012, atkCompound: 1.0008,

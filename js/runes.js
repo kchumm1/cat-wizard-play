@@ -44,7 +44,12 @@
     var b = runeBag(state); if ((!reserve && b.items.length >= C.cap) || !runeById(kind)) return null;
     var it = { id: 'u' + (++b.seq), kind: kind, grade: Math.max(0, Math.min(TOP, grade || 0)), lv: 0, lock: false };
     if (b.items.length < C.cap) b.items.push(it);
-    else (b.fieldReserve || (b.fieldReserve = [])).push(it);
+    else if (!b.fieldReserve || b.fieldReserve.length < C.reserveMax) (b.fieldReserve || (b.fieldReserve = [])).push(it);
+    else {   // 대기 칸도 가득 (2026-12-02 공개 전 점검: 끝없이 쌓여 저장이 커졌음) → 분해한 값으로 바로
+      state.runeStone = (state.runeStone || 0) + runeDismantleValue(it);
+      var sh = shardsOf(it); if (sh) state.awakenShard = (state.awakenShard || 0) + sh;
+      it.melted = true;
+    }
     return it;
   }
   // 한 종류에 하나 (2026-11-18, 형: 같은 종류 룬을 끼고 있으면 등급·레벨이 달라도 같은 종류는 아예 못 끼게): the rune of that

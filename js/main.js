@@ -23,7 +23,9 @@
     // a celebration still owed for a job past the 9th (the full game's save on the same phone) never plays here (2026-11-26)
     if (s.tierShow > CW.FRIEND_MAX_TIER) delete s.tierShow;
     var ok = function (id) { var k = id && CW.skillById(id); return !!(k && k.tier <= CW.FRIEND_MAX_TIER); };
-    var spare = DATA.skills.filter(function (k) { return k.tier <= s.tier; }).map(function (k) { return k.id; });
+    // 빈자리는 센 스킬부터 (강화 레벨 → 차수 순): 예전엔 목록 앞의 1차 스킬로 채워져 9차 +50 스킬을 두고 1차가 끼었음 (2026-12-03)
+    var lvOf = function (k) { return (s.skillLv && s.skillLv[k.id]) || 0; };
+    var spare = DATA.skills.filter(function (k) { return k.tier <= s.tier; }).sort(function (a, b) { return lvOf(b) - lvOf(a) || b.tier - a.tier; }).map(function (k) { return k.id; });
     var fix = function (arr) { if (!Array.isArray(arr)) return arr; var out = arr.map(function (id) { return id === null || ok(id) ? id : null; }); out.forEach(function (id, i) { if (id === null && arr[i] !== null) { var f = spare.filter(function (x) { return out.indexOf(x) < 0; })[0]; out[i] = f || null; } }); return out; };
     s.slots = fix(s.slots); if (Array.isArray(s.presets)) s.presets = s.presets.map(function (p) { return Array.isArray(p) ? fix(p) : p; });
     return s;
@@ -980,7 +982,8 @@
       if (c.t >= 1) { c.t = 1; c.el.style.opacity = 0; coinShown(c, false); arrived = true; return; }
       var k = c.t, e = k * k, a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, cc = e * e;
       var x = a * c.x0 + b * c.cx + cc * c.x1, y = a * c.y0 + b * c.cy + cc * c.y1;
-      coinShown(c, true); c.el.style.opacity = 1; c.el.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + (1.2 - k * 0.4) + ')';
+      // 끝 20%에서 흐려지며 작아짐 — 맨 위 골드·다이아 숫자를 오래 가리지 않게 (2026-12-03 공개 전 점검)
+      coinShown(c, true); c.el.style.opacity = k > 0.8 ? Math.max(0, (1 - k) / 0.2).toFixed(2) : 1; c.el.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + (1.2 - k * 0.6) + ')';
     });
     if (arrived) pulseGold();
   }
@@ -1485,7 +1488,7 @@
     if (r.seconds < 60) { then(); return; }
     state.gold += r.gold; state.gems += r.gems; state.runeDust = (state.runeDust || 0) + (r.runeDust || 0); state.sigilDust = (state.sigilDust || 0) + (r.sigilDust || 0); CW.setGoldScale(CW.capGold(state)); var lv = CW.gainXp(state, r.xp || 0); r.levels = lv.levels; if (lv.levels) refreshStats(); save();
     if (fromHidden) ui.showOffline(r, then);
-    else { ui.toast('쉬는 동안 골드 ' + CW.fmt(r.gold) + '를 모았어요'); then(); }
+    else { ui.toast('쉬는 동안 골드 ' + CW.fmtGold(r.gold) + '를 모았어요'); then(); }   // 골드 칸과 같은 단위로 (2026-12-02: 「352.3C」로 보였음)
   }
   // 접속하면 뜨는 창 (형 2026-11-23): 업데이트 화면(모험 시작) → 7일 다이아(받을 날만) → 오픈 기념 출석(오늘 안 받았으면) →
   // 오픈 기념 패스(하루 한 번). 앞 창을 닫아야 다음 창. 한 번 켤 때 한 번만.

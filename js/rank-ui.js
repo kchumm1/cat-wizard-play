@@ -103,7 +103,8 @@
       '.rkgap{text-align:center;opacity:.55;line-height:1;margin:4px 0}' +
       '.rknote{padding:10px 12px;border-radius:14px;background:rgba(14,18,48,.5);color:#f3f4ff;font-size:13px;line-height:1.55;margin:8px 0}.rknote b{color:#ffe08a}' +
       '.rksmall{font-size:12px;margin:6px 2px 0;color:rgba(255,255,255,.75);text-shadow:0 1px 2px rgba(0,0,0,.35)}' +
-      '.rkstate{padding:22px 12px;text-align:center;font-size:14px;line-height:1.6}.rkstate .btn{margin-top:10px;min-height:44px;padding:0 22px}' +
+      // 밝은 칸에 진한 글씨 — 어두운 성운 바탕 위에서도 읽히게 (2026-12-03 공개 전 점검: 글자가 배경에 묻혀 빈 화면처럼 보였음)
+      '.rkstate{padding:18px 14px;margin:12px 4px;text-align:center;font-size:14px;line-height:1.6;color:#30364d;background:rgba(255,255,255,.9);border-radius:16px;box-shadow:0 4px 14px rgba(20,16,60,.18)}.rkstate .btn{margin-top:10px;min-height:44px;padding:0 22px}' +
       '.rkrw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}' +
       '.rkrw span{display:flex;align-items:center;gap:5px;padding:9px 10px;border-radius:12px;background:rgba(14,18,48,.5);color:#fff;font-weight:800;font-variant-numeric:tabular-nums}' +
       '.rkrw em{font-style:normal;font-weight:700;color:#dfe3ff;margin-right:auto;white-space:nowrap}';

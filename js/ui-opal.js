@@ -640,6 +640,9 @@
     '#sheet.opal .opbag .potline{grid-template-columns:auto minmax(0,1fr) auto!important;gap:5px!important;padding:2px 0!important;min-height:22px}',
     '#sheet.opal .opbag .ptag{width:8px!important;height:8px!important;padding:0!important;border-radius:50%!important;font-size:0!important;background:var(--ink)!important;overflow:hidden}',
     '#sheet.opal .opbag .potline>span{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis;font-size:11px!important}',
+    // 이름이 길면 이름만 줄이고 숫자는 끝까지 (2026-12-03 공개 전 점검: 「솔라 크리티컬 피해 +0.0…」로 숫자가 잘렸음)
+    '.potline>span .pn{font-style:normal}.potline>span .pv{font-weight:inherit;margin-left:.3em}',
+    '#sheet.opal .opbag .potline>span{display:flex;align-items:baseline;min-width:0}#sheet.opal .opbag .potline>span .pn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sheet.opal .opbag .potline>span .pv{flex:none;white-space:nowrap}',
     '#sheet.opal .opbag .plock{width:22px!important;height:20px!important}#sheet.opal .opbag .plock .plk{width:13px;height:13px}',
     '#sheet.opal .opbag .pnote{display:none}',
     '#sheet.opal .opbag .potline{min-height:0!important;padding:1px 0!important}#sheet.opal .opbag .plock{width:20px!important;height:17px!important;border-radius:5px!important}',
@@ -938,7 +941,7 @@
     '#sheet.opal#sheet.opal .tarrow.tnw{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;margin:14px 6px 8px!important;height:30px;padding:0 0 4px!important;border:0 solid transparent;border-image:url(art/tp-crit-sec.webp) 48 fill / 13px / 3px 2.7px 4.4px 2.7px stretch;font:800 12.5px/1.1 var(--body)!important;color:var(--navy)!important}',
     '#sheet.opal#sheet.opal .tarrow.tnw small{font:600 9.5px/1.1 var(--body);color:#6f7591}',
     '#sheet.opal#sheet.opal .ttree.tnw>.trow.tcrit{align-items:flex-start;margin:0 0 10px!important}',
-    '#sheet.opal#sheet.opal .trow.tcrit.tnw .tclabel{flex:none!important;width:92px;height:22px;margin-top:28px!important;padding:0 0 1px!important;display:flex;align-items:center;justify-content:center;text-align:center!important;border:0 solid transparent;border-image:url(art/tp-crit-tier.webp) 36 fill / 11px / 3px 2.7px 4.4px 2.7px stretch;font:800 12px/1 var(--body)!important;text-shadow:none!important}',
+    '#sheet.opal#sheet.opal .trow.tcrit.tnw .tclabel{flex:none!important;width:92px;height:22px;margin-top:28px!important;padding:0 0 1px!important;display:flex;align-items:center;justify-content:center;text-align:center!important;border:0 solid transparent;border-image:url(art/tp-crit-tier.webp) 36 fill / 11px / 3px 2.7px 4.4px 2.7px stretch;font:800 12px/1 var(--body)!important;text-shadow:0 0 1px rgba(30,24,60,.95),0 0 2px rgba(30,24,60,.55)!important}',   // 연한 단계 색(치명타·솔라·제로·에온)도 흰 바탕에서 읽히게 테두리 (2026-12-03)
     // 아래 상세 칸 (아래 탭 바로 위 고정, 보이는 374×75): 돔 그림 | 이름·Lv / 효과 지금 → 다음 / 조건 | 「✦ 포인트 1로 강화 ✦」 125×29
     '#sheet.opal#sheet.opal .tinfo.tnw{display:grid!important;grid-template-columns:80px minmax(0,1fr) 118px;align-items:center;column-gap:8px;height:75px;margin:0 -4px 8px!important;padding:0 16px 0 0!important;text-align:left!important;background:none!important;box-shadow:none!important;border:0 solid transparent!important;border-radius:0!important;border-image:url(art/tp-detail.webp) 66 fill / 19.9px / 3.3px 3px 4.8px 3px stretch!important}',
     '#sheet.opal#sheet.opal .tinfo.tnw .tidome{position:relative;width:80px;height:75px;align-self:stretch;margin-left:-2px}',
@@ -1568,6 +1571,8 @@
     '#sheet.opal#sheet.opal#sheet.opal#sheet.opal .rdup.two .c{gap:4px!important;line-height:16px!important;height:16px}#sheet.opal#sheet.opal#sheet.opal#sheet.opal .rdup.two{row-gap:2px!important;gap:2px!important}',
     // 강화 · 레벨업: the cost beside the word on one line (2026-11-17, the user: 강화 밑으로 말고 옆으로); 승급 keeps two lines (its grade name is long)
     '#sheet.opal#sheet.opal#sheet.opal#sheet.opal .rdup.two[data-rune],#sheet.opal#sheet.opal#sheet.opal#sheet.opal .rdup.two[data-sglv]{flex-direction:row!important;gap:7px!important}#sheet.opal#sheet.opal#sheet.opal#sheet.opal .rdup.two[data-rune] .c,#sheet.opal#sheet.opal#sheet.opal#sheet.opal .rdup.two[data-sglv] .c{font-size:13px!important}',
+    // 한 줄 버튼(룬 강화·신성력 강화): 이름은 줄지 않고 값이 줄어듦 (2026-12-03 공개 전 점검: 「레··· 207.1만」으로 이름이 잘렸음)
+    '#sheet.opal#sheet.opal#sheet.opal#sheet.opal .rdup.two[data-rune] .t,#sheet.opal#sheet.opal#sheet.opal#sheet.opal .rdup.two[data-sglv] .t{flex:none;overflow:visible!important;max-width:none}#sheet.opal#sheet.opal#sheet.opal#sheet.opal .rdup.two[data-rune] .c,#sheet.opal#sheet.opal#sheet.opal#sheet.opal .rdup.two[data-sglv] .c{min-width:0}',
     // 각성 카드: 작은 소제목 · 파편 상자(왼쪽 보유 / 오른쪽 제작 값) · 제작 버튼 같은 크기 칸
     '#sheet.opal#sheet.opal#sheet.opal .aw-tag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:#f3ecfb;box-shadow:inset 0 0 0 1px #ddd0f0;font:700 11.5px/1 var(--body);color:#6b5a96;white-space:nowrap}',
     '#sheet.opal#sheet.opal#sheet.opal .awcard .rsgrid.aw{margin:0 0 4px}',

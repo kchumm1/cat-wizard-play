@@ -27,6 +27,12 @@
   function hc(g) { return CW.DATA.hiGrades[Math.max(0, Math.min(CW.DATA.hiGrades.length - 1, g))].color; }
   function hn(g) { return CW.DATA.hiGrades[Math.max(0, Math.min(CW.DATA.hiGrades.length - 1, g))].name; }
   function pct(v) { return CW.pctAuto(v); }   // 2026-12-02: 작은 몫도 보이게 (num.pctAuto)
+  // 화살표 앞뒤 숫자의 소수 자리를 맞춤: '+6.7%' → '+8%' 를 '+8.0%' 로 (2026-12-03 공개 전 점검). 글 끝쪽 숫자만 고침
+  function sameDp(a, b) {
+    var dp = function (s) { var m = /(\d+)(?:\.(\d+))?(?!.*\d)/.exec(s); return m && m[2] ? m[2].length : 0; };
+    var pad = function (s, want) { return dp(s) >= want ? s : s.replace(/(\d+)(?:\.(\d+))?(?!.*\d)/, function (m, i, fr) { return i + '.' + ((fr || '') + '000').slice(0, want); }); };
+    var w = Math.max(dp(a), dp(b)); return [pad(a, w), pad(b, w)];
+  }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   function createUI(G) {
@@ -44,7 +50,7 @@
       var s = G.state, p = CW.parseKey(k), e = s.bag && s.bag[k], worn = s.equip[p.kind] === k;
       return '<' + (big ? 'div' : 'button') + ' class="bcell' + (big ? ' big' : '') + (e ? '' : ' none') + (worn ? ' eq' : '') + (!big && selKey === k ? ' sel' : '') + '" ' + (big ? '' : 'data-bkey="' + k + '" ') + 'style="--gc:' + gc(p.grade) + '">' +
         '<span class="tg"><small class="tgg">' + DATA.grades[p.grade].name + ' </small>' + CW.roman(p.sub) + '</span>' + (CW.ICO.gearSrc && CW.ICO.gearSrc(p.kind, p.grade, p.sub + 1) ? '<img class="gcimg" src="' + CW.ICO.gearSrc(p.kind, p.grade, p.sub + 1) + '" alt="" draggable="false">' : gearArt(p.kind, p.grade, p.sub)) + (worn ? '<span class="E">E</span>' : '') +
-        (e && e.star ? '<span class="bst">★' + e.star + '</span>' : '') + '<span class="blv">Lv.' + (e ? e.lv : 0) + '</span><span class="bn">' + (e ? e.n : 0) + '개</span></' + (big ? 'div' : 'button') + '>';
+        (e && e.star ? '<span class="bst">★' + e.star + '</span>' : '') + '<span class="blv">' + (e ? 'Lv.' + e.lv : '미보유') + '</span><span class="bn">' + (e ? e.n : 0) + '개</span></' + (big ? 'div' : 'button') + '>';
     }
     function bagPanel() {
       var s = G.state, T = CW.tierCount();
@@ -59,7 +65,7 @@
       // padlock drawn closed (locked line, on gold) or with the shackle lifted (open line, grey outline), as in the picked design
       var LOCK = function (on) { return '<svg class="plk" viewBox="0 0 24 24" aria-hidden="true">' + (on ? '<path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="2.6" fill="currentColor"/><circle cx="12" cy="14.6" r="1.7" fill="#f6c95a"/><path d="M12 15.5v2.6" stroke="#f6c95a" stroke-width="1.8" stroke-linecap="round"/>' : '<path d="M7.5 10.5V6.8a4.5 4.5 0 0 1 8.8-1.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="4.8" y="10.3" width="14.4" height="10.4" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="14.6" r="1.5" fill="currentColor"/><path d="M12 15.4v2.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>') + '</svg>'; };
       var TAGC = { '레어': 'pr', '에픽': 'pe', '유니크': 'pu', '레전더리': 'pl' };
-      var pot = e && e.pot ? e.pot.map(function (pl, i) { var t = potTag(pl.q || 0); return '<p class="potline ' + (TAGC[t[0]] || 'pr') + '"><i class="pspark">✦</i><em class="ptag">' + t[0] + '</em><span>' + (STAT_KO[pl.stat] || pl.stat) + ' ' + CW.bonusAmount(pl.stat, CW.potValue(pl, CW.parseKey(k).grade)) + '</span><button class="plock' + (pl.lock ? ' on' : '') + '" data-plock="' + k + '|' + i + '" aria-pressed="' + !!pl.lock + '" aria-label="이 줄 ' + (pl.lock ? '잠금 해제' : '잠금') + '">' + LOCK(pl.lock) + '</button></p>'; }).join('') + '' : '<p class="potnone"><b>잠재력 미개방</b><br>다이아로 개방할 수 있어요. 효과는 장착 중에만 적용돼요.</p>';
+      var pot = e && e.pot ? e.pot.map(function (pl, i) { var t = potTag(pl.q || 0); return '<p class="potline ' + (TAGC[t[0]] || 'pr') + '"><i class="pspark">✦</i><em class="ptag">' + t[0] + '</em><span><i class="pn">' + (STAT_KO[pl.stat] || pl.stat) + '</i><b class="pv">' + CW.bonusAmount(pl.stat, CW.potValue(pl, CW.parseKey(k).grade)) + '</b></span><button class="plock' + (pl.lock ? ' on' : '') + '" data-plock="' + k + '|' + i + '" aria-pressed="' + !!pl.lock + '" aria-label="이 줄 ' + (pl.lock ? '잠금 해제' : '잠금') + '">' + LOCK(pl.lock) + '</button></p>'; }).join('') + '' : '<p class="potnone"><b>잠재력 미개방</b><br>다이아로 개방할 수 있어요. 효과는 장착 중에만 적용돼요.</p>';
       var pnote = e && e.pot ? '<div class="pnote"><span>잠근 줄은 유지 · 1줄마다 <span class="pcost">+<i class="gem"></i>' + DATA.potConf.cost + '</span></span></div>' : '';
       // 승인 시안 (2026-11-16 최종): 왼쪽 성운 전시대 위 선택 장비, 오른쪽 이름·Lv·별 + 한 덩어리 효과 영역(장착·보유·잠재력)
       var ST = CW.opalUI ? CW.opalUI.stage : function (x) { return x; };
@@ -93,7 +99,7 @@
       return top + kinds + '<div class="bgrid opgrade' + (bagAll ? ' all' : '') + '" data-grade="' + DATA.grades[p.grade].name + '">' + rows + '</div>' + bagActs +
         // 통합 효과 카드 (2026-11-17, 사용자: 장비 맨 밑 문구를 코스튬 맨 밑처럼 상자로): 코스튬 수집 카드와 같은 모양
         '<div class="opcard ccol gcodex"><div class="opcard-h"><b>장비 통합 효과</b></div>' +
-        '<div class="ccol-cells"><p><small>통합 레벨 Lv.' + fmt(tl) + '</small><b>공격력 +' + pct(CW.codexPct(tl)) + '</b></p>' +
+        '<div class="ccol-cells"><p><small>통합 레벨 Lv.' + Math.floor(tl).toLocaleString('ko-KR') + '</small><b>공격력 +' + pct(CW.codexPct(tl)) + '</b></p>' +
         '<p class="nx"><small>초월 통합 성급 ★' + ns + '</small><b>모든 피해 +' + pct(ns * BG.starFinal) + '</b></p></div>' +
         '<p class="opcard-f">장비 레벨이 쌓일수록 공격력이 올라요 (최대 +' + pct(DATA.gearCodex.max) + ') · 초월 ★1마다 모든 피해 +' + pct(BG.starFinal) + '</p></div>';
     }
@@ -146,7 +152,9 @@
         return '<div class="pcard anw' + (left ? ' on' : '') + '"><div class="pbot" data-opfx="brew:' + p.id + '" data-opdur=".55"><img class="paimg" src="art/al-' + p.id + '.webp" alt=""></div><b class="pname">' + p.name + '</b>' +
           '<span class="peff"><i></i>' + (p.id === 'wisdom' ? '경험치' : p.desc) + ' <b>×' + (1 + CW.potionPower(s, p.id)).toFixed(2) + '</b></span>' +
           '<span class="ptime' + (left ? ' live' : '') + '"><i></i>' + (left ? '남은 ' + mmss(left) : CW.potionMinutes(s) + '분') + '</span>' +
-          '<button class="buy' + (s.gold < cost ? ' off' : '') + '" data-brew="' + p.id + '"><small>' + (left ? '시간 추가' : '만들기') + '</small><span><i class="coin"></i>' + gh(cost) + '</span></button>' + (left ? '<i class="pcheck"></i>' : '') + '</div>';
+          // 가득 (2026-12-02): 시간이 차 있고 연금술 레벨도 끝이면 끓여 봐야 골드만 씀 → 버튼을 끔
+          (CW.brewFull && CW.brewFull(s, p.id, now) ? '<button class="buy off" data-brew="' + p.id + '"><span>꽉 찼어요</span></button>' :
+          '<button class="buy' + (s.gold < cost ? ' off' : '') + '" data-brew="' + p.id + '"><small>' + (left ? '시간 추가' : '만들기') + '</small><span><i class="coin"></i>' + gh(cost) + '</span></button>') + (left ? '<i class="pcheck"></i>' : '') + '</div>';
       }).join('');
       return head + flow + '<div class="pgrid anw" ' + ph + '>' + list + '</div>';
     }
@@ -187,7 +195,7 @@
         var link = '';
         if (r < last) {
           var had = CW.talentSpent(s, r), need = TC.rowNeed[r + 1], lvNeed = TC.rowLevel[r + 1], ptsOk = had >= need, lvOk = (s.level || 1) >= lvNeed;
-          link = '<div class="tlink tnw' + (ptsOk && lvOk ? ' ok' : '') + '" data-opfx="trow:' + (r + 1) + '" data-opdur=".45"><i></i><span class="treq ' + (ptsOk && lvOk ? 'ok' : 'no') + '">' + (need ? '누적 포인트 <b>' + had + '</b>/' + need : '') +
+          link = '<div class="tlink tnw' + (ptsOk && lvOk ? ' ok' : '') + '" data-opfx="trow:' + (r + 1) + '" data-opdur=".45"><i></i><span class="treq ' + (ptsOk && lvOk ? 'ok' : 'no') + '">' + (need ? (had >= need ? '누적 포인트 <b>' + need + '</b> 달성' : '누적 포인트 <b>' + had + '</b>/' + need) : '') +
             (lvOk ? '' : '<em>' + (need ? ' · ' : '') + '계정 Lv.' + lvNeed + '</em>') + '</span><i></i></div>';
         }
         return '<div class="trow' + (nowOpen[r] ? '' : ' shut') + '">' + nodes + '</div>' + link;
@@ -215,7 +223,7 @@
           return { txt: free > 0 ? '포인트 1개로 1레벨 올라가요' : '포인트가 없어요 · ' + TC.levelsPerPoint + '레벨마다 1개' };
         })();
         info = '<div class="tinfo tnw"><span class="tidome"><i class="tdome"></i><span class="ti">' + (tart ? '<img class="tico" src="' + tart + '" alt="">' : mi('talent', t)) + '</span><i class="tglint"></i><i class="tped"></i></span>' +
-          '<div class="tidesc"><b>' + t.name + ' <small>' + (lv > t.max ? 'Lv.' + lv : lv + '/' + t.max) + '</small></b><div class="tieff">' + STAT_KO[t.stat] + ' ' + CW.bonusAmount(t.stat, CW.talentValue(t.id, lv)) + (!tmax ? ' <i>→</i> <span>' + CW.bonusAmount(t.stat, CW.talentValue(t.id, lv + 1)) + '</span>' : '') + '</div>' +
+          '<div class="tidesc"><b>' + t.name + ' <small>' + (lv > t.max ? 'Lv.' + lv : lv + '/' + t.max) + '</small></b><div class="tieff">' + STAT_KO[t.stat] + ' ' + (function () { var pr = sameDp(CW.bonusAmount(t.stat, CW.talentValue(t.id, lv)), CW.bonusAmount(t.stat, CW.talentValue(t.id, lv + 1))); return pr[0] + (!tmax ? ' <i>→</i> <span>' + pr[1] + '</span>' : ''); })() + '</div>' +
           '<small class="tinote' + (tnote.lock ? ' lock' : '') + '">' + tnote.txt + '</small></div>' +
           '<button class="buy tupb' + (CW.talentCan(s, t.id) ? '' : ' off') + '" data-tup="' + t.id + '">' + (tmax ? '최대' : '포인트 1로 강화') + '</button></div>';
       }
@@ -242,7 +250,7 @@
         '<div class="rk-plate2" data-opfx="rankup" data-opdur=".5"><i></i><b>' + RC.names[r] + '</b>' + (next ? '<em></em><b>' + next + '</b>' : '<small>최고 계급</small>') + '<i></i></div>' +
         '<div class="rk-conds">' + base.map(function (m) { var lv = mlv(m), ok = lv >= cap; return '<span class="rk-cond' + (ok ? ' ok' : '') + '"><i></i><span>' + m.name + '</span><b>' + (lv > cap ? 'Lv.' + lv : lv + '/' + cap) + '</b><em>' + (ok ? '✓' : '') + '</em></span>'; }).join('') + '</div>';
       var cond = next ? '<div class="rk-sum2"><i></i><span>징표 <b class="' + (nOk >= base.length ? 'ok' : 'no') + '">' + nOk + '/' + base.length + '</b></span><span>계정 <b class="' + ((s.level || 1) >= RC.rankLevel[r + 1] ? 'ok' : 'no') + '">Lv.' + RC.rankLevel[r + 1] + '</b></span><span>마력석 <b class="' + ((s.mana || 0) >= RC.rankCost[r + 1] ? 'ok' : 'no') + '">' + fmt(RC.rankCost[r + 1]) + '</b></span><i></i></div>' : '';
-      cond += '<div class="rk-cmp2"><i></i><span class="rkc-l">모든 피해</span><span class="rkc-a">+' + pct(r * RC.rankFinal) + '</span>' + (next ? '<em></em><b>+' + pct((r + 1) * RC.rankFinal) + '</b>' : '') + '</div>';
+      cond += '<div class="rk-cmp2"><i></i><span class="rkc-l">모든 피해</span><span class="rkc-a">+' + sameDp(pct(r * RC.rankFinal), pct((r + 1) * RC.rankFinal))[0] + '</span>' + (next ? '<em></em><b>+' + sameDp(pct(r * RC.rankFinal), pct((r + 1) * RC.rankFinal))[1] + '</b>' : '') + '</div>';
       cond += (next ? '<button class="buy rkup' + (ready.ok ? '' : ' off') + '" data-act="rankup">승급하기</button>' : '<p class="note">최고 계급 달성</p>') + '</div>';
       var list = DATA.marks.map(function (m) {
         var lv = mlv(m), cost = CW.markCost(lv), full = lv >= cap + RC.overMarks, ov = lv - cap, rate = ({ critRate: '치명타 피해', superRate: '테라 피해' })[m.stat];   // 한계 돌파 (2026-11-15) · 한계점 (2026-12-02)
@@ -301,11 +309,12 @@
         '<i class="mcv-burst" data-opfx="mctier" data-opdur="1.3"></i></div>' +
         '<div class="mc-pill" data-opfx="circle" data-opdur=".5"><b>' + (tier + 1) + '서클</b><i></i><b class="lv" data-opv="mcn">Lv.' + lv + '</b></div></div>';
       var eff = '<div class="mc-eff"><p><i class="s1"></i><span>스킬 피해</span><b data-opv="mcs">+' + pct(cEff * CC.perLv) + '</b></p><p><i class="s2"></i><span>모든 피해</span><b>+' + pct(tier * CC.tierFinal) + '</b></p></div>';
-      var prog = max ? '<div class="mc-prog"><span>최고 서클 · 한계 돌파 Lv.' + (lv - CC.maxLv) + '/' + (CC.capLv - CC.maxLv) + '</span><b>' + (top ? '돌파 최대' : '최대') + '</b><i class="trk"><em style="width:100%"></em></i></div>'
+      var prog = max ? '<div class="mc-prog"><span>최고 서클 · 한계 돌파 Lv.' + (Math.min(lv, CC.capLv) - CC.maxLv) + '/' + (CC.capLv - CC.maxLv) + '</span><b>' + (top ? '돌파 최대' : '최대') + '</b><i class="trk"><em style="width:100%"></em></i></div>'
         : '<div class="mc-prog"><span>다음 서클 Lv.' + ((tier + 1) * CC.tierEvery) + '</span><b data-opv="mcp">' + inTier + '/' + CC.tierEvery + '</b><i class="trk"><em style="width:' + (100 * inTier / CC.tierEvery).toFixed(1) + '%"></em></i></div>';
       return dev + eff + prog +
-        '<button class="buy mcup' + (ok ? '' : ' off') + '" data-circle="1"><i class="sp a"></i><span class="t">레벨업</span><i class="sep"></i><span class="c"><i class="gem"></i>' + fmt(cost) + '</span><i class="sp z"></i></button>' +
-        '<p class="mch' + (ok ? '' : ' bad') + '">' + (ok ? (max ? '스킬 피해만 계속 올라요 · ' : '') + '길게 누르면 연속 강화돼요.' : '마력석이 부족해요 · 보스 / 마력의 탑에서 얻어요') + '</p>';
+        // 한계점(capLv)에 닿으면 값 대신 「돌파 최대」, 문구도 마력석 부족이 아님 (2026-12-02 공개 전 점검)
+        '<button class="buy mcup' + (ok ? '' : ' off') + '" data-circle="1"><i class="sp a"></i><span class="t">' + (top ? '돌파 최대' : '레벨업') + '</span>' + (top ? '' : '<i class="sep"></i><span class="c"><i class="gem"></i>' + fmt(cost) + '</span>') + '<i class="sp z"></i></button>' +
+        '<p class="mch' + (ok || top ? '' : ' bad') + '">' + (top ? '마나서클을 끝까지 올렸어요' : ok ? (max ? '스킬 피해만 계속 올라요 · ' : '') + '길게 누르면 연속 강화돼요.' : '마력석이 부족해요 · 보스 / 마력의 탑에서 얻어요') + '</p>';
     }
     function libraryDungeonCard() {
       var l = G.libraryStatus(); if (!l) return '';
@@ -467,9 +476,10 @@
     function relicPanel() {
       var s = G.state, own = s.relics || {}, have = DATA.relics.filter(function (r) { return own[r.id]; }).length;
       // 소환 카드 (2026-11-17, 사용자: 뽑기 부분 깔끔하게 · 줄맞춤 칸맞춤): 제목줄 · 같은 크기 버튼 3칸 · 안내 2줄
-      var RS = DATA.relicSummon;
-      var pulls = '<div class="opcard rsum"><div class="opcard-h"><b>유물 소환</b><span class="rsum-rate">신유물 <em>' + pct(RS.divineRate) + '</em></span></div><div class="rsum-btns">' + [5, 10, 100].map(function (n) {
-        return summonBtn(n, CW.relicCost(n), 'data-relic', n === 100);
+      var RS = DATA.relicSummon, allMax = CW.relicsAllMax && CW.relicsAllMax(G.state);   // 모두 최대면 버튼을 끔 (2026-12-02)
+      var pulls = '<div class="opcard rsum"><div class="opcard-h"><b>유물 소환</b><span class="rsum-rate">' + (allMax ? '<em>모두 최대</em>' : '신유물 <em>' + pct(RS.divineRate) + '</em>') + '</span></div><div class="rsum-btns">' + [5, 10, 100].map(function (n) {
+        var bt = summonBtn(n, CW.relicCost(n), 'data-relic', n === 100);
+        return allMax ? bt.replace(' off"', '"').replace('class="rsb', 'class="rsb lock') : bt;   // lock = 흐리게 (값이 빨간 「다이아 부족」이 아님)
       }).join('') + '</div><dl class="rsum-f"><dt>중복 획득</dt><dd>레벨 +1 · 보유 효과 증가</dd><dt>최대 레벨 중복</dt><dd>다이아 ' + fmt(RS.refund) + '개로 전환</dd></dl></div>';
       // 오팔 (2026-11-16): 고른 유물을 전시대에, 전체는 4열 소켓. 장착 없음 — 가진 유물 모두의 레벨 효과가 합쳐진다.
       // 성장은 중복 획득뿐 (골드 강화·합성 없음). 신유물(금빛 테두리)과 삼신기는 다른 분류.
@@ -720,15 +730,17 @@
     function runePos(i, n) { if (n === RU_POS.length) return RU_POS[i]; var a = i * 2 * Math.PI / n - Math.PI / 2; return [180 + Math.cos(a) * 118, 110 + Math.sin(a) * 66]; }
     // 각성 슬롯 (2026-11-16): two slots for the 오메가·이터널·제네시스 runes / sigils, their own summon, and 각성 제작 from
     // 각성 파편 (taking apart 불멸+ runes and sigils). Shown only once 오메가 is open (체험판 never: no 10th job).
+    // 오메가 단계 번호는 이름으로 찾음 (2026-12-03 공개 전 점검: 숫자 7로 적어 둔 것이 11/17 크리티컬이 끼면서 「제로」가 돼 체험판에 보였음)
+    var OMEGA_TIER = DATA.critTiers.map(function (t) { return t.id; }).indexOf('omega');
     function awakenBox(kind) {
-      var s = G.state; if (!CW.critTierOpen(s, 7)) return '';
+      var s = G.state; if (!CW.critTierOpen(s, OMEGA_TIER)) return '';
       var A = DATA.awakenConf, rune = kind === 'rune', sh = s.awakenShard || 0;
       var ids = rune ? CW.runeBag(s).aw : (s.sigil.aw || []);
       var cells = ids.map(function (id) {
         var it = id && (rune ? CW.runeItem(s, id) : CW.sigilById(s, id));
         return it ? (rune ? runeCell(s, it) : sgCell(it, true)) : '<div class="rsc empty' + (rune ? '' : ' sg') + '"><i class="rsc-orb"></i><span class="rsc-lv">빈 슬롯</span></div>';
       }).join('');
-      var kinds = rune ? DATA.runes.filter(function (k) { return k.awaken && CW.runeKindOpen(s, k.id); }).map(function (k) { return [k.id, k.name, k.color]; })
+      var kinds = rune ? DATA.runes.filter(function (k) { return k.awaken && CW.runeKindOpen(s, k.id); }).map(function (k) { return [k.id, k.name + '<small class="crk">' + (STAT_KO[k.stat] || STAT_KO[k.stat.replace(/Pct$/, '')] || '') + '</small>', k.color]; })   // 이름만 있던 각성 룬에 효과 (2026-12-03)
         : CW.sigilPool(s, true).map(function (d) { return [d.stat, STAT_KO[d.stat] || d.stat, '']; });
       var craft = kinds.map(function (k) { return '<button class="btn' + (sh < A.craftCost ? ' off' : '') + '" ' + (rune ? 'data-rcraft' : 'data-sgcraft') + '="' + k[0] + '"' + (k[2] ? ' style="color:' + k[2] + '"' : '') + '>' + k[1] + '</button>'; }).join('');
       var sumAttr = rune ? 'data-rasum' : 'data-sgasum', cost = rune ? DATA.runeConf.summon : DATA.sigilConf.summon;
@@ -783,7 +795,8 @@
         flash.classList.remove('lit'); void flash.offsetWidth; flash.classList.add('lit');
       }
       var bag = reward.type === 'rune' ? G.state.runeBag : G.state.sigil;
-      toast(name + ' 획득' + (bag && bag.fieldReserve && bag.fieldReserve.length ? ' · 빈칸이 생기면 보관함으로 이동해요' : ''));
+      // 대기 칸도 가득하면 분해한 값으로 바로 바뀜 (2026-12-02, js/runes.js runeAdd · js/sigil.js addSigil)
+      toast(name + ' 획득' + (reward.item.melted ? ' · 보관함이 가득해 ' + (reward.type === 'rune' ? '룬석' : '신성석') + '으로 바꿨어요' : bag && bag.fieldReserve && bag.fieldReserve.length ? ' · 빈칸이 생기면 보관함으로 이동해요' : ''));
     }
     function fieldSummary(report) {
       var best = report.best, item = best.item, card = $('fieldSummary');
@@ -800,7 +813,7 @@
     function rsIcon(kind, it, cls) { return kind === 'rn' ? '<i class="' + cls + ' rn"><i class="rw-dome"></i>' + runeArt(it.kind, 'rw-art') + '</i>' : '<i class="' + cls + ' sg">' + sigilArt(it.stat, it.grade, 'rw-art') + '</i>'; }
     // 착용 중 카드: 무대 바로 아래, 기본 4개 2열, 「착용 N개 전체 보기」로 일반·각성을 나눠 펼침. 줄을 누르면 그것이 골라짐
     function wornCard(kind, s, curId) {
-      var rune = kind === 'rn', awOpen = CW.critTierOpen(s, 7), norm, aw, nMax;
+      var rune = kind === 'rn', awOpen = CW.critTierOpen(s, OMEGA_TIER), norm, aw, nMax;
       if (rune) { var rb = CW.runeBag(s); norm = CW.runeEquipped(s); aw = CW.runeAwakened(s); nMax = rb.eq.length; }
       else { norm = CW.equipped(s).map(function (id) { return CW.sigilById(s, id); }).filter(Boolean); aw = CW.sigilAwakened(s).map(function (id) { return CW.sigilById(s, id); }).filter(Boolean); nMax = CW.sigilSlots(s); }
       var row = function (it) {
@@ -954,10 +967,10 @@
     function sigilLockBtn(sel, short) { return '<button class="btn rdlock' + (sel.lock ? ' on' : '') + '" data-sglock="' + sel.id + '" aria-pressed="' + !!sel.lock + '"><i class="rlk"></i>' + (sel.lock ? (short ? '잠김' : '잠금 풀기') : '잠금') + '</button>'; }
     // 천상·혼돈·멸망 fusions: their chance now (with the 천장) under the 합성 word; nothing when it always works
     function fuseTag(s, kind, g, top) { var r = top ? 1 : CW.fuseRate(s, kind, g); return r < 1 ? '<small class="fuse-p">성공 ' + Math.round(r * 100) + '%</small>' : ''; }
-    function sigilFuseOk(s, sel) { var same = s.sigil.items.filter(function (x) { return x !== sel && x.grade === sel.grade && !x.lock && !CW.isEquipped(s, x.id); }).length; return { same: same, ok: same >= 2 && sel.grade < DATA.hiGrades.length - 1 && !sel.lock && !CW.isEquipped(s, sel.id) }; }
+    function sigilFuseOk(s, sel) { var same = s.sigil.items.filter(function (x) { return x !== sel && x.grade === sel.grade && CW.sigilIsAwaken(x) === CW.sigilIsAwaken(sel) && !x.lock && !CW.isEquipped(s, x.id); }).length; return { same: same, ok: same >= 2 && sel.grade < DATA.hiGrades.length - 1 && !sel.lock && !CW.isEquipped(s, sel.id) }; }
     function sigilUpBtn(s) {
       var C = DATA.sigilConf, b = s.sigil, lvCost = CW.sigilLvCost(b.lv);
-      return '<button class="buy rdup sgup2 two' + (b.stone < lvCost || b.lv >= C.lvMax ? ' off' : '') + '" data-sglv="1">' + (b.lv >= C.lvMax ? '<span class="t">최대 레벨</span>' : '<span class="t">레벨업</span><span class="c">' + CW.ICO.cur('sigil') + fmt(lvCost) + '</span>') + '</button>';
+      return '<button class="buy rdup sgup2 two' + (b.stone < lvCost || b.lv >= C.lvMax ? ' off' : '') + '" data-sglv="1">' + (b.lv >= C.lvMax ? '<span class="t">최대 레벨</span>' : '<span class="t">강화</span><span class="c">' + CW.ICO.cur('sigil') + fmt(lvCost) + '</span>') + '</button>';
     }
     function sigilPanel() {
       var s = G.state, C = DATA.sigilConf;
@@ -1005,7 +1018,10 @@
           (sel.grade < DATA.hiGrades.length - 1 ? '<span class="note">합성 · 같은 등급 3개 → ' + hn(sel.grade + 1) + '</span>' : '') + '</div>';
       }
       // a crit option counts up to critConf.caps.sigil for its tier (2026-11-16): the list says when the rest is wasted
-      var effs = Object.keys(sum).map(function (k) {
+      // 아직 안 열린 크리 단계 옵션은 빼고(체험판에 오메가가 보였음), 옵션 표 순서대로 (2026-12-03 공개 전 점검)
+      var SG_ORDER = DATA.sigilStats.map(function (d) { return d.stat; });
+      var effs = Object.keys(sum).filter(function (k) { var d = CW.sigilStatDef(k); return d.crit === undefined || CW.critTierOpen(s, d.crit); })
+        .sort(function (a, c) { return SG_ORDER.indexOf(a) - SG_ORDER.indexOf(c); }).map(function (k) {
         var d = CW.sigilStatDef(k), cap = d.awaken ? DATA.critConf.caps.sigil[d.kind] : null;
         return '<p><i class="rsp"></i><span>' + (STAT_KO[k] || k) + '</span><b>+' + pct(cap !== null ? Math.min(cap, sum[k]) : sum[k]) + (cap !== null ? ' <small>(최대 ' + pct(cap) + (sum[k] > cap + 1e-9 ? ' · 넘친 ' + pct(sum[k] - cap) + ' 안 씀' : '') + ')</small>' : '') + '</b></p>';
       }).join('') || '<p class="note">장착한 신성력이 없어요</p>';
@@ -1639,12 +1655,13 @@
         var u = DATA.upgrades[k], lv = s.up[k] || 0, oi = CW.overInfo(s, k), one = CW.upgradeCost(k, lv, s), cost = one, nBuy = 1;
         // ×10·×100 show what the gold buys now (up to that many), so the price never runs past what one can hold
         if (upMul > 1) { var bb = CW.bulkBuy(s, k, upMul); if (bb.n > 0) { cost = bb.cost; nBuy = bb.n; } }   // 한계점 넘는 레벨은 안 셈 (2026-12-02)
-        var capped = !!(oi && oi.capped), max = (u.max !== null && lv >= u.max && !oi) || capped;   // 한계점 (2026-12-02): 「돌파 최대」
+        var capped = !!(oi && oi.capped), max = (u.max !== null && lv >= u.max && !oi) || capped || CW.upgradeRoom(s, k) <= 0;   // 값 1e300 벽 (2026-12-02)   // 한계점 (2026-12-02): 「돌파 최대」
         // 한계 돌파 (2026-11-15): past the row's max, each level adds 1% to the damage it is about
         var OVK = { finalMul: '모든 피해', finalPct: '모든 피해', critDmg: '치명타 피해', criticalDmg: '크리티컬 피해', superDmg: '테라 피해', ultraDmg: '루나 피해', hyperDmg: '솔라 피해', megaDmg: '노바 피해', ultimateDmg: '오라 피해', alphaDmg: '제로 피해', omegaDmg: '오메가 피해', eternalDmg: '이터널 피해', genesisDmg: '에온 피해', bossDmg: '보스 피해', skillDmg: '스킬 피해', weakMul: '약점 피해', surgeMul: '폭주 피해' };
         var past = oi && u.max !== null && lv > u.max, effTxt = past ? (eff[k] || '').replace(/ \((최대|1레벨당) [^)]*\)/g, '') : eff[k];
         var overTxt = past ? '<br>' + oi.stats.map(function (t) { return (oi.stats.length > 1 ? OVK[t].replace(/ 피해$/, '') : OVK[t]) + ' +' + (Math.round(oi.pct * 1000) / 10).toFixed(1) + '%'; }).join(' · ') : '';   // 원소 지배는 약점 · 폭주 둘 다
-        var lvTxt = 'Lv.' + lv + (u.max !== null && lv <= u.max ? '<small>/' + u.max + '</small>' : '');   // 「최대」 줄 대신 Lv 옆에 (장비 Lv.41/400 처럼)
+        // 「최대」 줄 대신 Lv 옆에 (장비 Lv.41/400 처럼). 최대에 닿아도 한계 돌파가 남은 줄은 「/300」을 안 붙임 (2026-12-03: Lv.300/300인데 강화가 켜져 헷갈렸음)
+        var lvTxt = 'Lv.' + lv + (u.max !== null && (lv < u.max || (lv === u.max && !oi)) ? '<small>/' + u.max + '</small>' : '');
         if (!CW.upgradeOpen(s, k)) {
           var nd = CW.upgradeNeed(k), why = u.tier && (s.tier || 1) < u.tier ? u.tier + '차 전직 후 해금' : u.diff && (s.diffUnlocked || 0) < u.diff ? DATA.difficulties[u.diff].name + ' 난이도 해금 후 · ' + DATA.upgrades[nd.key].name + ' Lv.' + nd.lv : DATA.upgrades[nd.key].name + ' Lv.' + nd.lv + ' 달성 시 해금';
           var gl0 = CW.ICO.growArt && CW.ICO.growArt(k);
@@ -1655,7 +1672,7 @@
         var gNow = null, gNext = null, gMore = [];
         gl.lines.forEach(function (l) { if (l[0] === '지금') gNow = l[1]; else if (l[0] === '다음') gNext = l[1]; else if (l[0] !== '최대' && l[0] !== '피해') gMore.push(l); });   // 최대는 Lv 옆 /최대레벨로, 「피해 터지면」은 뺌 (사용자 2026-11-16)
         var glHtml = '<div class="gabout">' + gl.about + '</div>' +
-          (gNow !== null ? '<div class="gpill"><span data-opv="g:' + k + ':now">' + gNow + '</span>' + (gNext !== null ? '<i>→</i><b data-opv="g:' + k + ':next">' + gNext + '</b>' : '') + '</div>' : '') +
+          (gNow !== null ? '<div class="gpill"><span data-opv="g:' + k + ':now">' + gNow + '</span>' + (gNext !== null && !max ? '<i>→</i><b data-opv="g:' + k + ':next">' + gNext + '</b>' : '') + '</div>' : '') +
           (gMore.length ? '<div class="gmore">' + gMore.map(function (l) { return '<span><em>' + l[0] + '</em> ' + l[1] + '</span>'; }).join('') + '</div>' : '');
         var ga = CW.ICO.growArt && CW.ICO.growArt(k);   // 성장 부품 아이콘 (없으면 예전 아이콘)
         return '<div class="row grow' + (upSel === k ? ' sel' : '') + '"><div class="ricon gorb' + (ga ? ' gnew' : '') + '" data-opfx="up:' + k + '" data-opdur=".26">' + (ga ? '<i class="gorbbg"></i><i class="gped"></i><img class="gico" src="' + ga + '" alt="">' : CW.ICO.stat(k)) + '</div><div class="info"><div class="name"><span class="nm">' + u.name + '</span><span class="lv">' + lvTxt + '</span></div>' + glHtml + '</div>' +
@@ -1810,8 +1827,8 @@
       // 뽑기 레벨 칸 (2026-11-15, 사용자 그림): 다음 레벨 · 전설 확정 · 현재 확률을 한 줄씩 정리
       // 2026-11-16 사용자 「여기도 다르게」: 검은 칸 → 오팔(진주·청록) 칸. 왼쪽 빛나는 레벨 메달, 다음 레벨 막대, 아래 네 칸(전설 확정·전설·신화·태초 이상)
       var head = '<div class="gacha-head ghd gh2"><div class="lvl"><span class="lvn">' + lv + '</span><small>뽑기 레벨</small></div><div class="ghrows">' +
-        '<p class="ghnext"><em>다음 레벨까지</em><b>' + (nextNeed ? (nextNeed - s.pulls) + '회' : '최고 레벨') + '</b></p><div class="ghbar"><i style="width:' + bar + '%"></i></div>' +
-        '<div class="ghchips"><span class="c-pity"><em>전설 확정</em><b>' + (DATA.gacha.pity - s.pity) + '회</b></span>' +
+        '<p class="ghnext">' + (nextNeed ? '<em>다음 레벨까지</em><b>' + (nextNeed - s.pulls) + '회</b>' : '<em>뽑기 레벨</em><b>최고 레벨</b>') + '</p><div class="ghbar"><i style="width:' + bar + '%"></i></div>' +
+        '<div class="ghchips">' +   // 「전설 확정 N회」 칩은 뺌 (2026-12-03, 형: 칩도 빼기 — 가이드·확률표에서도 뺐음, 보장 자체는 그대로)
         '<span class="c-leg"><em>전설</em><b>' + rowNow[4] + '%</b></span><span class="c-myth"><em>신화</em><b>' + rowNow[5] + '%</b></span><span class="c-pri"><em>태초 이상</em><b>' + Math.round(newOdds * 100) / 100 + '%</b></span></div></div></div>';
       var pulls = '<div class="pulls">' + [1, 10, 30, 100, 500].map(function (n) {
         return '<button class="pull ' + (n === 100 ? 'big' : n === 500 ? 'big huge' : '') + '" data-pull="' + n + '"><b>' + n + '회 뽑기</b><span><i class="gem"></i>' + fmt(CW.gachaCost(n)) + '</span><small class="note">' + (n >= 100 ? '영웅 이상 1개 보장' : n >= 10 ? '희귀 이상 1개 보장' : '장비 1개') + '</small></button>';
@@ -1851,8 +1868,8 @@
       tierAnim = false;
       var won = function (v) { return v.toLocaleString('ko-KR') + '원'; };
       var gems = '<div class="subh">다이아</div><div class="shop">' + DATA.shop.map(function (p, i) {
-        var first = !s.firstBuy[i];
-        return '<div class="prod">' + (first ? '<span class="tag">첫 구매 2배</span>' : '') + '<div class="amt"><i class="gem"></i>' + fmt(p.gems * (first ? 2 : 1)) + '</div><div class="note">' + p.name + '</div>' + (CW.FRIEND ? '<button class="buy" disabled style="opacity:.5;filter:grayscale(1)">구매 불가</button>' : '<button class="buy gemb" data-shop="' + i + '">' + won(p.won) + '</button>') + '</div>';
+        var first = !CW.FRIEND && !s.firstBuy[i];   // 체험판은 살 수 없는 미리보기라 「첫 구매 2배」 없음 (형 구매 기록도 안 드러나게, 2026-12-03)
+        return '<div class="prod">' + (CW.FRIEND ? '' : '<span class="tag' + (first ? '' : ' none') + '">첫 구매 2배</span>') + '<div class="amt"><i class="gem"></i>' + fmt(p.gems * (first ? 2 : 1)) + '</div><div class="note">' + p.name + '</div>' + (CW.FRIEND ? '<button class="buy" disabled style="opacity:.5;filter:grayscale(1)">구매 불가</button>' : '<button class="buy gemb" data-shop="' + i + '">' + won(p.won) + '</button>') + '</div>';
       }).join('') + '</div>';
       var packLines = function (g) {
         var lines = [];
@@ -1939,9 +1956,9 @@
         (G.loginGate && G.loginGate.loggedIn() ? '<div class="row"><div class="info"><div class="name">비밀번호 변경</div><div class="desc">로그인할 때 쓰는 비밀번호를 바꿔요.</div></div><button class="btn" data-act="pwchange">변경</button></div>' : '') +
         (G.loginGate && G.loginGate.loggedIn() ? '<div class="row"><div class="info"><div class="name">로그아웃</div><div class="desc">다른 아이디로 들어갈 수 있어요. 진행은 아이디에 저장돼 있어요.</div></div><button class="btn" data-act="logout">로그아웃</button></div>' : '') +
         '</div><div class="subh">전투</div><div class="list">' +
-        '<div class="row"><div class="info"><div class="name">보스 자동 도전</div><div class="desc">끄면 도전 버튼을 눌러 보스전을 시작해요.</div></div><button class="btn" data-set="autoBoss">' + (st.autoBoss === false ? '꺼짐' : '켜짐') + '</button></div>' +
+        '<div class="row"><div class="info"><div class="name">보스 자동 도전</div><div class="desc">끄면 도전 버튼을 눌러 보스전을 시작해요.</div></div><button class="btn' + (st.autoBoss === false ? '' : ' on') + '" data-set="autoBoss">' + (st.autoBoss === false ? '꺼짐' : '켜짐') + '</button></div>' +
         '</div><div class="subh">소리</div><div class="list">' +
-        '<div class="row"><div class="info"><div class="name">효과음</div></div><button class="btn" data-set="sound">' + (st.sound ? '켜짐' : '꺼짐') + '</button></div>' +
+        '<div class="row"><div class="info"><div class="name">효과음</div></div><button class="btn' + (st.sound ? ' on' : '') + '" data-set="sound">' + (st.sound ? '켜짐' : '꺼짐') + '</button></div>' +
         '</div><div class="subh">화면 설정</div><div class="list">' +
         '<div class="row"><div class="info"><div class="name">화면 방향</div></div><div class="sbtns">' +
           ['portrait', 'landscape'].map(function (mode) {
@@ -1962,7 +1979,7 @@
         })() +
         // 하단 메뉴 위치 줄은 뺌 (2026-11-25 형: 더보기 하단메뉴위치 빼버리고)
         // 화면 표현(픽셀 스타일) 줄은 뺌 (2026-11-25 형: 도트는 아직 제작 안 됐으니 빼버려) — 설정 값은 main.js 에서 꺼 둠
-        '<div class="row"><div class="info"><div class="name">화면 흔들림</div><div class="desc">어지러우면 꺼 주세요.</div></div><button class="btn" data-set="shake">' + (st.shake === false ? '꺼짐' : '켜짐') + '</button></div>' +
+        '<div class="row"><div class="info"><div class="name">화면 흔들림</div><div class="desc">어지러우면 꺼 주세요.</div></div><button class="btn' + (st.shake === false ? '' : ' on') + '" data-set="shake">' + (st.shake === false ? '꺼짐' : '켜짐') + '</button></div>' +
         // 가로 시점 (2026-11-17): only while the phone is sideways (upright the screen is as it was)
         (CW.isLand && CW.isLand() ? '<div class="row"><div class="info"><div class="name">가로 화면 시점</div><div class="desc">세로처럼 보면 냥법사 주변에서 몬스터가 사방으로 움직여요.</div></div>' +
           '<div class="sbtns"><button class="btn' + (st.landView === 'side' || st.landView === 'far' ? '' : ' on') + '" data-set="landCenter">세로처럼</button><button class="btn' + (st.landView === 'side' ? ' on' : '') + '" data-set="landSide">옆에서</button><button class="btn' + (st.landView === 'far' ? ' on' : '') + '" data-set="landFar">멀리서</button></div></div>' : '') +
@@ -1971,7 +1988,7 @@
         '<div class="row"><div class="info"><div class="name">화면 빈도</div><div class="desc">120은 더 부드럽지만 폰이 더 뜨거워져요.' + (G.screenHz && G.screenHz() ? '<br>지금 화면 ' + G.screenHz() + 'Hz' : '') + '</div></div>' +
           '<div class="sbtns"><button class="btn' + ((st.fpsCap || 60) === 60 ? ' on' : '') + '" data-set="fps60">60</button><button class="btn' + ((st.fpsCap || 60) === 120 ? ' on' : '') + '" data-set="fps120">120</button></div></div>' +
         // 절전 (2026-11-15): the picture stays the same, only fewer pictures a second (js/framepace.js); 30 is the even one
-        '<div class="row"><div class="info"><div class="name">절전 모드</div><div class="desc">화질을 유지하며 화면 재생 빈도를 낮춰요.</div></div><button class="btn" data-set="fpsCap">' + ({ 50: '50장', 40: '40장', 30: '30장' }[(st.fpsCap || 60)] || '끄기') + '</button></div>' +
+        '<div class="row"><div class="info"><div class="name">절전 모드</div><div class="desc">화질을 유지하며 화면 재생 빈도를 낮춰요.</div></div><button class="btn' + ((st.fpsCap || 60) < 60 ? ' on' : '') + '" data-set="fpsCap">' + ({ 50: '50장', 40: '40장', 30: '30장' }[(st.fpsCap || 60)] || '꺼짐') + '</button></div>' +
         '<div class="row"><div class="info"><div class="name">안티앨리어싱</div><div class="desc">테두리를 매끄럽게 해요. 끄면 폰이 덜 뜨거워져요.<br>바꾸면 게임을 다시 불러와요.</div></div>' +
           '<div class="sbtns"><button class="btn' + (aaNow ? ' on' : '') + '" data-set="aaOn">켜기</button><button class="btn' + (aaNow ? '' : ' on') + '" data-set="aaOff">끄기</button></div></div>' +
         dmgRow('dmgSize', '대미지 글씨 크기', '작게 하면 몬스터가 잘 보여요', st.dmgSize === undefined ? 60 : st.dmgSize, 30, 120) +
@@ -2724,6 +2741,7 @@
       else if (d.rkTab) { CW.rankTab(d.rkTab); renderTop(); }
       else if (d.rkRetry !== undefined) { CW.rankRetry(); renderTop(); }
       else if (d.gsub) { gearSub = d.gsub; selSigil = selRune = null; rnBag = sgBag = false; renderTop(); }
+      else if (d.relic && CW.relicsAllMax && CW.relicsAllMax(G.state)) toast('유물이 모두 최대 레벨이에요.');   // 소환해도 다이아만 잃음 (2026-12-02)
       else if (d.relic) { G.later(G.summonRelics(+d.relic), function (rr) { if (!rr) toast('다이아가 부족해요.'); else { showRelics(rr); renderPanel(true); hud(); } }); }
       else if (d.cwinter) { if (CW.winterOpen) CW.winterOpen('shop', function () { renderPanel(true); hud(); }); }   // 겨울 한정 코스튬은 눈송이 상점에서 (2026-12-02)
       else if (d.cbuy) { G.later(G.buyCostume(d.cbuy), function (ok2) { if (ok2) toast('새 코스튬 획득 · ' + CW.costumeById(d.cbuy).name); else toast('다이아가 부족해요.'); renderPanel(true); hud(); }); }
@@ -2735,7 +2753,7 @@
       else if (d.cwear) { if (G.wearCostume(d.cwear) && (!CW.opalUI || (CW.opalUI.fx('cos:' + d.cwear), 1))) toast(CW.costumeById(d.cwear).name + ' 착용 완료'); renderPanel(true); }
       else if (d.dstar) { if (G.starUp(d.dstar) && (!CW.opalUI || (CW.opalUI.fx('dvs:' + d.dstar), 1))) toast('별 강화 완료!'); else toast(!CW.divineOpen(G.state) ? DATA.divineConf.unlockTier + '차 전직 후 해금' : !G.state.divine[d.dstar].lv ? '먼저 삼신기를 깨워 주세요.' : '신기 조각이 부족해요.'); renderPanel(true); }
       else if (d.preset !== undefined) { G.switchPreset(+d.preset); toast('스킬 프리셋 ' + (+d.preset + 1) + ' 적용'); renderPanel(true); slots(); }
-      else if (d.act === 'skillall') { var nn = G.skillUpAll(); toast(nn ? '스킬 강화 +' + nn + ' 완료' : '골드가 부족해요.'); renderPanel(true); hud(); slots(); }
+      else if (d.act === 'skillall') { var nn = G.skillUpAll(); toast(nn ? '스킬 강화 +' + nn + ' 완료' : CW.skillsAllMax(G.state) ? '모든 스킬이 최대 레벨이에요.' : '골드가 부족해요.'); renderPanel(true); hud(); slots(); }
       else if (d.act === 'autoskill') { G.autoSkills(); toast('추천 스킬 4개를 배치했어요.'); renderPanel(true); slots(); }
       else if (d.act === 'weakskill') { var wn = G.weakSkills(); toast(wn ? '지금 지역 약점 스킬 ' + wn + '개를 먼저 넣었어요.' : '지금 지역 약점 스킬이 없어서 센 스킬로 넣었어요.'); renderPanel(true); slots(); }
       else if (d.dsel !== undefined) { var nd = ((selDiff < 0 ? (G.state.diff || 0) : selDiff) + +d.dsel + DATA.difficulties.length) % DATA.difficulties.length; selDiff = nd; selRegion = 0; renderPanel(true); }
@@ -2751,7 +2769,7 @@
       else if (d.diff !== undefined) { var dd = +d.diff; if (dd > G.state.diffUnlocked) toast(diffLockText(dd)); else confirmBox('난이도를 변경할까요?', '<b>' + DATA.difficulties[dd].name + '</b>의 진행으로 이동해요. 다른 난이도의 진행은 유지돼요.', '난이도 변경', function () { G.setDifficulty(dd); renderPanel(true); hud(); }); }
       else if (d.bkind) { bagKind = d.bkind; selKey = null; renderPanel(true); }
       else if (d.btr) { var eb = G.state.bag[d.btr]; if (G.transcend(d.btr)) { toast('초월 성공 · ' + CW.gearName(d.btr) + ' ★' + G.state.bag[d.btr].star); banner('초월 성공!'); } else toast(!eb ? '아직 획득하지 않은 장비예요.' : (eb.star || 0) >= DATA.bagConf.starMax ? '최고 초월에 도달했어요.' : eb.lv < CW.maxLevel(d.btr, eb.star) ? '최대 레벨까지 강화해 주세요.' : eb.n <= CW.transcendCost(G.state, d.btr).copies ? '같은 장비가 더 필요해요.' : '골드가 부족해요.'); renderPanel(true); hud(); }
-      else if (d.brew) { if (G.brew(d.brew) && (!CW.opalUI || (CW.opalUI.fx('brew'), CW.opalUI.fx('brew:' + d.brew), 1))) toast(CW.potionById(d.brew).name + ' 제작 완료'); else toast('골드가 부족해요.'); renderPanel(true); hud(); }
+      else if (d.brew) { if (G.brew(d.brew) && (!CW.opalUI || (CW.opalUI.fx('brew'), CW.opalUI.fx('brew:' + d.brew), 1))) toast(CW.potionById(d.brew).name + ' 제작 완료'); else toast(CW.brewFull && CW.brewFull(G.state, d.brew, Date.now()) ? '물약 시간이 꽉 찼어요.' : '골드가 부족해요.'); renderPanel(true); hud(); }
       else if (d.rpick) { selRune = rnBag && selRune === d.rpick ? null : d.rpick; renderPanel(true); }
       else if (d.rgrade) { var ri = CW.runeItem(G.state, d.rgrade), rg2 = ri ? ri.grade : 0; if (G.runeGradeUp(d.rgrade)) { if (CW.opalUI) CW.opalUI.fx('rg:' + d.rgrade); toast('룬 승급 완료 · ' + CW.runeById(ri.kind).name + ' ' + hn(rg2 + 1)); banner(hn(rg2 + 1) + ' 룬!'); } else toast('룬석이 부족해요.'); fxRune = d.rgrade; renderPanel(true); fxRune = null; }
       else if (d.reqp) { var res0 = CW.runeResonance(G.state); if (G.runeEquipToggle(d.reqp) === 'full') toast('룬 슬롯이 가득 찼어요. 기존 룬을 해제한 뒤 장착해 주세요.'); else { var res1 = CW.runeResonance(G.state); if (res1 < res0) toast('룬 공명 ' + res0 + '단계 → ' + res1 + '단계 · 장착한 룬 중 가장 낮은 레벨 기준이에요.'); } renderPanel(true); }

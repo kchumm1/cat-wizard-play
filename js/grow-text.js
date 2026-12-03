@@ -29,7 +29,8 @@
     speed: { about: '스킬을 사용하는 속도', val: function (s) { return x(s.speedMul); }, cap: '×2.00' },
     crit: { about: '공격이 치명타로 적중할 확률', val: function (s) { return pctS(s.critRate); }, cap: '100%', own: pct(DATA.balance.critPerLevel * DATA.upgrades.crit.max) },
     critDmg: { about: '치명타가 적중했을 때의 피해 배율', val: function (s) { return x(s.critDmg); }, rise: function (a, b) { return riseText(b.critDmg / a.critDmg); } },
-    gold: { about: '몬스터·보스 처치 시 골드 획득량', val: function (s) { return '+' + pctS(s.goldMul - 1); } },
+    // ×10을 넘으면 배수로 (2026-12-03 공개 전 점검: 「+552002% → +552005%」가 읽기 어려웠음) — 「×5,521」
+    gold: { about: '몬스터·보스 처치 시 골드 획득량', val: function (s) { return s.goldMul >= 10 ? '×' + (s.goldMul >= 100 ? Math.floor(s.goldMul).toLocaleString('ko-KR') : s.goldMul.toFixed(1)) : '+' + pctS(s.goldMul - 1); }, rise: function (a, b) { return a.goldMul >= 10 ? riseText(b.goldMul / a.goldMul) : ''; } },
     mastery: { about: '모든 스킬에 적용되는 피해 배율', val: function (s) { return x(s.mastery); }, rise: function (a, b) { return riseText(b.mastery / a.mastery); } },
   };
   // the crit tiers' rows (2026-11-16: every tier has a rate row and a damage row; rates stop at 100%)
@@ -52,13 +53,14 @@
   }
   // 넘침 사슬 (2026-12-02): 100% 를 넘친 확률이 어디로 가는지 — 다음 열린 단계로, 마지막 열린 단계면 그 단계 피해로
   function ro(name) { var c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c % 28 && c % 28 !== 8 ? '으로' : '로'; }
+  // 이름표가 「넘침」이라 글은 숫자부터 (2026-12-03 공개 전 점검: 「넘침 넘친 70%p」로 같은 말이 겹쳤음)
   function flowText(st, key) {
     var T = DATA.critTiers, i = key === 'crit' ? 0 : T.map(function (t) { return t.rateRow; }).indexOf(key);
-    if (key === 'speed') return st.speedRaw > 2 + 1e-12 ? '넘친 ' + pctS(st.speedRaw - 2) + ' → 폭주 충전 +' + pctS(st.speedOut) : null;
+    if (key === 'speed') return st.speedRaw > 2 + 1e-12 ? pctS(st.speedRaw - 2) + ' → 폭주 충전 +' + pctS(st.speedOut) : null;
     if (i < 0) return null; var t = T[i], out = st[t.rate + 'Out'] || 0; if (!(out > 1e-12)) return null;
     var pp = (Math.round(out * 1000) / 10).toFixed(1) + '%p';
-    if ((st[t.dmg + 'Over'] || 0) > 0) return '넘친 ' + pp + ' → ' + t.short + ' 피해 +' + pctS(st[t.dmg + 'Over']);
-    for (var j = i + 1; j < T.length; j++) if ((st[T[j].rate + 'In'] || 0) > 0) return '넘친 ' + pp + ' → ' + T[j].short + ro(T[j].short);
+    if ((st[t.dmg + 'Over'] || 0) > 0) return pp + ' → ' + t.short + ' 피해 +' + pctS(st[t.dmg + 'Over']);
+    for (var j = i + 1; j < T.length; j++) if ((st[T[j].rate + 'In'] || 0) > 0) return pp + ' → ' + T[j].short + ro(T[j].short);
     return null;
   }
   // lines: [[label, text], …] in order; n = how many levels the buy button adds now (×1, ×10, ×100)

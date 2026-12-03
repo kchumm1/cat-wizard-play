@@ -23,7 +23,14 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function state() { return G().state; }
   function shown() { return CW.noticeShown(list); }
-  function firstLine(n) { var ls = String(n.text || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); return ls[0] === '안녕하세요, 냥법사님!' && ls[1] ? ls[1] : ls[0] || ''; }
+  // 목록 요약: 첫 문단을 한 줄로 이어 붙임 — 줄바꿈 자리에서 「…「공지」에서」처럼 문장이 끊겨 보였음 (2026-12-03 공개 전 점검).
+  // 길면 칸 끝에서 「…」로 줄어듦 (.nzsub). 인사말은 건너뜀
+  function firstLine(n) {
+    var paras = String(n.text || '').split(/\n\s*\n/).map(function (p) { return p.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).join(' '); }).filter(Boolean);
+    var first = paras[0] || '', hi = '안녕하세요, 냥법사님!';
+    if (first.indexOf(hi) === 0) first = first.slice(hi.length).trim() || paras[1] || '';
+    return first;
+  }
 
   // the red dot on the 공지 button
   function noticeDot() {

@@ -30,5 +30,7 @@
     DATA.relics.forEach(function (r) { var lv = own[r.id] || 0; if (lv) b[r.stat] = (b[r.stat] || 0) + lv * r.per; });
     return b;
   }
-  return { relicCost: relicCost, relicMax: relicMax, relicById: relicById, summonRelics: summonRelics, relicStats: relicStats };
+  // 모든 유물이 최대 (2026-12-02 공개 전 점검): 소환하면 1개당 refund 다이아만 돌아와 크게 손해 — 화면이 버튼을 끔
+  function relicsAllMax(state) { var own = state.relics || {}; return DATA.relics.every(function (r) { return (own[r.id] || 0) >= relicMax(r); }); }
+  return { relicCost: relicCost, relicMax: relicMax, relicById: relicById, summonRelics: summonRelics, relicStats: relicStats, relicsAllMax: relicsAllMax };
 });

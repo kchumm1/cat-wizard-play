@@ -43,14 +43,21 @@
   function capOf(d) { return DATA.critConf.caps.sigil[d.kind]; }
   // the options that can roll: open tiers only; awaken = the awakened family, else the usual one
   function pool(state, awaken) { return DATA.sigilStats.filter(function (d) { return !!d.awaken === !!awaken && statOpen(state, d); }); }
-  function addSigil(state, grade, rng, awaken, reserve) {
+  // keep: the option to use when none of the family is open yet (합성 — 2026-12-02 공개 전 점검: 오메가가 닫힌 저장에서
+  // 각성 3개를 합성하면 뽑을 옵션이 없어 결과 없이 3개가 다 사라졌음)
+  function addSigil(state, grade, rng, awaken, reserve, keep) {
     rng = rng || Math.random;
     var b = box(state); if (b.items.length >= C.cap && !reserve) return null;
-    var p = pool(state, awaken); if (!p.length) return null;
-    var stat = p[Math.min(p.length - 1, Math.floor(rng() * p.length))].stat;
+    var p = pool(state, awaken); if (!p.length && !keep) return null;
+    var stat = p.length ? p[Math.min(p.length - 1, Math.floor(rng() * p.length))].stat : keep;
     var it = { id: 's' + (++b.seq), grade: Math.max(0, Math.min(C.gradeMul.length - 1, grade)), q: Math.max(0, Math.min(1, rng())), stat: stat, lock: false };
     if (b.items.length < C.cap) b.items.push(it);
-    else (b.fieldReserve || (b.fieldReserve = [])).push(it);
+    else if (!b.fieldReserve || b.fieldReserve.length < C.reserveMax) (b.fieldReserve || (b.fieldReserve = [])).push(it);
+    else {   // 대기 칸도 가득 (2026-12-02 공개 전 점검: 끝없이 쌓여 저장이 커졌음) → 분해한 값으로 바로
+      b.stone += stonesOf(it);
+      var sh = shardsOf(it); if (sh) state.awakenShard = (state.awakenShard || 0) + sh;
+      it.melted = true;
+    }
     return it;
   }
   function sigilSlots(state) { return Math.min(C.slotsMax, C.slotsBase + Math.floor(box(state).lv / C.slotsPer)); }
@@ -113,7 +120,7 @@
     others.forEach(function (x) { remove(state, x.id); });
     if (!roll.ok) return { fail: true, kept: it, grade: it.grade + 1, rate: roll.rate, next: roll.next };
     remove(state, it.id);
-    return addSigil(state, it.grade + 1, rng, aw);
+    return addSigil(state, it.grade + 1, rng, aw, false, it.stat);
   }
   function sigilLvCost(lv) { return Math.ceil(C.lvCostBase * Math.pow(C.lvCostGrowth, lv)); }
   function sigilLvUp(state) {

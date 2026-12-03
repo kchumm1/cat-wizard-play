@@ -57,7 +57,9 @@
   // way, 2026-11-25): those bosses are the last stage of their difficulty and cannot be fought again, so the job comes when
   // the save is loaded — one after the other (a 10th-job save that beat both goes straight to the 12th, one celebration).
   // Returns the new tier (and sets it) or null. friend: the 체험판 never gets it (js/friend.js)
-  var LATE_STEPS = [[10, TIER11, 11], [11, TIER12, 12]];
+  // 9 → 10 (2026-12-02 공개 전 점검): a 체험판 save stays on the 9th job even past 루나틱 5-31 (no 10th job there) and that
+  // boss cannot be fought again — brought to 형꺼 it gets the 10th job the same way
+  var LATE_STEPS = [[9, TIER10, 10], [10, TIER11, 11], [11, TIER12, 12]];
   function lateTier(state, friend) {
     if (friend || !state) return null;
     var got = null;

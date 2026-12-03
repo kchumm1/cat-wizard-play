@@ -47,7 +47,7 @@
   }
   function dayHtml(s) {
     var c = ctx(), g = CW.goalsToday(s, today(), c), have = g.list.filter(function (x) { return x.got; }).length, h = hero('day');
-    if (g.owed.length) h += '<div class="gprow owed" style="--i:0"><span class="gpic">' + img('ms-box-d') + '</span><div class="gptxt"><b>어제 못 받은 보상</b><small>' + g.owed.length + '개 · 다 해 놓고 못 받은 것</small></div><button class="gpget" data-gp="owed">받기</button></div>';
+    if (g.owed.length) h += '<div class="gprow owed" style="--i:0"><span class="gpic">' + img('ms-box-d') + '</span><div class="gptxt"><b>어제 못 받은 보상</b><small>' + g.owed.length + '개 · 다 하고 못 받은 보상</small></div><button class="gpget" data-gp="owed">받기</button></div>';
     h += g.list.map(function (x, i) { return rowHtml(x, i, false, s); }).join('');
     return h + boxHtml(false, CW.goalBoxReady(s), g.box, have, g.list.length);
   }

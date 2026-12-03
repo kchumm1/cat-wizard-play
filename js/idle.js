@@ -28,7 +28,7 @@
   function idleSwipeDone(dy, ms) { return dy <= -120 || (dy <= -40 && ms < 250); }
   function idleTimeText(sec) {
     var m = Math.floor(Math.max(0, sec || 0) / 60), h = Math.floor(m / 60);
-    return h ? h + '시간 ' + (m % 60) + '분' : m + '분';
+    return h ? h + '시간 ' + (m % 60) + '분' : m ? m + '분' : '1분 미만';   // 「0분」 대신 (2026-12-03)
   }
   return { idleTally: idleTally, idleAdd: idleAdd, idleStars: idleStars, idleSwipeDone: idleSwipeDone, idleTimeText: idleTimeText,
     IDLE_STARS: IDLE_STARS, IDLE_LINES: IDLE_LINES, IDLE_STAR_MS: STAR_MS };

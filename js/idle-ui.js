@@ -48,7 +48,7 @@
     set('kill', CW.fmt(tally.kill) + '마리');
     set('gold', '+' + CW.fmtGold(tally.gold));
     // dusts come in small parts: one decimal while under 100 so the line moves from the first kills
-    var dz = function (v) { return '+' + (v < 100 ? (Math.floor(v * 10) / 10).toFixed(1) : CW.fmt(Math.floor(v))); };
+    var dz = function (v) { return '+' + (v < 0.1 ? '0' : v < 100 ? (Math.floor(v * 10) / 10).toFixed(1) : CW.fmt(Math.floor(v))); };   // 0은 「+0」 (「+0.0」이 어색했음, 2026-12-03)
     set('rdust', dz(tally.runeDust)); set('sdust', dz(tally.sigilDust));
     set('xp', '+' + CW.fmt(tally.xp));
   }

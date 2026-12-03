@@ -185,7 +185,9 @@
     else if (b.stat === 'all') st.finalMul = (st.finalMul || 1) * m;
     else if (b.stat === 'bossAll') { st.bossDmg = (st.bossDmg || 1) * m; st.finalMul = (st.finalMul || 1) * (1 + (b.val2 || 0)); }
     else if (b.stat === 'gold') st.goldMul = (st.goldMul || 1) * m;
-    else if (b.stat === 'crit') (DATA.critTiers || []).forEach(function (t) { if (st[t.dmg] > 0) st[t.dmg] *= m; });
+    // 치명타 피해 +N% (2026-12-02 공개 전 점검): 크리가 더해 주는 몫(배율 - 1)에 곱함 — 배율 전체(1 포함)에 곱하면 크리 합
+    // 방식(economy critMul)에서 몫이 몇 배로 부풀어 같은 등급 다른 펫 버프보다 훨씬 셌음 (끝판 ×2.38, 거품 ×1.88)
+    else if (b.stat === 'crit') (DATA.critTiers || []).forEach(function (t) { if (st[t.dmg] > 1) st[t.dmg] = 1 + (st[t.dmg] - 1) * m; });
     return st;
   }
   // the 내 펫 skill line (js/pet-ui.js), in plain words (2026-11-23, 형: 「화면 전체에 낙뢰 + 감전 · 냥법사 1.56초치」 이게 뭔 말이야

@@ -64,10 +64,12 @@
   // a long name is made just small enough to fit its pill
   function fitNames() {
     page.querySelectorAll('.dxname').forEach(function (n) {
-      n.style.fontSize = '';
-      var room = n.clientWidth - 2, r = document.createRange(); r.selectNodeContents(n);
-      var w = r.getBoundingClientRect().width;
-      if (w > room && room > 0) n.style.fontSize = (parseFloat(getComputedStyle(n).fontSize) * room / w).toFixed(2) + 'px';
+      n.style.fontSize = ''; n.classList.remove('wide');
+      var fit = function () { var room = n.clientWidth - 2, r = document.createRange(); r.selectNodeContents(n); var w = r.getBoundingClientRect().width; return w > room && room > 0 ? parseFloat(getComputedStyle(n).fontSize) * room / w : 0; };
+      var f = fit();
+      // 아주 긴 이름(「달걀갑옷 오리너구리」 7px)은 이름 칸을 카드 폭까지 넓혀 읽히는 크기로 (2026-12-03 공개 전 점검)
+      if (f && f < 9.5) { n.classList.add('wide'); f = fit(); }
+      if (f) n.style.fontSize = Math.max(8.5, f).toFixed(2) + 'px';
     });
   }
 
@@ -82,7 +84,8 @@
     };
     var els = page.querySelectorAll('[data-pic]');
     if (!('IntersectionObserver' in root)) { els.forEach(show); return; }
-    io = new IntersectionObserver(function (es) { es.forEach(function (x) { if (x.isIntersecting) { io.unobserve(x.target); show(x.target); } }); }, { root: page.querySelector('.dxbody'), rootMargin: '300px 0px' });
+    // 미리 받는 거리 300 → 1500px (2026-12-03 공개 전 점검: 빨리 내리면 그림이 늦게 떠 빈 칸으로 보였음)
+    io = new IntersectionObserver(function (es) { es.forEach(function (x) { if (x.isIntersecting) { io.unobserve(x.target); show(x.target); } }); }, { root: page.querySelector('.dxbody'), rootMargin: '1500px 0px' });
     els.forEach(function (el) { io.observe(el); });
   }
 

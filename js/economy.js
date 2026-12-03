@@ -87,11 +87,16 @@
   // few days (measured 584 -> 934 in three days on 슬레이어 킹). With the cap an attack level always takes about
   // goldCapKills monsters there. Normal difficulty is as it was (its pace is tuned, tests/balance).
   // goldMul: the player's gold bonus the caller multiplies by afterwards — the cap is on the gold really received.
+  // 상한에 걸려도 골드 배율이 조금은 (2026-12-02 공개 전 점검, 형: 「조금 빨라지게」): 예전엔 배율로 나눠 놓고 다시 곱해
+  // 허리띠·골드 줄·황금 물약이 어드밴스부터 효과 0 → 받는 골드 = 상한 × (1 + goldCapBonus × log10 배율), 형 저장 ×5,521 → ×1.37.
+  // 평균 플레이어는 상한에 거의 안 걸려 진행 날짜는 그대로 (tests/balance)
+  function goldCapBoost(goldMul) { return 1 + (B.goldCapBonus || 0) * Math.log10(Math.max(1, goldMul || 1)); }
   function stageGold(state, i, goldMul) {
     i = i === undefined ? state.stage || 0 : i;
     var g = cap(monsterGold(i + SPAN * (state.diff || 0)));
     if (!state.diff || !state.up || !B.goldCapKills) return g;
-    return Math.min(g, upgradeCost('atk', state.up.atk || 0) / B.goldCapKills / Math.max(1, goldMul || 1));
+    var m = Math.max(1, goldMul || 1);
+    return Math.min(g, upgradeCost('atk', state.up.atk || 0) / B.goldCapKills / m * goldCapBoost(m));
   }
   function bossGems(i, first) {
     var region = Math.floor(i / 31);
@@ -177,10 +182,13 @@
     return k;
   }
   // how many more levels the row can still be bought: up to the max, or past it up to the 한계점 (max + overCap) when the
-  // levels past the max raise something (2026-12-02). A row with no max never ends
+  // levels past the max raise something (2026-12-02). A row with no max never ends — until its next level costs 1e300 (the
+  // price wall tryUpgrade stops at: 2026-12-02 공개 전 점검, the button stayed on there and did nothing; 공격력 Lv.6075)
   function upgradeRoom(state, key) {
-    var u = DATA.upgrades[key]; if (!u) return 0; if (u.max === null) return Infinity;
-    return Math.max(0, (overTarget(key) ? u.max + B.overCap : u.max) - ((state.up || {})[key] || 0));
+    var u = DATA.upgrades[key]; if (!u) return 0;
+    var lv = (state.up || {})[key] || 0; if (!(upgradeCost(key, lv, state) < CAP)) return 0;
+    if (u.max === null) return Infinity;
+    return Math.max(0, (overTarget(key) ? u.max + B.overCap : u.max) - lv);
   }
   // ×10·×100 (2026-12-02): how many of the next `want` levels the gold buys now, never past upgradeRoom, and what they cost
   function bulkBuy(state, key, want) {
@@ -481,7 +489,7 @@
     return cap(killsPerSecond(state, st) * stageGold(state, undefined, st.goldMul) * st.goldMul * B.killPay);
   }
   return {
-    stageMonsterHp: stageMonsterHp, stageBossHp: stageBossHp, rawBossHp: rawBossHp, fieldHp: fieldHp, hpMemoReset: hpMemoReset, curveMul: curveMul, stageGold: stageGold, diffOf: diffOf,
+    stageMonsterHp: stageMonsterHp, stageBossHp: stageBossHp, rawBossHp: rawBossHp, fieldHp: fieldHp, hpMemoReset: hpMemoReset, curveMul: curveMul, stageGold: stageGold, goldCapBoost: goldCapBoost, diffOf: diffOf,
     monsterHp: monsterHp, bossHp: bossHp, monsterGold: monsterGold, bossGems: bossGems,
     hpRescale: hpRescale, critTierOpen: critTierOpen, tierRates: tierRates, tierDmgs: tierDmgs,
     isWeak: isWeak, regionOf: regionOf, surgeTick: surgeTick, surgeFactor: surgeFactor, weakFactor: weakFactor, upgradeBonus: upgradeBonus, bonusBySource: bonusBySource, upgradeCostN: upgradeCostN, upgradeRoom: upgradeRoom, bulkBuy: bulkBuy, tryUpgradeN: tryUpgradeN, upgradeOpen: upgradeOpen, upgradeNeed: upgradeNeed, rollCrit: rollCrit, critFactor: critFactor, upgradeCost: upgradeCost, tryUpgrade: tryUpgrade, stats: stats, overInfo: overInfo, overAdd: overAdd, overBonus: overBonus, chainRates: chainRates, speedSplit: speedSplit, surgeSpill: surgeSpill, hitDamage: hitDamage, hitParts: hitParts, atkLevelGain: atkLevelGain,
