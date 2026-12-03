@@ -16,6 +16,9 @@
     var PLANE = new T.PlaneGeometry(2, 2);   // shared by the paws and the rings (never disposed)
     function ease(x) { x = Math.min(1, Math.max(0, x)); return 1 - (1 - x) * (1 - x); }
     function ease3(x) { x = Math.min(1, Math.max(0, x)); return 1 - Math.pow(1 - x, 3); }
+    // (2026-12-02, 형: 스킬이 진짜 잘 안 보여 → 「은빛을 칠해 그리기」) 빛을 더하던 가운데(add)도 은빛을 덮어 칠한다 -
+    // 밝은 모래 바닥·눈송이 위에서 더한 빛이 하얗게 묻혀 사라졌음. 셰이더는 모두 색+투명도를 그대로 내보내 그대로 맞음.
+    function PAINT(add) { return T.NormalBlending; }
     function addMesh(m, order) { m.renderOrder = order || 6; m.frustumCulled = false; (sc.fxGroup || sc.scene).add(m); live.push(m); return m; }
     function kill(m) { var i = live.indexOf(m); if (i >= 0) live.splice(i, 1); if (m.parent) m.parent.remove(m); if (m.geometry && !m.userData.shareGeo) m.geometry.dispose(); if (m.material) m.material.dispose(); }
 
@@ -28,9 +31,11 @@
     var RIB_HEAD = 'uniform vec3 uCol;uniform float uHead,uTail,uAlpha,uClipY;varying float vU;varying float vV;varying float vWY;' +
       'void main(){if(vWY>uClipY)discard;float d=uHead-vU;if(d<0.0||d>uTail)discard;float k=1.0-d/uTail;float w=mix(0.2,1.0,k);' +
       'float ac=(1.0-abs(vV*2.0-1.0))-(1.0-w);if(ac<=0.0)discard;ac/=w;';
-    var RIB_CORE = RIB_HEAD + 'float core=smoothstep(0.45,1.0,ac);vec3 col=mix(uCol,vec3(1.0),core*k);' +
-      'float a=smoothstep(0.15,0.5,ac)*k*uAlpha;gl_FragColor=vec4(col,a);}';
-    var RIB_EDGE = RIB_HEAD + 'float a=(1.0-smoothstep(0.12,0.32,ac))*smoothstep(0.0,0.06,ac)*k*uAlpha*0.9;gl_FragColor=vec4(uCol,a);}';
+    // (2026-12-02 3rd, 형: 또렷하게 잘 보였으면) the navy rim is broader and solid, the bright middle starts further in - on
+    // bright sand and under the snow the white middle alone melted into the ground
+    var RIB_CORE = RIB_HEAD + 'float core=smoothstep(0.5,1.0,ac);vec3 col=mix(uCol,vec3(1.0),core*k);' +
+      'float a=smoothstep(0.28,0.5,ac)*k*uAlpha;gl_FragColor=vec4(col,a);}';
+    var RIB_EDGE = RIB_HEAD + 'float a=(1.0-smoothstep(0.3,0.44,ac))*smoothstep(0.0,0.05,ac)*k*uAlpha;gl_FragColor=vec4(uCol,a);}';
     var UPV = new T.Vector3(0, 1, 0);
     function curvePts(from, to, bend, n) {
       // a quadratic curve bowed by bend (a vector added to the middle)
@@ -56,7 +61,7 @@
     }
     function ribMat(fs, col, add) {
       return new T.ShaderMaterial({ vertexShader: RIB_VS, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
-        blending: add ? T.AdditiveBlending : T.NormalBlending,
+        blending: PAINT(add),
         uniforms: { uCol: { value: new T.Color(col) }, uHead: { value: 0 }, uTail: { value: 0.35 }, uAlpha: { value: 1 }, uClipY: { value: 1e6 } } });
     }
     // streak(from, to, o): o.w width (0.16), o.life seconds (0.4), o.col (mint), o.edge (deep teal), o.bend (Vector3),
@@ -85,13 +90,13 @@
     var LR_FS = 'varying vec2 vUv;uniform float uR,uW,uAlpha;uniform vec3 uCol;' +
       'void main(){float r=length(vUv*2.0-1.0);float d=abs(r-uR);float a=1.0-smoothstep(uW*0.5,uW*0.5+0.004,d);if(a<=0.0)discard;gl_FragColor=vec4(uCol,a*uAlpha);}';
     function airRing(p, r0, r1, life, col, shadow) {
-      var L = life || 0.4, M = Math.max(r0, r1) + 0.3, t = 0, W = 0.07, sh = shadow === undefined ? 0.5 : shadow;
+      var L = life || 0.4, M = Math.max(r0, r1) + 0.3, t = 0, W = 0.08, sh = shadow === undefined ? 0.9 : Math.min(1, shadow * 1.8);
       function mkLine(add, c, w, order) {
         var m = addMesh(new T.Mesh(PLANE, new T.ShaderMaterial({ vertexShader: PAW_VS, fragmentShader: LR_FS, transparent: true, depthWrite: false, depthTest: false,
-          blending: add ? T.AdditiveBlending : T.NormalBlending, uniforms: { uR: { value: 0 }, uW: { value: w / M }, uAlpha: { value: 1 }, uCol: { value: new T.Color(c) } } })), order);
+          blending: PAINT(add), uniforms: { uR: { value: 0 }, uW: { value: w / M }, uAlpha: { value: 1 }, uCol: { value: new T.Color(c) } } })), order);
         m.userData.shareGeo = true; m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.05, p.z); m.scale.setScalar(M); return m;
       }
-      var edge = sh > 0 ? mkLine(false, NAVY, W * 2.4, 2.3) : null, core = mkLine(true, col || PALE, W, 2.31);
+      var edge = sh > 0 ? mkLine(false, NAVY, W * 3.2, 2.3) : null, core = mkLine(true, col || PALE, W, 2.31);
       tick(function (dt) {
         t += dt; var k = Math.min(1, t / L), rad = r0 + (r1 - r0) * ease(k), a = 1 - k * k;
         if (edge) { edge.material.uniforms.uR.value = rad / M; edge.material.uniforms.uAlpha.value = a * sh; }
@@ -109,9 +114,10 @@
     // the mark a wind blow leaves on a monster: a mint flash, a ring and blades flung off it
     function windHit(m, k) {
       var p = sc.mobPos(m), b = (k || 1) * (m.boss ? 1.5 : 1);
-      E({ sys: 'norm', pos: p, frame: 'star', color: [WHITE, PALE], size: [0.35 * b, 1.1 * b], ease: 1, life: 0.18, spin: rr(-6, 6), alpha: 1 });
-      E({ sys: 'norm', pos: p, frame: 'ring', color: WHITE, size: [0.25 * b, 0.8 * b], ease: 1, life: 0.16, alpha: 0.5 });
-      chips(p, 5, 3.2 * b);
+      E({ sys: 'norm', pos: p, frame: 'ring', color: NAVY, size: [0.35 * b, 1.35 * b], ease: 1, life: 0.2, alpha: 0.85 });
+      E({ sys: 'norm', pos: p, frame: 'star', color: [WHITE, PALE], size: [0.45 * b, 1.4 * b], ease: 1, life: 0.2, spin: rr(-6, 6), alpha: 1 });
+      E({ sys: 'norm', pos: p, frame: 'ring', color: WHITE, size: [0.3 * b, 1.1 * b], ease: 1, life: 0.18, alpha: 0.9 });
+      chips(p, 6, 3.6 * b);
     }
     // the thick of the crowd (the rule 하늘 폭포 found, 2026-11-23): the monster with the most others round it, the ones that
     // have arrived counting double, a spot far from the middle of the picture counting for less
@@ -128,6 +134,25 @@
     // onScreen(m, top): its middle inside the picture, under top (the top bar's lower edge)
     function onScreen(m, top) { var p = V(m.x, 0.6, m.z).project(sc.camera); return Math.abs(p.x) <= 1 && p.y >= -1 && p.y <= (top === undefined ? 1 : top); }
     // the monster standing nearest (x, z), within r; null if none
+    // (2026-12-02 2nd, 형: 스킬 나가는 방향·자리·타이밍 이상 → 셋 다 고쳐) the part of the picture the fight shows: under the
+    // top bar, over the quest line and skill buttons (things drawn below that line were hidden behind the buttons)
+    function floorLine() {
+      var cv = sc.renderer && sc.renderer.domElement, r = cv && cv.getBoundingClientRect && cv.getBoundingClientRect(), y = -1;
+      if (!r || !r.height || typeof document === 'undefined') return y;
+      ['#quest', '#skillbar'].forEach(function (q) {
+        var el = document.querySelector(q), b = el && el.getBoundingClientRect();
+        if (b && b.width > 0 && b.height > 0) y = Math.max(y, 1 - 2 * (b.top - r.top) / r.height);
+      });
+      return y;
+    }
+    function picY(y) { return y >= floorLine() + 0.06 && y <= barLine() - 0.04; }
+    function onPic(m) { var p = V(m.x, 0.6, m.z).project(sc.camera); return Math.abs(p.x) <= 0.9 && picY(p.y); }
+    // a point on the ground (x, z) drawn in toward the wizard until it is on that part of the picture
+    function toPic(x, z) {
+      var H = sc.heroState ? sc.heroState() : { x: 0, z: 0 }, q = { x: x, z: z };
+      for (var i = 0; i < 16; i++) { var pp = V(q.x, 0.6, q.z).project(sc.camera); if (Math.abs(pp.x) <= 0.85 && picY(pp.y)) break; q.x += (H.x - q.x) * 0.2; q.z += (H.z - q.z) * 0.2; }
+      return q;
+    }
     function nearLive(x, z, r) { var best = null, bd = r; sc.mobs().forEach(function (m) { if (!m.alive) return; var d = Math.hypot(m.x - x, m.z - z); if (d <= bd) { bd = d; best = m; } }); return best; }
     function crowdCentre(list) {
       var REACH = 2.4, arrived = list.filter(function (m) { return m.arrived; }), cand = arrived.length ? arrived : list;
@@ -167,7 +192,7 @@
     function pawPlane(flat, order) {
       function mk(fs, add, col) {
         return new T.ShaderMaterial({ vertexShader: PAW_VS, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
-          blending: add ? T.AdditiveBlending : T.NormalBlending,
+          blending: PAINT(add),
           uniforms: { uT: { value: 0 }, uAlpha: { value: 1 }, uFill: { value: 0 }, uRim: { value: 0 }, uRing: { value: 0 }, uW: { value: 0.1 }, uCol: { value: new T.Color(col) } } });
       }
       var edge = addMesh(new T.Mesh(PLANE, mk(PAW_EDGE, false, NAVY)), order || 6), core = addMesh(new T.Mesh(PLANE, mk(PAW_CORE, true, SILVER)), (order || 6) + 0.01);
@@ -186,6 +211,124 @@
         },
         kill: function () { if (dead) return; dead = true; kill(edge); kill(core); }
       };
+    }
+
+    // ---------- painted cards (2026-12-03 시안 2: 「종이 띠」 → 빛과 바람으로 칠한 그림) ----------
+    // The wind sword, the crescent of light and the slash are painted once on a canvas (bright inside, a soft sky-blue glow
+    // round, a fine navy line so they hold on bright sand) and drawn as cards facing the camera, turned on the screen plane.
+    var TEXC = CW._windTex || (CW._windTex = {});
+    function paintTex(key, w, h, draw) {
+      if (TEXC[key]) return TEXC[key];
+      var cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
+      var t = new T.CanvasTexture(cv); t.generateMipmaps = false; t.minFilter = T.LinearFilter; return (TEXC[key] = t);
+    }
+    // the wind sword, its point at the right: a slim blade with a fuller line, a guard, a grip, a ribbon of wind round it
+    function swordTex() {
+      return paintTex('sword', 512, 128, function (x, W, H) {
+        var cy = H / 2, L = 300, B = 190, bw = 15;   // blade from B to B+L
+        x.save(); x.shadowColor = 'rgba(110,200,255,1)'; x.shadowBlur = 22;
+        var g = x.createLinearGradient(0, cy - bw, 0, cy + bw); g.addColorStop(0, '#9cc4e8'); g.addColorStop(0.42, '#ffffff'); g.addColorStop(0.58, '#eef8ff'); g.addColorStop(1, '#7aa3cc');
+        x.fillStyle = g; x.beginPath(); x.moveTo(B, cy - bw); x.lineTo(B + L * 0.74, cy - bw * 0.8); x.lineTo(B + L, cy); x.lineTo(B + L * 0.74, cy + bw * 0.8); x.lineTo(B, cy + bw); x.closePath(); x.fill();
+        x.fill(); x.restore();
+        x.strokeStyle = '#24457a'; x.lineWidth = 3; x.stroke();
+        x.strokeStyle = 'rgba(70,125,190,0.9)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(B + 6, cy); x.lineTo(B + L * 0.8, cy); x.stroke();
+        x.fillStyle = 'rgba(255,255,255,0.9)'; x.beginPath(); x.moveTo(B + 10, cy - bw + 3); x.lineTo(B + L * 0.7, cy - bw * 0.8 + 3); x.lineTo(B + L * 0.95, cy - 1); x.lineTo(B + 10, cy - 4); x.fill();
+        // the guard: a crescent of light across, its ends swept forward
+        x.save(); x.shadowColor = 'rgba(110,200,255,1)'; x.shadowBlur = 14; x.fillStyle = '#e6f4ff';
+        x.beginPath(); x.moveTo(B - 4, cy - 38); x.quadraticCurveTo(B - 22, cy, B - 4, cy + 38); x.quadraticCurveTo(B + 8, cy, B - 4, cy - 38); x.fill(); x.restore();
+        x.strokeStyle = '#24457a'; x.lineWidth = 2.5; x.stroke();
+        // grip and pommel
+        x.fillStyle = '#4b6f9f'; x.fillRect(B - 78, cy - 7, 66, 14); x.strokeStyle = '#1d3763'; x.lineWidth = 2; x.strokeRect(B - 78, cy - 7, 66, 14);
+        x.strokeStyle = 'rgba(220,240,255,0.8)'; x.lineWidth = 2; for (var i = 0; i < 5; i++) { x.beginPath(); x.moveTo(B - 74 + i * 13, cy - 7); x.lineTo(B - 66 + i * 13, cy + 7); x.stroke(); }
+        x.save(); x.shadowColor = 'rgba(110,200,255,1)'; x.shadowBlur = 12; x.fillStyle = '#f2faff'; x.beginPath(); x.arc(B - 86, cy, 10, 0, 7); x.fill(); x.restore();
+        x.strokeStyle = '#24457a'; x.lineWidth = 2; x.stroke();
+        // a ribbon of wind wound round it
+        x.save(); x.shadowColor = 'rgba(140,215,255,1)'; x.shadowBlur = 8; x.strokeStyle = 'rgba(255,255,255,0.92)'; x.lineWidth = 3.5; x.lineCap = 'round'; x.beginPath();
+        for (var t = 0; t <= 1; t += 0.01) { var px = B - 70 + t * (L + 40), py = cy + Math.sin(t * 13) * 30 * (1 - t * 0.7); if (t) x.lineTo(px, py); else x.moveTo(px, py); }
+        x.stroke(); x.restore();
+      });
+    }
+    // a soft tail of light (bright at the right end, gone at the left)
+    function tailTex() {
+      return paintTex('tail', 256, 64, function (x, W, H) {
+        var g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(170,220,255,0)'); g.addColorStop(0.7, 'rgba(215,240,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0.9)');
+        x.fillStyle = g; x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H * 0.12); x.lineTo(W, H * 0.88); x.closePath(); x.fill();
+        var g2 = x.createLinearGradient(0, 0, W, 0); g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(1, 'rgba(255,255,255,1)');
+        x.fillStyle = g2; x.fillRect(W * 0.2, H / 2 - 2, W * 0.8, 4);
+      });
+    }
+    // the crescent of light, its curve leading to the right: a white cutting edge, sky blue behind it fading to nothing
+    function crescentTex() {
+      return paintTex('crescent', 512, 512, function (x, W, H) {
+        var cx = 96, cy = H / 2, R = 360, a0 = -0.72, a1 = 0.72, TH = 200, N = 80;
+        for (var i = 0; i < N; i++) {
+          var t = i / N, a = a0 + (a1 - a0) * t, b = a + (a1 - a0) / N + 0.004, w = TH * Math.pow(Math.sin(Math.PI * t), 0.8);
+          var g = x.createRadialGradient(cx, cy, R - w, cx, cy, R);
+          g.addColorStop(0, 'rgba(120,190,255,0)'); g.addColorStop(0.3, 'rgba(150,210,255,0.5)'); g.addColorStop(0.7, 'rgba(205,235,255,0.9)'); g.addColorStop(0.9, 'rgba(240,250,255,1)'); g.addColorStop(1, 'rgba(255,255,255,1)');
+          x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R, a, b); x.arc(cx, cy, R - w, b, a, true); x.closePath(); x.fill();
+        }
+        // speed lines inside it
+        x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineCap = 'round';
+        for (var j = 0; j < 6; j++) { x.lineWidth = 3 - j * 0.3; x.beginPath(); x.arc(cx, cy, R - 30 - j * 18, a0 * (0.8 - j * 0.08), a1 * (0.8 - j * 0.08)); x.stroke(); }
+        // the cutting edge: glowing white, a navy line just outside it
+        x.save(); x.shadowColor = 'rgba(120,205,255,1)'; x.shadowBlur = 26; x.strokeStyle = '#ffffff'; x.lineWidth = 14; x.beginPath(); x.arc(cx, cy, R - 6, a0 * 0.97, a1 * 0.97); x.stroke(); x.stroke(); x.restore();
+        x.strokeStyle = 'rgba(30,65,125,0.9)'; x.lineWidth = 4; x.beginPath(); x.arc(cx, cy, R + 5, a0 * 0.9, a1 * 0.9); x.stroke();
+      });
+    }
+    // (2026-12-03 4th, 형: 초승달이 안 보이고 칼날 느낌이 없어) a solid moon-shaped blade, its curve leading to the right:
+    // two sharp points, a white cutting edge outside, deep blue inside, a navy line all round, a glow - nothing see-through
+    function moonBladeTex() {
+      return paintTex('moonblade', 320, 512, function (x, W, H) {
+        var cy = H / 2, h = 228, off = 74, R = Math.sqrt(h * h + off * off / 4), x1 = W - 14 - R, x2 = x1 - off;
+        var t1 = Math.atan2(h, -off / 2), t2 = Math.atan2(h, off / 2);
+        function path() { x.beginPath(); x.arc(x1, cy, R, -t1, t1, false); x.arc(x2, cy, R, t2, -t2, true); x.closePath(); }
+        var g = x.createRadialGradient(x2, cy, R - 2, x2, cy, R + off);
+        g.addColorStop(0, '#2c64b8'); g.addColorStop(0.35, '#5aa6ef'); g.addColorStop(0.7, '#bfe6ff'); g.addColorStop(0.9, '#ffffff'); g.addColorStop(1, '#ffffff');
+        x.save(); x.shadowColor = 'rgba(90,190,255,1)'; x.shadowBlur = 26; path(); x.fillStyle = g; x.fill(); x.fill(); x.restore();
+        path(); x.fillStyle = g; x.fill();
+        x.lineJoin = 'miter'; x.strokeStyle = '#14305c'; x.lineWidth = 6; path(); x.stroke();
+        // a hard white glint just inside the cutting edge, and a fine bright line along the inner curve
+        x.lineCap = 'round'; x.strokeStyle = '#ffffff'; x.lineWidth = 7; x.beginPath(); x.arc(x1, cy, R - 9, -t1 * 0.62, t1 * 0.62); x.stroke();
+        x.strokeStyle = 'rgba(200,235,255,0.9)'; x.lineWidth = 2.5; x.beginPath(); x.arc(x2, cy, R + 8, -t2 * 0.7, t2 * 0.7); x.stroke();
+      });
+    }
+    // a slash: a long thin lens of white light, a sky-blue glow, a navy line round it
+    function slashTex() {
+      return paintTex('slash', 512, 64, function (x, W, H) {
+        var cy = H / 2, m = 14, hw = 9;
+        function lens(h) { x.beginPath(); x.moveTo(m, cy); x.quadraticCurveTo(W / 2, cy - h * 2, W - m, cy); x.quadraticCurveTo(W / 2, cy + h * 2, m, cy); x.closePath(); }
+        x.save(); x.shadowColor = 'rgba(110,200,255,1)'; x.shadowBlur = 16; lens(hw + 2); x.fillStyle = '#24457a'; x.fill(); x.restore();
+        lens(hw); x.fillStyle = '#ffffff'; x.fill();
+      });
+    }
+    var CARD_VS = 'varying vec2 vUv;varying float vWY;void main(){vUv=uv;vWY=(modelMatrix*vec4(position,1.0)).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
+    var CARD_FS = 'uniform sampler2D uMap;uniform float uAlpha,uClipY,uWhite;varying vec2 vUv;varying float vWY;' +
+      'void main(){if(vWY>uClipY)discard;vec4 c=texture2D(uMap,vUv);c.rgb=mix(c.rgb,vec3(1.0),clamp(uWhite,0.0,1.0)*c.a);gl_FragColor=vec4(c.rgb,c.a*uAlpha);}';
+    var QZ = new T.Quaternion(), ZAX = new T.Vector3(0, 0, 1);
+    // card(tex, order): set(pos, ang, len, hgt, o) - its middle at pos, turned ang on the screen plane, len along / hgt across;
+    // o.alpha, o.white, o.clipY (nothing drawn above this height)
+    function card(tex, order) {
+      var m = addMesh(new T.Mesh(PLANE, new T.ShaderMaterial({ vertexShader: CARD_VS, fragmentShader: CARD_FS, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
+        blending: T.NormalBlending, uniforms: { uMap: { value: tex }, uAlpha: { value: 0 }, uClipY: { value: 1e6 }, uWhite: { value: 0 } } })), order || 6.46);
+      m.userData.shareGeo = true; var dead = false;
+      return {
+        set: function (pos, ang, len, hgt, o) {
+          if (dead) return; o = o || {};
+          m.position.copy(pos); m.quaternion.copy(sc.camera.quaternion).multiply(QZ.setFromAxisAngle(ZAX, ang)); m.scale.set(len / 2, hgt / 2, 1);
+          var u = m.material.uniforms; u.uAlpha.value = o.alpha === undefined ? 1 : o.alpha; u.uWhite.value = o.white || 0; u.uClipY.value = o.clipY === undefined ? 1e6 : o.clipY;
+        },
+        kill: function () { if (!dead) { dead = true; kill(m); } }
+      };
+    }
+    // a painted slash that is drawn in from its back end and fades: at P, turned ang, len long (boss bigger)
+    function slashAt(P, ang, len, hgt, life, delay) {
+      var sl = card(slashTex(), 6.5), t = -(delay || 0), d = V(1, 0, 0).applyQuaternion(sc.camera.quaternion).multiplyScalar(Math.cos(ang)).addScaledVector(V(0, 1, 0).applyQuaternion(sc.camera.quaternion), Math.sin(ang));
+      tick(function (dt) {
+        t += dt; if (t < 0) return false;
+        var k = Math.min(1, t / life), h = Math.min(1, k * 4), L = len * h;
+        sl.set(P.clone().addScaledVector(d, -(len - L) / 2), ang, L, hgt * (1 + 0.3 * k), { alpha: k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55, white: 0.4 * (1 - k) });
+        if (k < 1) return false; sl.kill(); return true;
+      });
     }
 
     // ---------- 1. 칼바람 일섬 (every monster, the job's own skill) ----------
@@ -246,7 +389,7 @@
     // a blade of wind: aU along it, aV across (1 = the cutting edge, or 0 with flip). Pointed at both ends, thickest in the
     // middle; a crisp white edge, mint behind it fading out toward the back, a glint running along the edge (uGlint); the
     // edge pass is a fine deep teal line round its outline so it holds on bright ground. uHead: drawn in from the tail.
-    var BLADE_HEAD = 'uniform vec3 uCol;uniform float uHead,uAlpha,uGlint,uFlip,uT,uStyle,uClipY;varying float vU;varying float vV;varying float vWY;' +
+    var BLADE_HEAD = 'uniform vec3 uCol;uniform float uEdgeW,uHead,uAlpha,uGlint,uFlip,uT,uStyle,uClipY;varying float vU;varying float vV;varying float vWY;' +
       'void main(){if(vWY>uClipY)discard;if(vU>uHead)discard;float u=vU/max(uHead,0.001);float th=0.9*pow(max(sin(3.14159*u),0.0),0.6);' +
       'float vv=mix(vV,1.0-vV,uFlip);float fe=(1.0-vv)-0.06;';
     var BLADE_CORE = BLADE_HEAD + 'if(fe<0.0||fe>th)discard;float k=fe/max(th,0.001);' +
@@ -254,8 +397,8 @@
       'float gq=(u-uGlint)*14.0;float g=exp(-gq*gq)*(1.0-smoothstep(0.0,0.35,k));col+=vec3(g*0.9);' +
       'float grain=pow(0.5+0.5*sin(u*70.0-uT*38.0+k*9.0+sin(u*13.0+uT*5.0)*2.0),10.0)*(1.0-k*0.7)*1.1;' +
       'float bevel=(1.0-smoothstep(0.0,0.035,abs(k-0.36)))*0.55;col+=vec3(grain+bevel*0.6);' +
-      'vec3 prism=0.5+0.5*cos(6.2832*(u*1.6-uT*2.2+vec3(0.0,0.33,0.67)));col=mix(col,mix(vec3(1.0),prism,0.55),(1.0-smoothstep(0.0,0.16,k))*0.7);' +
-      'float a=(1.0-smoothstep(0.2,1.0,k))*0.5+edge*0.6+g+grain*0.6+bevel*0.5;' +
+      'vec3 prism=0.5+0.5*cos(6.2832*(u*1.6-uT*2.2+vec3(0.0,0.33,0.67)));col=mix(col,mix(vec3(1.0),prism,0.4),(1.0-smoothstep(0.0,0.16,k))*0.25);' +
+      'float a=(1.0-smoothstep(0.25,1.0,k))*0.8+edge*0.6+g+grain*0.6+bevel*0.5;' +
       // style 1, a feather: a quill down its middle, barbs slanting off it
       'if(uStyle>0.5&&uStyle<1.5){float quill=1.0-smoothstep(0.0,0.06,abs(k-0.5));float barb=pow(0.5+0.5*sin(u*58.0-abs(k-0.5)*22.0),7.0)*(1.0-smoothstep(0.75,1.0,k));' +
       'col+=vec3(quill*0.7+barb*0.35);a+=quill*0.55+barb*0.3;}' +
@@ -263,12 +406,12 @@
       'if(uStyle>1.5){float cc=abs(fract(u*8.0+0.5)-0.5)*2.0;float dia=1.0-smoothstep(0.0,0.07,abs(cc*0.8-abs(k-0.45)*1.6));' +
       'float stud=1.0-smoothstep(0.0,0.08,length(vec2((fract(u*8.0)-0.5)*2.6,(k-0.45)*1.4)));col+=vec3(dia*0.45+stud*0.9);a+=dia*0.35+stud*0.6;}' +
       'gl_FragColor=vec4(col,clamp(a,0.0,1.0)*uAlpha);}';
-    var BLADE_EDGE = BLADE_HEAD + 'float d=fe<0.0?-fe:(fe>th?fe-th:-1.0);if(d<0.0||d>0.05)discard;' +
-      'gl_FragColor=vec4(uCol,(1.0-d/0.05)*uAlpha*0.8*smoothstep(0.0,0.08,th));}';
+    var BLADE_EDGE = BLADE_HEAD + 'float d=fe<0.0?-fe:(fe>th?fe-th:-1.0);if(d<0.0||d>uEdgeW)discard;' +
+      'gl_FragColor=vec4(uCol,min(1.0,(1.0-d/uEdgeW)*1.6)*uAlpha*smoothstep(0.0,0.08,th));}';
     function bladeMat(fs, col, add) {
       return new T.ShaderMaterial({ vertexShader: RIB_VS, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
-        blending: add ? T.AdditiveBlending : T.NormalBlending,
-        uniforms: { uCol: { value: new T.Color(col) }, uHead: { value: 0 }, uAlpha: { value: 1 }, uGlint: { value: -1 }, uFlip: { value: 0 }, uT: { value: 0 }, uStyle: { value: 0 }, uClipY: { value: 1e6 } } });
+        blending: PAINT(add),
+        uniforms: { uCol: { value: new T.Color(col) }, uHead: { value: 0 }, uAlpha: { value: 1 }, uGlint: { value: -1 }, uFlip: { value: 0 }, uT: { value: 0 }, uStyle: { value: 0 }, uClipY: { value: 1e6 }, uEdgeW: { value: 0.085 } } });
     }
     // bladeLine(P, ang, len, w, o): a blade on the screen plane through P along ang, w its greatest width; o.bend (how far
     // its middle bows toward its edge side), o.flip (its edge on the other side), o.style (1 feather, 2 engraved). set(o): o.head, o.alpha, o.glint (0..1
@@ -285,8 +428,8 @@
       var tan = d, view = cam.position.clone().sub(P).normalize(), side = new T.Vector3().crossVectors(tan, view), flipAV = side.dot(n) * sideN < 0 ? 1 : 0;
       // (a narrow blade — a barb, the bow's fine outer lines — is drawn once, without the teal line round it)
       var ms = [addMesh(new T.Mesh(geo, bladeMat(BLADE_CORE, PALE, true)), 6.46)];
-      if (w >= 0.12) ms.unshift(addMesh(new T.Mesh(geo.clone(), bladeMat(BLADE_EDGE, NAVY, false)), 6.45));
-      ms.forEach(function (m) { m.position.copy(P); m.material.uniforms.uFlip.value = flipAV; m.material.uniforms.uStyle.value = o.style || 0; });
+      if (w >= 0.1) ms.unshift(addMesh(new T.Mesh(geo.clone(), bladeMat(BLADE_EDGE, NAVY, false)), 6.45));
+      ms.forEach(function (m) { m.position.copy(P); m.material.uniforms.uFlip.value = flipAV; m.material.uniforms.uStyle.value = o.style || 0; if (o.edgeW) m.material.uniforms.uEdgeW.value = o.edgeW; });
       var dead = false;
       return {
         n: n, d: d,
@@ -303,17 +446,19 @@
     S.galeSlash = function (c) {
       var list = c.pool(); if (!list.length) return;
       c.plain = true;
-      var WIND = c.D(0.2), GAP = c.D(0.06), CUT = c.D(0.68);   // (2026-12-02, 형: 칼날 지나가는 게 빨라서 안 보여 — the blade flies 0.3 s and the cut waits for the last one)
+      // (2nd) the cut lands just after the last blade has crossed (0.68 s before, after the next skill had begun)
+      var WIND = c.D(0.14), GAP = c.D(0.05), FLY0 = c.D(0.44), CUT;   // (2026-12-02, 형: 칼날 지나가는 게 빨라서 안 보여 — the blade flies 0.3 s and the cut waits for the last one)
       sc.heroPose('gale', WIND, c.col);
       if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.22, CUT + c.D(0.2));
       var dir = sc.heroState && sc.heroState().faceT < 0 ? -1 : 1, cam = sc.camera;
       // the rows of the crowd as the screen shows them (up to three): each gets one stroke through its middle
       // only the ones on the picture make the rows (a stroke went through the empty middle between two walking in at the edges)
-      var seen = list.filter(function (m) { return onScreen(m, barLine()); }), byRow = seen.length ? seen : list;
+      var seen = list.filter(onPic), byRow = seen.length ? seen : list;
       var rows = [], scr = byRow.map(function (m) { var p = sc.mobPos(m); return { m: m, p: p, y: p.clone().project(cam).y }; }).sort(function (a, b) { return a.y - b.y; });
       var span = scr[scr.length - 1].y - scr[0].y, nR = span < 0.18 ? 1 : span < 0.45 ? 2 : 3;
       for (var r = 0; r < nR; r++) rows.push(scr.slice(Math.floor(r * scr.length / nR), Math.floor((r + 1) * scr.length / nR)));
       rows = rows.filter(function (g) { return g.length; });
+      CUT = WIND + GAP * Math.max(0, rows.length - 1) + FLY0 + c.D(0.05);
       // wind drawn into the staff while it winds up, a star swelling at its tip, blade shards drawn in
       var tw = 0, FANCY = [0xffffff, 0xe8eeff, 0xffd6f0, 0xfff1b8, 0xd9d2ff];
       tick(function (dt) {
@@ -325,46 +470,97 @@
           E({ sys: 'norm', pos: from, vel: to.clone().multiplyScalar(6), frame: 'streak', color: [WHITE, PALE], size: [0.4, 0.05], life: 0.15, rot: Math.atan2(-to.y, to.x), alpha: 0.9 }); }
         return tw >= WIND;
       });
-      var seams = [];
+      // (2026-12-03, 형: 둘 다) the crescent deals 0.4 of the blow as it goes through, 착 the other 0.6 (the whole 1 to any it missed)
+      var seams = [], passed = [];
       rows.forEach(function (g, i) {
         after(WIND + GAP * i, function () {
           // (its row may have fallen to the skill before it: the stroke still goes where they stood - it was left out)
           var now = g.filter(function (o) { return o.m.alive; }), from = now.length ? now : g;
           var P = from.reduce(function (s, o) { return s.add(now.length ? sc.mobPos(o.m) : o.p.clone()); }, V(0, 0, 0)).multiplyScalar(1 / from.length);
+          // (2nd) the stroke goes through the part of the picture the fight shows (it ran along the very top or under the buttons)
+          var pq = toPic(P.x, P.z); P.x = pq.x; P.z = pq.z;
           var ang = dir * (0.16 - 0.1 * i), L = 26;
           // the blade: a whole blade of wind (shorter than the screen so its points show) flying across it fast, the cut
           // seam drawn on behind its point and staying
-          var fly = ang + (dir > 0 ? 0 : Math.PI), BL = 4.6, blade = bladeLine(P, fly, BL, 0.95, { bend: 0.3 }), seam = cutLine(P, fly, L, 0.07), tb = 0, FLY = c.D(0.3);
+          // (2nd, 형: 칼날이 엄청 작게 나와) a bigger blade with a broad navy line round it, so it holds on bright ground
+          // (3rd, 형: 칼날 좀 더 멋있게·임팩트 있게) a great crescent of wind standing across its way, its curve leading, sweeping
+          // across - the long flat leaf read as a surfboard
+          // (2026-12-03 시안 2-A 빛 초승달) a painted crescent of light - a glowing white edge leading, sky blue fading behind
+          // (2026-12-03 2nd, 형: 초승달이 나와서 날아가서 베는 구조) the crescent is swung out of the staff and flies from the
+          // wizard out through the middle of its row, to the edge of the picture - a fan of crescents, one a row
+          var O = sc.heroTip().clone(), fly = screenAng(O, P);
+          if (O.clone().project(cam).distanceTo(P.clone().project(cam)) < 0.12) fly = ang + (dir > 0 ? 0 : Math.PI);
+          // (2026-12-03 3rd, 형: 너무 안 보여·임팩트 부족 → 세세하게) five beats: drawn out of the staff white-hot and opening
+          // in one beat (a flash, a ring of air bursting, a jolt) → flying fast then slowing, two afterimages behind, a spark and
+          // a held beat on every monster it goes through → stopping a little past the last of its row, flashing and shattering
+          // into glitter (it flew off the picture in 0.2 s before) → then 착 as before
+          var BL = 3.4, CW0 = 3.3, blade = { kill: function () { cres.kill(); ghost.kill(); ghost2.kill(); } }, tb = 0, FLY = FLY0, broke = false, holds = 0;
+          var cres = card(moonBladeTex(), 6.47), ghost = card(crescentTex(), 6.46), ghost2 = card(crescentTex(), 6.455);
+          blade.d = V(1, 0, 0).applyQuaternion(cam.quaternion).multiplyScalar(Math.cos(fly)).addScaledVector(V(0, 1, 0).applyQuaternion(cam.quaternion), Math.sin(fly));
+          blade.n = V(1, 0, 0).applyQuaternion(cam.quaternion).multiplyScalar(-Math.sin(fly)).addScaledVector(V(0, 1, 0).applyQuaternion(cam.quaternion), Math.cos(fly));
           // it flies from just outside one edge of the picture to just outside the other (it ran 13 past either edge in 0.2 s, so it
           // was on the picture for 2-3 frames)
-          var span = screenSpan(P, blade.d), A0 = Math.max(-L / 2, span[0]) - BL / 2, A1 = Math.min(L / 2, span[1]) + BL / 2 + 0.6;
-          var ghosts = [bladeLine(P, fly, BL * 0.92, 0.85, { bend: 0.3 }), bladeLine(P, fly, BL * 0.84, 0.75, { bend: 0.3 })], dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
-          var wings = [bladeLine(P, fly, BL * 0.55, 0.5, { bend: 0.22 }), bladeLine(P, fly, BL * 0.5, 0.45, { bend: 0.22, flip: true })];
-          seams.push({ seam: seam, P: P, ang: ang, rows: now.map(function (o) { return o.m; }) });
-          sc.shake(0.16); if (sc.punch) sc.punch(0.04);
+          var span = screenSpan(O, blade.d), far = from.reduce(function (b, o) { return Math.max(b, (now.length ? sc.mobPos(o.m) : o.p).clone().sub(O).dot(blade.d)); }, 0);
+          var A0 = 0.3, A1 = Math.max(A0 + 3, Math.min(Math.min(L, span[1]) - 0.6, Math.max(4.5, far + 2.4)));
+          var EM = 0.3;    // the part of its flight spent coming out of the staff (held by it, so it is seen being drawn out)
+          var prevAl = A0;
+          function alAt(k) { return k < EM ? A0 + 0.7 * ease3(k / EM) : A0 + 0.7 + (A1 - A0 - 0.7) * ease((k - EM) / (1 - EM)); }
+          var Pc = O.clone().addScaledVector(blade.d, L / 2), seam = cutLine(Pc, fly, L, 0.16);
+          var dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
+          seams.push({ seam: seam, P: Pc, ang: fly, rows: now.map(function (o) { return o.m; }) });
+          // drawn out: the staff flashes, a ring of air bursts facing the viewer, shards fly off
+          sc.shake(0.26); if (sc.punch) sc.punch(0.06);
+          var VN = V(0, 0, 1).applyQuaternion(cam.quaternion);
+          ringAt(O.clone(), VN, 0.2, 1.6, c.D(0.22), WHITE, 0.6);
+          E({ sys: 'norm', pos: O.clone(), frame: 'flare', color: [WHITE, PALE], size: [0.8, 2.6], ease: 1, life: 0.14, alpha: 1 });
+          E({ sys: 'norm', pos: O.clone(), frame: 'star', color: [WHITE, PALE], size: [0.6, 1.8], ease: 1, life: 0.12, spin: 6, alpha: 1 });
+          for (var eq = 0; eq < N(8, c); eq++) { var ev = blade.d.clone().multiplyScalar(rr(3, 7)).addScaledVector(blade.n, rr(-4, 4));
+            E({ sys: 'norm', pos: O.clone(), vel: ev, frame: 'shard', color: [WHITE, PALE], size: [0.26, 0.06], life: rr(0.16, 0.26), drag: 3, spin: rr(-14, 14), alpha: 0.95 }); }
           // speed lines along it
-          for (var q = 0; q < N(8, c); q++) { var off = rr(-0.45, 0.45), sp = P.clone().addScaledVector(blade.n, off).addScaledVector(blade.d, rr(-3, 3));
-            streak(sp.clone().addScaledVector(blade.d, -dir * 3), sp.clone().addScaledVector(blade.d, dir * 3), { w: rr(0.04, 0.09), life: c.D(0.16), tail: 0.6, col: WHITE }); }
+          for (var q = 0; q < N(8, c); q++) { var off = rr(-0.45, 0.45), sp = O.clone().addScaledVector(blade.n, off).addScaledVector(blade.d, rr(2, 8));
+            streak(sp.clone().addScaledVector(blade.d, -3), sp.clone().addScaledVector(blade.d, 3), { w: rr(0.04, 0.09), life: c.D(0.16), tail: 0.6, col: WHITE }); }
           tick(function (dt) {
-            tb += dt; var k = Math.min(1, tb / FLY), al = A0 + (A1 - A0) * k;
-            blade.set({ along: al, glint: (tb * 7) % 1, alpha: 1, t: tb });
-            ghosts[0].set({ along: al - 0.9, alpha: 0.38, t: tb }); ghosts[1].set({ along: al - 1.8, alpha: 0.18, t: tb });
-            wings[0].set({ along: al - 1.2, apart: 0.62, alpha: 0.8, glint: (tb * 9) % 1, t: tb }); wings[1].set({ along: al - 1.6, apart: -0.6, alpha: 0.75, glint: (tb * 8 + 0.5) % 1, t: tb });
-            seam.set({ head: Math.max(0, Math.min(1, (al + BL / 2 + L / 2) / L)), alpha: 0.9 });
-            var mid = P.clone().addScaledVector(blade.d, al), back = mid.clone().addScaledVector(blade.n, -0.35);
+            tb += dt; var k = Math.min(1, tb / FLY), al = alAt(k);
+            // white-hot and small out of the staff, full size in one beat, a little bigger as it goes; it fades only at the end
+            var bd = blade.d, at0 = bd.clone().multiplyScalar(al), ke = k < EM ? ease3(k / EM) : 1, gs = k < EM ? 0.25 + 0.75 * ke : 1 + 0.12 * (k - EM) / (1 - EM);
+            var fa = k > 0.86 ? Math.max(0, 1 - (k - 0.86) / 0.14) : 1, hot = k < EM ? 0.85 * (1 - ke) : 0.15 * Math.max(0, Math.sin(tb * 40));
+            cres.set(O.clone().add(at0), fly, CW0 * 0.625 * gs, CW0 * gs, { alpha: fa, white: hot });
+            var a1 = alAt(Math.max(0, k - 0.07)), a2 = alAt(Math.max(0, k - 0.14));
+            ghost.set(O.clone().addScaledVector(bd, a1), fly, CW0 * 0.8 * gs, CW0 * 0.94 * gs, { alpha: 0.45 * fa * (k > 0.07 ? 1 : 0) });
+            ghost2.set(O.clone().addScaledVector(bd, a2), fly, CW0 * 0.75 * gs, CW0 * 0.88 * gs, { alpha: 0.22 * fa * (k > 0.14 ? 1 : 0) });
+            // the end: a flash and it shatters into glitter where it stopped
+            if (k > 0.86 && !broke) { broke = true; var ep = O.clone().addScaledVector(bd, al);
+              E({ sys: 'norm', pos: ep.clone(), frame: 'flare', color: [WHITE, PALE], size: [1.0, 2.8], ease: 1, life: 0.16, alpha: 0.95 });
+              for (var bq = 0; bq < N(12, c); bq++) { var bp = ep.clone().addScaledVector(blade.n, rr(-CW0 / 2, CW0 / 2)), bv = bd.clone().multiplyScalar(rr(1, 4)).addScaledVector(blade.n, rr(-2, 2)).add(V(0, rr(0, 1.5), 0));
+                E({ sys: 'norm', pos: bp, vel: bv, frame: bq % 3 ? 'shard' : 'star', color: [WHITE, pick(FANCY)], size: [rr(0.18, 0.3), 0.05], life: rr(0.3, 0.5), drag: 2.5, spin: rr(-12, 12), alpha: 0.95 }); } }
+            seam.set({ head: Math.max(0, Math.min(1, (al - BL / 4) / L)), alpha: 0.9 });
+            var mid = O.clone().addScaledVector(blade.d, al), back = mid.clone().addScaledVector(blade.n, -0.35);
             for (var th = 0; th < 3; th++) { var tp = back.clone().addScaledVector(blade.d, rr(-BL / 2, BL / 2)), tv = blade.d.clone().multiplyScalar(-rr(3, 6)).addScaledVector(blade.n, -rr(0.5, 1.5));
               E({ sys: 'norm', pos: tp, vel: tv, frame: 'streak', color: [WHITE, PALE], size: [0.32, 0.03], life: rr(0.14, 0.24), drag: 2, rot: Math.atan2(-tv.y, tv.x), alpha: 0.75 }); }
             if (Math.random() < 0.7) E({ sys: 'norm', pos: mid.clone().addScaledVector(blade.d, rr(-BL / 2.5, BL / 2.5)).addScaledVector(blade.n, 0.35), frame: 'star', color: WHITE, size: [0.28, 0.05], life: 0.08, spin: 10, alpha: 1 });
             if (Math.random() < 0.6) E({ sys: 'norm', pos: V(mid.x, 0.08, mid.z), vel: V(blade.d.x * 3, rr(0.6, 1.6), blade.d.z * 3), frame: 'smoke', color: dustC, size: [0.25, 0.75], ease: 1, life: rr(0.3, 0.5), drag: 3, alpha: 0.4, fadeOut: 0.4 });
-            if (k < 1) return false; blade.kill(); ghosts.concat(wings).forEach(function (g) { g.kill(); }); return true;
-          });
-          now.forEach(function (o) {
-            var m = o.m, mp0 = sc.mobPos(m), at0 = mp0.clone().sub(P).dot(blade.d), when = Math.max(0, (at0 + BL / 2 - A0) / (A1 - A0)) * FLY;
-            after(when, function () {
-              if (!m.alive) return; if (!m.boss) m.stun = Math.max(m.stun || 0, CUT - WIND + c.D(0.1));
-              E({ sys: 'norm', pos: sc.mobPos(m), frame: 'star', color: [WHITE, PALE], size: [0.3, 0.9], ease: 1, life: 0.1, spin: 6, alpha: 0.9 });
+            // what the blade touches this frame: swept from where it was to where it is, across its span
+            var lo = prevAl - 0.6, hi = al + 0.6, hw = CW0 * gs * 0.48; prevAl = al;
+            if (fa > 0.3) c.pool().forEach(function (m) {
+              if (!m.alive || passed.indexOf(m) >= 0) return;
+              var v = sc.mobPos(m).clone().sub(O), u = v.dot(bd), w = Math.abs(v.dot(blade.n));
+              if (u >= lo && u <= hi && w <= hw + (m.boss ? 0.5 : 0)) touch(m);
             });
+            if (k < 1) return false; blade.kill(); return true;
           });
+          // (2026-12-03, 형: 타격이 이상해) struck only where the crescent really touches it: every frame, any monster under the
+          // blade's span as it sweeps by (it struck the whole row at once by distance along its way - ones off to the side, the
+          // crescent nowhere near them, flashed and took the blow); one it never touches takes the whole blow at 착
+          function touch(m) {
+            passed.push(m); if (!m.boss) m.stun = Math.max(m.stun || 0, CUT - WIND + c.D(0.1));
+            c.hit(m, 0.4, 1.2);
+            // going through: a short slash of light across it, a spark, chips, a held beat (a few, not for every one)
+            var mp = sc.mobPos(m);
+            slashAt(mp, fly + 1.25, m.boss ? 2.4 : 1.7, m.boss ? 0.42 : 0.32, c.D(0.2), 0);
+            E({ sys: 'norm', pos: mp, frame: 'star', color: [WHITE, PALE], size: [0.4, 1.2], ease: 1, life: 0.12, spin: 6, alpha: 1 });
+            chips(mp, 4, 4, WHITE);
+            if (holds++ < 3) { sc.hitStop(0.025); sc.shake(0.12); }
+          }
         });
       });
       // the silence: the seams glint
@@ -385,13 +581,12 @@
         sc.hitStop(0.12); sc.shake(0.65); if (sc.punch) sc.punch(0.12); if (sc.climax) sc.climax(0.4, c.D(0.26));
         seams.forEach(function (s) {
           s.seam.kill();
-          // the air above and below the seam peels apart, a broad flash between, blades of wind thrown out all along it
-          var hi = bladeLine(s.P, s.ang, 6.5, 0.5, { bend: 0.2 }), lo = bladeLine(s.P, s.ang, 6.5, 0.5, { bend: 0.2, flip: true }), fl = cutLine(s.P, s.ang, 26, 0.3), tc = 0;
+          // (2026-12-02 시안 ①-4 착!) the seam bursts into one broad white flash band with a navy edge, swelling and gone
+          var fl = card(slashTex(), 6.5), tc = 0;
           tick(function (dt) {
             tc += dt; var k = Math.min(1, tc / c.D(0.26)), e = ease3(k);
-            hi.set({ apart: 0.9 * e, alpha: 1 - k, glint: 0.5 + 0.5 * k }); lo.set({ apart: -0.9 * e, alpha: 1 - k, glint: 0.5 - 0.5 * k });
-            fl.set({ grow: 1 + 0.6 * e, alpha: Math.max(0, 1 - k * 3), white: 1.6 * (1 - k) });
-            if (k < 1) return false; hi.kill(); lo.kill(); fl.kill(); return true;
+            fl.set(s.P, s.ang, 26, 0.9 * (1 + 1.2 * e), { alpha: Math.max(0, 1 - k * 1.4), white: 0.6 * (1 - k) });
+            if (k < 1) return false; fl.kill(); return true;
           });
           for (var q = 0; q < N(9, c); q++) { var bp = s.P.clone().addScaledVector(V(1, 0, 0).applyQuaternion(sc.camera.quaternion), rr(-4, 4)), sgn = q % 2 ? 1 : -1, vv = V(rr(-2, 2), sgn * rr(3, 6), rr(-1, 1));
             E({ sys: 'norm', pos: bp, vel: vv, frame: 'shard', color: WHITE, size: [0.3, 0.08], life: rr(0.18, 0.28), drag: 2, spin: rr(-14, 14), alpha: 0.9 }); }
@@ -399,10 +594,11 @@
         var hit = [];
         var flashes = 0;
         now.forEach(function (m) {
-          hit.push(m); c.hit(m, 1, 2.2); windHit(m, 1.3);
+          hit.push(m); c.hit(m, passed.indexOf(m) >= 0 ? 0.6 : 1, 2.2); windHit(m, 1.3);
           var mp = sc.mobPos(m), sm = seams.reduce(function (b, s) { return !b || Math.abs(mp.clone().sub(s.P).dot(s.seam.n)) < Math.abs(mp.clone().sub(b.P).dot(b.seam.n)) ? s : b; }, null);
-          if (sm && flashes++ < 14) { var gl = bladeLine(mp, sm.ang + rr(-0.1, 0.1), m.boss ? 2.4 : 1.5, m.boss ? 0.5 : 0.34, { bend: 0.1 }), tg = 0;
-            tick(function (dt) { tg += dt; var kk = Math.min(1, tg / c.D(0.16)); gl.set({ alpha: 1 - kk, grow: 1 + 0.5 * kk, glint: kk, t: tg }); if (kk < 1) return false; gl.kill(); return true; }); }
+          // an X cut on each (navy-edged white strokes drawn in fast, then fading)
+          if (sm && flashes++ < 14) { var XL = m.boss ? 3.0 : 2.2, XW = m.boss ? 0.5 : 0.38;
+            slashAt(mp, sm.ang + 0.6, XL, XW, c.D(0.3), 0); slashAt(mp, sm.ang - 0.6, XL, XW, c.D(0.3), c.D(0.04)); }
           E({ sys: 'norm', pos: V(m.x, 0.08, m.z), vel: V(rr(-1, 1), 0.6, rr(-0.5, 0.5)), frame: 'smoke', color: K.dustCol ? K.dustCol() : 0xd8c8a8, size: [0.4, 1.0], ease: 1, life: 0.45, drag: 3, alpha: 0.45, fadeOut: 0.4 });
         });
         seams.forEach(function (s) {
@@ -437,15 +633,15 @@
       var L = life || 0.25, M = Math.max(r0, r1) + 0.1, t = 0;
       function one(add, cl, w, order) {
         var m = addMesh(new T.Mesh(PLANE, new T.ShaderMaterial({ vertexShader: PAW_VS, fragmentShader: LR_FS, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
-          blending: add ? T.AdditiveBlending : T.NormalBlending, uniforms: { uR: { value: 0 }, uW: { value: w / M }, uAlpha: { value: 1 }, uCol: { value: new T.Color(cl) } } })), order);
+          blending: PAINT(add), uniforms: { uR: { value: 0 }, uW: { value: w / M }, uAlpha: { value: 1 }, uCol: { value: new T.Color(cl) } } })), order);
         m.userData.shareGeo = true; m.position.copy(P); m.lookAt(P.clone().add(n)); m.scale.setScalar(M); return m;
       }
       // (sh 0: no teal line under it — one draw instead of two)
-      var edge = sh === 0 ? null : one(false, NAVY, 0.1, 6.2), core = one(true, col || WHITE, 0.05, 6.21);
+      var edge = sh === 0 ? null : one(false, NAVY, 0.14, 6.2), core = one(true, col || WHITE, 0.06, 6.21);
       tick(function (dt) {
         t += dt; var k = Math.min(1, t / L), rad = r0 + (r1 - r0) * ease(k), a = 1 - k;
         core.material.uniforms.uR.value = rad / M; core.material.uniforms.uAlpha.value = a;
-        if (edge) { edge.material.uniforms.uR.value = rad / M; edge.material.uniforms.uAlpha.value = a * (sh === undefined ? 0.6 : sh); }
+        if (edge) { edge.material.uniforms.uR.value = rad / M; edge.material.uniforms.uAlpha.value = a * (sh === undefined ? 0.95 : Math.min(1, sh * 1.8)); }
         if (t < L) return false; if (edge) kill(edge); kill(core); return true;
       });
     }
@@ -464,11 +660,14 @@
         cutLine(tip.clone().addScaledVector(d, -0.3).addScaledVector(n, 0.1), ang - 0.4, 0.5, 0.08),
         cutLine(tip.clone().addScaledVector(d, -0.3).addScaledVector(n, -0.1), ang + 0.4, 0.5, 0.08),
         cutLine(tip.clone().addScaledVector(d, 0.24), ang, 0.55, 0.035)];
-      var blades = [bladeLine(tip.clone().addScaledVector(d, -0.12), ang, 0.8, 0.3, { style: 2 }),
-        bladeLine(tail.clone().addScaledVector(d, 0.22).addScaledVector(n, 0.14), ang + 0.5, 0.55, 0.2, { bend: 0.08, style: 1 }),
-        bladeLine(tail.clone().addScaledVector(d, 0.22).addScaledVector(n, -0.14), ang - 0.5, 0.55, 0.2, { bend: 0.08, flip: true, style: 1 }),
-        bladeLine(tail.clone().addScaledVector(d, 0.48).addScaledVector(n, 0.11), ang + 0.42, 0.44, 0.16, { bend: 0.06, style: 1 }),
-        bladeLine(tail.clone().addScaledVector(d, 0.48).addScaledVector(n, -0.11), ang - 0.42, 0.44, 0.16, { bend: 0.06, flip: true, style: 1 })];
+      // (2026-12-02 2nd, 형: 소닉붐 이상해) the fletchings slanted the wrong way - spreading toward the point, they read as a
+      // second arrowhead at the tail and the arrow looked as if it pointed (and flew) backwards; now they sweep back from the
+      // shaft like real ones, and the head is bigger than they are
+      var blades = [bladeLine(tip.clone().addScaledVector(d, -0.16), ang, 1.1, 0.42, { style: 2, edgeW: 0.08 }),
+        bladeLine(tail.clone().addScaledVector(d, 0.22).addScaledVector(n, 0.14), ang - 0.5, 0.5, 0.16, { bend: 0.06, flip: true, style: 1 }),
+        bladeLine(tail.clone().addScaledVector(d, 0.22).addScaledVector(n, -0.14), ang + 0.5, 0.5, 0.16, { bend: 0.06, style: 1 }),
+        bladeLine(tail.clone().addScaledVector(d, 0.46).addScaledVector(n, 0.11), ang - 0.42, 0.4, 0.13, { bend: 0.05, flip: true, style: 1 }),
+        bladeLine(tail.clone().addScaledVector(d, 0.46).addScaledVector(n, -0.11), ang + 0.42, 0.4, 0.13, { bend: 0.05, style: 1 })];
       var off = new T.Vector3();
       return {
         d: d, n: n,
@@ -545,7 +744,12 @@
     S.sonicArrow = function (c) {
       var first = c.pool()[0]; if (!first) return;
       c.plain = true;
-      var DRAW = c.D(0.3), FLY = c.D(0.12), HOLD = c.D(0.07);
+      // (2nd, 형: 소닉붐도 제대로 표시되게) the monster it was given if that one is on the picture, else the one on the picture
+      // nearest the wizard (it took the first in the list - often one still walking in at the bottom edge, under the buttons -
+      // and flew off the picture there)
+      if (!onPic(first)) { var Hs = sc.heroState ? sc.heroState() : { x: 0, z: 0 }, seenS = sc.mobs().filter(function (m) { return m.alive && onPic(m); });
+        if (seenS.length) first = seenS.reduce(function (b, m) { return Math.hypot(m.x - Hs.x, m.z - Hs.z) < Math.hypot(b.x - Hs.x, b.z - Hs.z) ? m : b; }); }
+      var DRAW = c.D(0.26), FLY = c.D(0.17), HOLD = c.D(0.06);
       sc.heroPose('bow', DRAW, c.col);
       // drawing the bow: the bow of wind grows in, the string is pulled back to the paw, the arrow nocked and drawn with it,
       // wind gathering into its head
@@ -643,10 +847,17 @@
     // back up to the gate, rings of air peeling off as they fall — 쿵: the monster squashed flat and bouncing back, the
     // ground ringing out (a fine ring, cracks of light, dust, shards, glitter). The last lands hardest and the gate flashes shut.
     // No dark storm cloud (the 13th's), no swirl; not 7차 태양 폭발's columns of light or 11차 하늘 폭포's water.
-    // the gate's disc: flat and level, faintly lit inside, a bright rim (uOpen grows it); no pattern in it — no magic circles
-    var GATE_FS = 'varying vec2 vUv;uniform float uAlpha,uOpen;uniform vec3 uCol;' +
-      'void main(){float r=length(vUv*2.0-1.0)/max(uOpen,0.001);if(r>1.0)discard;float rim=smoothstep(0.72,0.95,r)*(1.0-smoothstep(0.95,1.0,r));' +
-      'float fill=0.15*(0.5+0.5*r);gl_FragColor=vec4(mix(uCol,vec3(1.0),rim*0.9+0.2),(fill+rim)*uAlpha);}';
+    // the gate's disc (2026-12-02 3rd, 형: 위에 하늘 같은 구멍도 좀 더 멋있게): a hole torn in the sky - deep navy inside,
+    // silver arms of wind swirling down into it, a white rim with a navy edge round it (uOpen grows it, uT turns the arms).
+    // Wind and cloud, no rings of runes - no magic circles.
+    var GATE_FS = 'varying vec2 vUv;uniform float uAlpha,uOpen,uT;uniform vec3 uCol;' +
+      'void main(){vec2 p=vUv*2.0-1.0;float r=length(p)/max(uOpen,0.001);if(r>1.0)discard;float a=atan(p.y,p.x);' +
+      'float hole=1.0-smoothstep(0.1,0.8,r);' +
+      'float arm=pow(0.5+0.5*sin(a*4.0+r*10.0-uT*6.0),5.0)*smoothstep(0.12,0.55,r)*(1.0-smoothstep(0.82,0.92,r));' +
+      'float arm2=pow(0.5+0.5*sin(a*7.0-r*14.0-uT*9.0+1.7),9.0)*smoothstep(0.3,0.7,r)*(1.0-smoothstep(0.8,0.9,r));' +
+      'float rim=smoothstep(0.8,0.9,r)*(1.0-smoothstep(0.93,0.96,r));float band=smoothstep(0.93,0.955,r);' +
+      'vec3 deep=vec3(0.06,0.08,0.24);vec3 col=mix(deep,uCol,clamp(arm*0.9+arm2*0.7,0.0,1.0));col=mix(col,vec3(1.0),rim);col=mix(col,vec3(0.11,0.14,0.32),band);' +
+      'float al=hole*0.62+0.18+arm*0.6+arm2*0.4+rim+band;gl_FragColor=vec4(col,min(1.0,al)*uAlpha);}';
     // the lower edge of the top bar (the place and stage plate with 지도, the boss's bar when it is up — not the thin line
     // of stars under the plate, which the gate may pass behind) on the screen, in the camera's terms (1 the top of the
     // fight, -1 its bottom); 1 when none of it is showing
@@ -659,53 +870,76 @@
       });
       return y;
     }
+    // (2026-12-03 2nd, 형: 시안처럼 똑같이) the hole painted as on the board: a deep navy well, a glowing sky-blue rim, white
+    // swirls turning inward
+    function holeTex() {
+      return paintTex('hole', 512, 512, function (x, W) {
+        var c = W / 2, g = x.createRadialGradient(c, c, 0, c, c, c);
+        g.addColorStop(0, 'rgba(12,22,60,0.97)'); g.addColorStop(0.5, 'rgba(28,52,112,0.94)'); g.addColorStop(0.72, 'rgba(70,130,205,0.9)');
+        g.addColorStop(0.85, 'rgba(190,232,255,0.95)'); g.addColorStop(0.9, 'rgba(240,250,255,0.9)'); g.addColorStop(1, 'rgba(160,215,255,0)');
+        x.fillStyle = g; x.beginPath(); x.arc(c, c, c, 0, 7); x.fill();
+      });
+    }
+    function swirlTex() {
+      return paintTex('swirl', 512, 512, function (x, W) {
+        var c = W / 2; x.lineCap = 'round'; x.shadowColor = 'rgba(150,215,255,1)'; x.shadowBlur = 10;
+        for (var i = 0; i < 9; i++) {
+          var r = c * (0.18 + i * 0.075), a0 = i * 2.1, len = 1.6 + (i % 3) * 0.5;
+          for (var k = 0; k < 12; k++) { x.strokeStyle = 'rgba(255,255,255,' + (0.9 * k / 12) + ')'; x.lineWidth = 3 + (i % 2) * 1.5; x.beginPath(); x.arc(c, c, r, a0 + len * k / 12, a0 + len * (k + 1) / 12 + 0.01); x.stroke(); }
+        }
+      });
+    }
     function gateDisc(C, R) {
-      var m = addMesh(new T.Mesh(PLANE, new T.ShaderMaterial({ vertexShader: PAW_VS, fragmentShader: GATE_FS, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
-        blending: T.AdditiveBlending, uniforms: { uAlpha: { value: 0 }, uOpen: { value: 0 }, uCol: { value: new T.Color(SILVER) } } })), 2.35);
-      m.userData.shareGeo = true; m.rotation.x = -Math.PI / 2; m.position.copy(C); m.scale.setScalar(R);
-      return { set: function (open, a) { m.material.uniforms.uOpen.value = open; m.material.uniforms.uAlpha.value = a; }, kill: function () { kill(m); } };
+      function flat(tex, order) {
+        var m = addMesh(new T.Mesh(PLANE, new T.ShaderMaterial({ vertexShader: CARD_VS, fragmentShader: CARD_FS, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
+          blending: T.NormalBlending, uniforms: { uMap: { value: tex }, uAlpha: { value: 0 }, uClipY: { value: 1e6 }, uWhite: { value: 0 } } })), order);
+        m.userData.shareGeo = true; m.rotation.x = -Math.PI / 2; m.position.copy(C); m.scale.setScalar(0.001); return m;
+      }
+      var base = flat(holeTex(), 2.35), sw = flat(swirlTex(), 2.36);
+      return {
+        set: function (open, a, t) {
+          base.scale.setScalar(Math.max(0.001, R * 1.12 * open)); sw.scale.setScalar(Math.max(0.001, R * 0.95 * open));
+          base.rotation.z = -(t || 0) * 0.8; sw.rotation.z = -(t || 0) * 3.2;
+          base.material.uniforms.uAlpha.value = a; sw.material.uniforms.uAlpha.value = a * 0.95;
+        },
+        kill: function () { kill(base); kill(sw); }
+      };
     }
     // windSpear(P, ang, L, sz): a spear of light and wind on the screen plane, its middle at P, pointing along ang, L long.
     // move(off, t, a): shifted by off; tipAt() · tailAt(): its point and the end of its shaft; kill(). plain: only the head
     // and the shaft (the far ones in a big crowd — small on the screen, and many at once on the phone)
     function windSpear(P, ang, L, sz, plain) {
-      var shaftL = L * 0.66, headL = L * 0.36;
+      var shaftL = L * 0.56, headL = L * 0.48;
       var cam = sc.camera, right = V(1, 0, 0).applyQuaternion(cam.quaternion), up = V(0, 1, 0).applyQuaternion(cam.quaternion);
       var d = right.clone().multiplyScalar(Math.cos(ang)).addScaledVector(up, Math.sin(ang)), n = right.clone().multiplyScalar(-Math.sin(ang)).addScaledVector(up, Math.cos(ang));
       // the shaft runs from the tail to the head's base; the head ahead of it
       var tail = P.clone().addScaledVector(d, -L / 2), base = tail.clone().addScaledVector(d, shaftL), tip = P.clone().addScaledVector(d, L / 2);
-      var shaft = cutLine(tail.clone().lerp(base, 0.5), ang, shaftL, 0.06 * sz);
-      var lines = plain ? [shaft] : [shaft,
-        cutLine(tip.clone().addScaledVector(d, 0.16 * sz), ang, 0.4 * sz, 0.035 * sz),          // the needle of light ahead of the point
-        cutLine(base.clone(), ang + Math.PI / 2, 0.32 * sz, 0.06 * sz)];                     // the collar
-      // the side blades: from either edge of the head's base, swept back and out (barbs), each laid along its own way
-      function barb(side) {
-        var a = ang + Math.PI - side * 0.5, dirB = right.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)), bl = 0.38 * sz;
-        return bladeLine(base.clone().addScaledVector(n, side * 0.08 * sz).addScaledVector(dirB, bl / 2), a, bl, 0.1 * sz, { bend: 0.03, flip: side < 0 });
-      }
-      var head = bladeLine(base.clone().lerp(tip, 0.5), ang, headL, 0.24 * sz, { style: 2 });   // the head: long, narrow, engraved
-      var blades = plain ? [head] : [head, barb(1), barb(-1)];
-      var off = new T.Vector3();
+      // (2026-12-02 3rd, 형: 화살 모양 더 다듬어) a lance of wind: a shaft tapering into a long broad head; the feather-like
+      // barbs and the collar are gone (they read as sticks with leaves)
+      // (2026-12-03 시안 2-A 바람 검) a painted silver sword of wind - fuller line, guard, grip, a ribbon of wind round it,
+      // a soft tail of light behind (the lines and the diamond read as cut paper)
+      var sw = card(swordTex(), 6.47), tl = plain ? null : card(tailTex(), 6.44), TLL = L * 1.3, CL = L * 512 / 400, CH = CL * 0.25;
+      var off = new T.Vector3(), mid = P.clone().addScaledVector(d, L / 2 - CL * (490 / 512 - 0.5));   // the picture's point on the spear's point
       return {
         d: d, n: n,
         move: function (v, t, a, clipY) {
           off.copy(v); a = a === undefined ? 1 : a;
-          lines.forEach(function (q, i) { q.set({ at: off, alpha: a, white: i === 1 ? 1 : 0.5, clipY: clipY }); });
-          blades.forEach(function (q, i) { q.set({ at: off, alpha: a, glint: (t * (i ? 4 : 7) + i * 0.3) % 1, t: t, clipY: clipY }); });
+          sw.set(mid.clone().add(off), ang, CL, CH, { alpha: a, clipY: clipY, white: 0.12 * Math.max(0, Math.sin(t * 50)) });
+          if (tl) tl.set(tail.clone().addScaledVector(d, -TLL / 2 + 0.3 * sz).add(off), ang, TLL, 0.42 * sz, { alpha: a * 0.8, clipY: clipY });
         },
         tipAt: function () { return tip.clone().addScaledVector(d, 0.36 * sz).add(off); },
         tailAt: function () { return tail.clone().add(off); },
-        kill: function () { lines.concat(blades).forEach(function (q) { q.kill(); }); }
+        kill: function () { sw.kill(); if (tl) tl.kill(); }
       };
     }
     S.downdraft = function (c) {
       var list = c.pool(); if (!list.length) return;
       c.plain = true;
       sc.heroPose('raise', c.D(0.2), c.col);
-      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.18, c.D(1.1));
+      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.18, c.D(0.85));
       // the gate over the thick of the monsters on the picture, drawn no further out than about a third of the way toward an
       // edge (it opened over one walking in at the edge, cut off and high)
-      var cam = sc.camera, seenD = list.filter(function (m) { return onScreen(m, barLine()); }), cm0 = crowdCentre(seenD.length ? seenD : list), H1 = sc.heroState ? sc.heroState() : null;
+      var cam = sc.camera, seenD = list.filter(onPic), cm0 = crowdCentre(seenD.length ? seenD : list), H1 = sc.heroState ? sc.heroState() : null;
       var cm = { x: cm0.x, z: cm0.z };
       for (var pk = 0; pk < 12 && H1 && Math.abs(V(cm.x, 0, cm.z).project(cam).x) > 0.3; pk++) { cm.x += (H1.x - cm.x) * 0.25; cm.z += (H1.z - cm.z) * 0.25; }
       // the gate's height: over the crowd, kept below the top bar of the screen (as 하늘 폭포 does) — and the whole disc too,
@@ -716,7 +950,8 @@
       // sideways (LAND) the gate starts a little smaller, 2.1 against 2.6 upright — there the whole picture is drawn about
       // twice as big, and at 2.6 it took more than half the height of the screen (2026-11-26 3rd, 형: 문 조금 작게)
       var LAND = !!(CW.isLand && CW.isLand());
-      var SKY = 6 * Math.max(0.45, Math.min(1, (Math.min(LAND ? 0.42 : 0.3, line) - floorY) / Math.max(0.1, maxY - floorY))), GR = LAND ? 2.1 : 2.6, SH = 0;
+      // (2026-12-02 시안 ②-A) a smaller hole, high in the sky just under the top bar - not lying over the monsters' heads
+      var SKY = 6 * Math.max(0.45, Math.min(1.3, (Math.min(LAND ? 0.5 : 0.62, line - 0.14) - floorY) / Math.max(0.1, maxY - floorY))), GR = LAND ? 1.6 : 1.9, SH = 0;
       // first lower (never down among their heads); then, at that size, slide it toward the viewer (SH) — still over the
       // crowd, just in front of its middle, so it comes lower on the screen; only if that is still not enough, smaller
       // (2026-11-26 2nd, 형: 가로 문 더 크게 — sideways the crowd sits right under the bar, and shrinking it made the gate
@@ -724,16 +959,19 @@
       var LOW = list.some(function (m) { return m.boss; }) ? 3.0 : 2.1, SHMAX = 2;
       var cp = cam.getWorldPosition ? cam.getWorldPosition(new T.Vector3()) : cam.position, tx = cp.x - cm.x, tz = cp.z - cm.z, tl = Math.hypot(tx, tz) || 1;
       tx /= tl; tz /= tl;
-      for (var st = 0; st < 80 && rimTop(SKY, GR, SH) > line; st++) {
-        if (SKY > LOW) SKY = Math.max(LOW, SKY - 0.1);
-        else if (SH < SHMAX) SH = Math.min(SHMAX, SH + 0.1);
-        else GR = Math.max(1.2, GR - 0.05);
-      }
+      // (시안 ②-A) placed on the screen, not by height: its middle a little under the top bar, about 0.8 of the picture's
+      // width across, its whole rim under the bar (it came out as a big disc lying over the crowd)
+      // (2026-12-03 2nd, 형: 너무 위에서 떨어져) no higher than a little over halfway from the crowd to the top bar
+      var tgtY = Math.min(line - (LAND ? 0.16 : 0.22), floorY + (LAND ? 0.42 : 0.5));
+      SKY = 7; for (var st = 0; st < 70 && SKY > LOW && V(cm.x, SKY, cm.z).project(cam).y > tgtY; st++) SKY -= 0.1;
+      var pc0 = V(cm.x, SKY, cm.z).project(cam), pc1 = V(cm.x + 1, SKY, cm.z).project(cam), perU = Math.max(0.05, Math.abs(pc1.x - pc0.x));
+      GR = Math.max(1.0, Math.min(LAND ? 1.8 : 2.4, (LAND ? 0.3 : 0.4) / perU));
+      for (var st2 = 0; st2 < 40 && rimTop(SKY, GR, SH) > line && GR > 1.0; st2++) GR -= 0.05;
       function rimTop(h, R, s) {
         for (var a = 0, top = -9; a < 16; a++) top = Math.max(top, V(cm.x + tx * s + Math.cos(a * 0.3927) * R, h, cm.z + tz * s + Math.sin(a * 0.3927) * R).project(cam).y);
         return top;
       }
-      var GC = V(cm.x + tx * SH, SKY, cm.z + tz * SH), OPEN = c.D(0.3), GK = 0.4 + 0.6 * GR / 2.6;   // GK: the clouds and flashes round a smaller gate
+      var GC = V(cm.x + tx * SH, SKY, cm.z + tz * SH), OPEN = c.D(0.22), GK = 0.4 + 0.6 * GR / 2.6;   // GK: the clouds and flashes round a smaller gate
       var CN = LAND ? 2 : 3, CS = LAND ? 0.8 : 1, CA = LAND ? 0.85 : 0.95;                        // the cloud ring: how many a frame, size, alpha
       var BK = 0.75;                                                                              // how far back in the gate a spear leaves, sideways (drop)
       // wind rushing up from the staff into the sky, toward the gate
@@ -743,12 +981,12 @@
       ringAt(GC.clone(), UPV, 0.3, GR, OPEN, WHITE);
       after(OPEN * 0.3, function () { ringAt(GC.clone(), UPV, 0.2, GR * 0.72, OPEN * 0.8, PALE); });
       after(OPEN * 0.55, function () { ringAt(GC.clone(), UPV, 0.1, GR * 0.45, OPEN * 0.7, WHITE); });
-      var tg = 0, gateLife = c.D(1.0), shut = false, disc = gateDisc(GC, GR);
+      var tg = 0, gateLife = c.D(0.78), shut = false, disc = gateDisc(GC, GR);
       tick(function (dt) {
         tg += dt;
         if (shut || tg > gateLife) { disc.kill(); return true; }
         var open = Math.min(1, tg / OPEN), ease1 = ease3(open);
-        disc.set(ease1, 0.9);
+        disc.set(ease1, 0.95, tg);
         // a ring of thick white cloud round the gate (drawn plain, not as light, so it shows on bright ground too); sideways
         // fewer, smaller and fainter — there the gate lies over the crowd and the clouds hid it (2026-11-26 3rd, 형: 둘레 구름 가볍게)
         for (var cq = 0; cq < CN; cq++) { var ca = rr(0, 6.283), cr = GR * ease1 * rr(0.95, 1.18), cpp = GC.clone().add(V(Math.cos(ca) * cr, rr(-0.1, 0.25), Math.sin(ca) * cr * 0.85));
@@ -760,22 +998,22 @@
       });
       var hit = [], H0 = sc.heroState ? sc.heroState() : null, hx = H0 ? H0.x : 0, hz = H0 ? H0.z : 0;
       var order = list.slice().sort(function (a, b) { return Math.hypot(a.x - hx, a.z - hz) - Math.hypot(b.x - hx, b.z - hz); });
-      var STEP = Math.min(0.045, 0.3 / Math.max(1, order.length - 1));
+      var STEP = Math.min(0.04, 0.22 / Math.max(1, order.length - 1));
       // the mark on the ground under each: a ring closing in while the gate opens
       // (the first eight get the full spear and rings with their teal line; the rest, lighter ones — see drop)
       order.forEach(function (m, i) { var sz = m.boss ? 1.5 : 1; airRing(V(m.x, 0, m.z), 0.75 * sz, 0.2 * sz, OPEN + c.D(0.05), PALE, i < 8 ? 0.3 : 0); });
       order.forEach(function (m, i) { after(OPEN + c.D(i * STEP), function () { drop(m, i === order.length - 1); }); });
-      after(OPEN + c.D(0.2), function () { K.lateComers(c, hit.concat(order), c.D(0.4), function (m) { drop(m, false); }); });
+      after(OPEN + c.D(0.16), function () { K.lateComers(c, hit.concat(order), c.D(0.25), function (m) { drop(m, false); }); });
       // anyone the spears missed (moved, or came in late) is struck before the end
-      after(c.D(0.95), function () { order.forEach(function (m) { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); windHit(m); } }); });
+      after(c.D(0.72), function () { order.forEach(function (m) { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); windHit(m); } }); });
       // every one of them fell to something else before a spear came down (a wide spell swept the field just before): the
       // blow is not lost — it waits for the next monster to come (fx.js c.recover; nothing if any spear landed)
-      after(c.D(1.1), function () { c.recover(); });
+      after(c.D(0.8), function () { c.recover(); });
       function drop(m, last) {
         if (!m.alive || hit.indexOf(m) >= 0) return;
         // one off the picture (still walking in) is struck when its spear would land, with no spear crossing the screen to it
-        if (!onScreen(m)) { after(c.D(0.22), function () { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); } }); return; }
-        var p = sc.mobPos(m), sz = m.boss ? 1.5 : 1, G = V(m.x, 0, m.z), FALL = c.D(0.22), tf = 0, landed = false;   // (2026-12-02, 형: 위에서 떨어지는 게 빨라서 안 보여 — 0.12 → 0.22 s)
+        if (!onScreen(m)) { after(c.D(0.18), function () { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); } }); return; }
+        var p = sc.mobPos(m), sz = m.boss ? 1.5 : 1, G = V(m.x, 0, m.z), FALL = c.D(0.18), tf = 0, landed = false;   // (2026-12-02, 형: 위에서 떨어지는 게 빨라서 안 보여 — 0.12 → 0.22 s)
         // where it leaves the gate: over the monster, drawn in toward the gate's middle
         var ox = (m.x - GC.x) * 0.55, oz = (m.z - GC.z) * 0.55, ol = Math.hypot(ox, oz / 0.85), lim = GR * 0.8;
         if (ol > lim) { ox *= lim / ol; oz *= lim / ol; }
@@ -784,14 +1022,29 @@
         // the way to 0.8 of the rim) — higher on the screen, about over the same place across it — and falls further
         if (LAND) { var ux = -tx, uz = -tz, pu = ox * ux + oz * uz, rb = GR * 0.8, sb = -pu + Math.sqrt(Math.max(0, pu * pu - (ox * ox + oz * oz - rb * rb)));
           ox += ux * sb * BK; oz += uz * sb * BK; }
+        // (3rd, 형: 내려오는 모습이 이상해) every spear comes straight down over its own monster, all side by side - they left
+        // the gate's middle at a slant and crossed one another
+        // (시안 ③-A) out of the hole, each toward its own monster, fanned out (the spot keeps their order, so none cross)
         var S0 = V(GC.x + ox, SKY, GC.z + oz), A = V(m.x, SKY, m.z), pY = p.clone().project(cam).y;
         // (2026-11-26 2nd) when the gate has slid toward the viewer, for one at the back (right under the bar) that point
         // can be no higher on the screen than the monster — a spear flying up or sideways; then it leaves from further back,
         // over the monster itself, so it always comes down the screen
         for (var fk = 0; fk < 10 && S0.clone().project(cam).y - pY < 0.12; fk++) S0.lerp(A, 0.25);
+        // (2026-12-03, 바람 검) never at a slant of more than about 30 degrees off straight down the screen: one far to the side of
+        // the hole is dropped from the sky over itself (they flew sideways across the field, crossing)
+        // (2nd, 형: 말이 안 돼) they always leave the hole: one far to the side leaves from the rim nearest it, never from the open sky
+        for (var fa = 0; fa < 12 && Math.abs(screenAng(S0, p) + Math.PI / 2) > 0.7; fa++) { var nx = S0.x + (A.x - S0.x) * 0.2, nz = S0.z + (A.z - S0.z) * 0.2;
+          if (Math.hypot(nx - GC.x, (nz - GC.z) / 0.85) > GR * 0.92) break; S0.x = nx; S0.z = nz; }
+        // still far to the side of the hole: no sword flying sideways across the field - a gust of wind from the rim strikes it
+        if (Math.abs(screenAng(S0, p) + Math.PI / 2) > 0.8) {
+          streak(S0.clone(), p.clone(), { w: 0.1, life: c.D(0.22), tail: 0.6, col: WHITE, bend: V(0, 0.4, 0) });
+          after(c.D(0.16), function () { if (!m.alive || hit.indexOf(m) >= 0) return; hit.push(m); c.hit(m, 1, 1.4); windHit(m); airRing(G, 0.2, 1.1 * sz, c.D(0.26), WHITE, 0); });
+          return;
+        }
         var dd = p.clone().sub(S0).normalize(), ang = screenAng(S0, p), CLIP = SKY - 0.02;
-        var big = order.indexOf(m) < 8 || last, L = (big ? 2.8 : 2.1) * sz, spear = windSpear(S0.clone(), ang, L, big ? sz : sz * 0.75, !big);
-        streak(S0.clone(), p.clone(), { w: 0.08 * sz, life: FALL + c.D(0.14), tail: 0.7, col: WHITE });
+        var big = order.indexOf(m) < 5 || last, L = (big ? 3.0 : 2.2) * sz,   // (2026-12-03 바람 검: a crowd of big swords hid the field)
+        spear = windSpear(S0.clone(), ang, L, big ? sz : sz * 0.75, !big);
+        streak(S0.clone(), p.clone(), { w: 0.14 * sz, life: FALL + c.D(0.14), tail: 0.7, col: WHITE });
         // the disc ripples and flashes where it comes through
         ringAt(S0.clone(), UPV, 0.08, 0.7 * sz, c.D(0.26), WHITE, big ? 0.35 : 0);
         E({ sys: 'norm', pos: S0.clone(), frame: 'star', color: [WHITE, PALE], size: [0.35 * sz, 1.0 * sz], ease: 1, life: 0.12, spin: 5, alpha: 0.95 });
@@ -815,7 +1068,7 @@
           // it stands in the ground a moment and breaks into glitter
           var stand = 0, gone = false;
           tick(function (dt2) {
-            stand += dt2; var f = Math.min(1, stand / c.D(0.26)); spear.move(off, tf + stand, 1 - f * f, CLIP);
+            stand += dt2; var f = Math.min(1, stand / c.D(0.2)); spear.move(off, tf + stand, 1 - f * f, CLIP);
             if (f < 1) return false;
             if (!gone) { gone = true; var a0 = spear.tailAt(), a1 = spear.tipAt();
               for (var g = 0; g < N(6, c); g++) E({ sys: 'norm', pos: a0.clone().lerp(a1, Math.random()), vel: V(rr(-0.8, 0.8), rr(0.2, 1.2), 0), frame: g % 2 ? 'star' : 'dot', color: [pick(SPARK), WHITE], size: [0.14, 0.03], life: rr(0.3, 0.5), spin: rr(-8, 8), alpha: 0.95 });
@@ -831,9 +1084,10 @@
           if (!m.alive) { var nb = nearLive(G.x, G.z, 2.0); if (nb && hit.indexOf(nb) < 0) { hit.push(nb); c.hit(nb, 1, 1.2); windHit(nb); } return; }
           hit.push(m); c.hit(m, 1, last ? 2.0 : 1.5); windHit(m, 1.2);
           var gd = m.group && m.group.userData; if (gd && gd.sq) gd.sq.v -= m.boss ? 4.5 : 9;
-          if (last) { sc.hitStop(0.1); sc.shake(0.6); if (sc.punch) sc.punch(0.12); if (sc.climax) sc.climax(0.4, c.D(0.24)); shutGate(); }
+          if (last) { sc.hitStop(0.1); sc.shake(0.6); if (sc.punch) sc.punch(0.12); if (sc.climax) sc.climax(0.4, c.D(0.24)); after(c.D(0.14), shutGate); }
           else { sc.hitStop(0.025); sc.shake(0.14); }
           airRing(G, 0.2, 1.3 * sz, c.D(0.28), WHITE, big ? 0.5 : 0); if (last) airRing(G, 0.4, 4.5, c.D(0.36), PALE, 0.4);
+          if (big) { slashAt(p.clone(), 0.5, 1.8 * sz, 0.34 * sz, c.D(0.26), 0); slashAt(p.clone(), -0.5, 1.8 * sz, 0.34 * sz, c.D(0.26), c.D(0.03)); }
           for (var q = 0, CN = N(7, c); q < CN; q++) { var ca = q / CN * 6.283 + rr(-0.2, 0.2);
             E({ sys: 'gadd', white: true, pos: V(G.x + Math.cos(ca) * 0.55 * sz, 0.04, G.z + Math.sin(ca) * 0.45 * sz), frame: 'streak', color: [WHITE, 0xe8eeff], size: [1.0 * sz, 0.2 * sz], life: c.D(0.3), rot: -ca, alpha: 0.9 }); }
           var dustC = K.dustCol ? K.dustCol() : 0xd8c8a8;
@@ -865,11 +1119,13 @@
       var list = c.pool(); if (!list.length) return;
       c.plain = true;
       sc.heroPose('raise', c.D(0.5), c.col);
-      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.2, c.D(1.3));
+      if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.2, c.D(0.95));
       var S0 = Math.min(1.6, c.s) * 0.6;   // the gathered paw's half-width
-      var GROW = c.D(0.28), SHRINK = c.D(0.27), FLY = c.D(0.15), T1 = GROW, T2 = GROW + SHRINK, T3 = T2 + FLY;
-      var seenA = list.filter(function (m) { return onScreen(m, barLine()); });
-      var tip = sc.heroTip(), aim = crowdCentre(seenA.length ? seenA : list), aimX = aim.x, aimZ = aim.z, dir = V(aim.x - tip.x, 0, aim.z - tip.z);
+      // (2nd, 형: 발바닥이 이상한 데·늦게 터짐) quicker, and the paw itself flies to the crowd and bursts where it lands, on the
+      // part of the picture the fight shows (the ball went off to a spot under the buttons and burst there 0.9 s in)
+      var GROW = c.D(0.16), SHRINK = c.D(0.14), FLY = c.D(0.16), T1 = GROW, T2 = GROW + SHRINK, T3 = T2 + FLY;
+      var seenA = list.filter(onPic);
+      var tip = sc.heroTip(), aim = crowdCentre(seenA.length ? seenA : list), a0 = toPic(aim.x, aim.z), aimX = a0.x, aimZ = a0.z, dir = V(aim.x - tip.x, 0, aim.z - tip.z);
       if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1); dir.normalize();
       var home = V(tip.x + dir.x * 0.5, tip.y + 1.5, tip.z + dir.z * 0.5);
       var paw = pawPlane(false, 6.5), t = 0, ball = new T.Vector3(), G = null, landed = false, ringT = 0;
@@ -912,28 +1168,29 @@
           // squeezed into a ball of light: it blinks once and is shot at the thick of the crowd as it stands now
           // shot where it was aimed: that monster as it stands now, or if it fell, the ones on the picture close round where it
           // stood, or that spot (it was aimed again at whatever was left anywhere on the field)
-          if (aim.alive) { aimX = aim.x; aimZ = aim.z; }
-          var near = aim.alive ? [] : c.pool().filter(function (m) { return onScreen(m) && Math.hypot(m.x - aimX, (m.z - aimZ) / 0.8) <= 2.5; });
-          var gm = aim.alive ? aim : near.length ? crowdCentre(near) : { x: aimX, z: aimZ }; G = V(gm.x, 0, gm.z);
-          paw.kill(); sc.shake(0.18); sc.hitStop(0.04);
+          if (aim.alive && onPic(aim)) { aimX = aim.x; aimZ = aim.z; }
+          var near = aim.alive && onPic(aim) ? [] : c.pool().filter(function (m) { return onPic(m) && Math.hypot(m.x - aimX, (m.z - aimZ) / 0.8) <= 2.5; });
+          var gm = aim.alive && onPic(aim) ? aim : near.length ? crowdCentre(near) : { x: aimX, z: aimZ }, gq = toPic(gm.x, gm.z); G = V(gq.x, 0, gq.z);
+          sc.shake(0.18); sc.hitStop(0.04);
           E({ sys: 'norm', pos: home.clone(), frame: 'glow', color: PALE, size: [0.9, 0.3], ease: 1, life: 0.12, alpha: 0.8 });
           E({ sys: 'norm', pos: home.clone(), frame: 'star', color: [WHITE, PALE], size: [1.4, 0.2], ease: 1, life: 0.12, spin: 6, alpha: 1 });
           streak(home.clone(), V(G.x, 0.7, G.z), { w: 0.3, life: FLY + c.D(0.12), col: PALE, tail: 0.55 });
         }
         if (t < T3) {
-          ball.lerpVectors(home, V(G.x, 0.7, G.z), ease((t - T2) / FLY));
+          var kf = ease((t - T2) / FLY); ball.lerpVectors(home, V(G.x, 0.85, G.z), kf);
+          paw.set(ball, S0 * (0.14 + 0.16 * kf), { fill: 2.5, rim: 3.4, t: t * 5, w: 0.3 });
           E({ sys: 'norm', pos: ball.clone(), frame: 'glow', color: PALE, size: [0.55, 0.2], life: 0.1, alpha: 0.8 });
           E({ sys: 'norm', pos: ball.clone(), frame: 'ring', color: PALE, size: [0.5, 0.9], life: 0.1, alpha: 0.7 });
           E({ sys: 'norm', pos: ball.clone(), frame: 'star', color: WHITE, size: [0.55, 0.15], life: 0.08, spin: 8, alpha: 1 });
           return false;
         }
-        if (!landed) { landed = true; squeeze(G); }
+        if (!landed) { landed = true; paw.kill(); squeeze(G); }
         return true;
       });
       // where it lands it squeezes once more: a tiny paw throbbing white-hot, the air and dust round it drawn in
       function squeeze(G) {
         sc.shake(0.2); if (sc.punch) sc.punch(0.06);
-        var tiny = pawPlane(false, 6.7), P = V(G.x, 0.85, G.z), ts = 0, HOLD = c.D(0.16), rt = 0, R0 = 0.55;
+        var tiny = pawPlane(false, 6.7), P = V(G.x, 0.85, G.z), ts = 0, HOLD = c.D(0.07), rt = 0, R0 = 0.55;
         dustRing(G, 2.2, true);
         tick(function (dt) {
           ts += dt;
@@ -957,8 +1214,8 @@
         now.forEach(function (m) { if (Math.hypot(m.x - G.x, (m.z - G.z) / 0.8) <= R) { hit.push(m); c.hit(m, 1, 3.0); windHit(m, 1.4); } });
         // the ones outside the paw are struck as the ring of air reaches them (about the speed the drawn ring rolls out), and
         // only once it has rolled past everyone do the ones that come in late get theirs (before, they were caught at once)
-        K.ringHits(c, G, 40, 14, function (m) { if (hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.8); windHit(m); } },
-          function () { K.lateComers(c, hit, c.D(0.3), function (m) { c.hit(m, 1, 1.4); windHit(m); }); });
+        K.ringHits(c, G, 50, 12, function (m) { if (hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.8); windHit(m); } },
+          function () { K.lateComers(c, hit, c.D(0.15), function (m) { c.hit(m, 1, 1.4); windHit(m); }); });
         // the blast in the shape of a paw: bursting out past its size and settling, standing over the crowd and lying on the
         // ground (then the print it leaves)
         var up = pawPlane(false, 6.6), down = pawPlane(true, 2.4), tb = 0, P = V(G.x, 0.9, G.z), F = V(G.x, 0.05, G.z);
@@ -971,7 +1228,7 @@
           streak(V(G.x + Math.cos(a) * r0, rr(0.15, 1.0), G.z + Math.sin(a) * r0 * 0.8), V(G.x + Math.cos(a) * r1, rr(0.1, 0.7), G.z + Math.sin(a) * r1 * 0.8),
             { w: rr(0.14, 0.3), life: c.D(0.32), delay: c.D(rr(0, 0.05)), tail: 0.55 });
         }
-        var OUT = c.D(0.07), SET = c.D(0.17), UPL = c.D(0.34), MARK = c.D(0.75);
+        var OUT = c.D(0.07), SET = c.D(0.17), UPL = c.D(0.32), MARK = c.D(0.4);
         // size over time: out fast past the full size (1.2), back to it (1.0)
         function swell(x) { return x < OUT ? 0.15 + 1.0 * ease3(x / OUT) : x < SET ? 1.15 - 0.15 * ease((x - OUT) / (SET - OUT)) : 1.0; }
         tick(function (dt) {
@@ -1005,7 +1262,7 @@
       if (!keep) {
         var plane = function (fs, side, add) {
           return new T.ShaderMaterial({ vertexShader: PAW_VS, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, side: side,
-            blending: add ? T.AdditiveBlending : T.NormalBlending,
+            blending: PAINT(add),
             uniforms: { uT: { value: 0 }, uAlpha: { value: 0 }, uFill: { value: 0 }, uRim: { value: 0 }, uRing: { value: 0 }, uW: { value: 0.1 }, uR: { value: 0 }, uOpen: { value: 0 }, uCol: { value: new T.Color(WHITE) } } });
         };
         // (the side is part of a program: the ground rings of airRing are one-sided, ringAt's two-sided)
