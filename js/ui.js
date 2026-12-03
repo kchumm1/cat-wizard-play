@@ -1451,7 +1451,7 @@
       var pn = (s.diff ? '<u>' + CW.diffOf(s).name + '</u>' : '') + '<span class="rmark">' + mark + '</span><b>' + R.name + '</b>', sno = CW.stageLabel(s.stage);
       if ($('stageNo').textContent !== sno) $('stageNo').textContent = sno;
       if (pn !== lastPlace) {
-        lastPlace = pn; $('placeName').innerHTML = pn;
+        lastPlace = pn; $('placeName').innerHTML = pn; fitNick.ok = false;   // the place tag changed size: fit the name box again
         // the clock area above the home-screen app takes the colour of this region's field, and the field fades from it
         // (tools/build-site.cjs): the phone paints that area in the page's theme colour
         if (CW.ICO.regionTop) {
@@ -1499,7 +1499,7 @@
       var tier = DATA.tiers[s.tier - 1];
       var lastT = CW.FRIEND ? CW.FRIEND_MAX_TIER : DATA.tiers.length; // 체험판 ends at the 9th job
       var next = s.tier < lastT ? CW.tierNeed(s.tier + 1) + ' ' + (s.tier + 1) + '차' : (s.best >= 309 ? '마왕 토벌 완료!' : '최종 목표 10-31 늑대 왕');
-      var nk = G.nickName(); if ($('nick').textContent !== nk) { $('nick').textContent = nk; fitNick(); } if (CW.storyUI) CW.storyUI.line(s); else if ($('questTxt').textContent !== next) $('questTxt').textContent = next;   // 이야기 퀘스트 줄 (js/story-ui.js)
+      var nk = G.nickName(); if ($('nick').textContent !== nk) { $('nick').textContent = nk; fitNick(); } else if (!fitNick.ok) fitNick(); if (CW.storyUI) CW.storyUI.line(s); else if ($('questTxt').textContent !== next) $('questTxt').textContent = next;   // 이야기 퀘스트 줄 (js/story-ui.js)
       powerHud(s);
       petBtnHud(s);
       goalsBtnHud(s);
@@ -1512,19 +1512,35 @@
     // 2026-12-02 형: 긴 닉네임 → 너무 작게는 하지 마, 작게+흘러가기. The name shrinks only down to NICK_MIN px; if it still
     // does not fit, the box keeps its room and the name slides slowly to its end and back (#nick.nkrun, index.html).
     // The whole name is also on the 내 정보 card (누르면 열림).
-    var NICK_MIN = 13;
+    // 2026-12-03 형: 「아크 · 신들의 왕좌」가 이름 때문에 가려져 (운영자 Lv.800 귤귤귤귤귤) — the fit ran only when the name changed,
+    // and on opening the game the HUD is still hidden behind the start screen (sizes 0), so it never fitted; it now runs
+    // again until it has measured, and whenever the place tag changes. The name keeps at least NICK_ROOM px (about 4 letters)
+    // and the region tab is drawn over the box (index.html .nh-mid z-index), so the place is never hidden.
+    // 형: 아예 안 겹치게 — when the box still reaches over the region tab after the name got smaller, the middle row (region
+    // tab + stage plate) moves down just far enough to start under the box (.nh-mid margin-top), so they never overlap.
+    var NICK_MIN = 13, NICK_ROOM = 40;
     function fitNick() {
       var nk = $('nick'), tag = $('placeName'); if (!nk || !tag) return;
       var txt = nk.textContent;
       if (nk.firstElementChild) nk.textContent = txt;   // take the sliding line out before measuring again
       nk.classList.remove('nkrun'); nk.style.fontSize = ''; nk.style.maxWidth = ''; nk.style.removeProperty('--nkd'); nk.style.removeProperty('--nkt');
+      var mid = tag.closest('.nh-mid'); if (mid) mid.style.marginTop = '';
       var box = nk.closest('div,button') || nk.parentElement, t = tag.getBoundingClientRect(), b = box.getBoundingClientRect();
+      fitNick.ok = !!(t.width && b.width);
       if (t.width && b.width && b.left < t.left) {   // side by side with the place tag (other layouts: the CSS max-width alone)
         var over = b.right - (t.left + 6);   // +6: about where the box ends with a short name (우유) on 형's phone, which looks right
         if (over > 0) {
-          var w = nk.getBoundingClientRect().width, want = Math.max(18, w - over), fs = parseFloat(getComputedStyle(nk).fontSize) || 15;
+          var w = nk.getBoundingClientRect().width, want = Math.max(NICK_ROOM, w - over), fs = parseFloat(getComputedStyle(nk).fontSize) || 15;
           nk.style.fontSize = Math.max(NICK_MIN, Math.floor(fs * want / w * 10) / 10) + 'px';
-          if (nk.getBoundingClientRect().width > want + 0.5) nk.style.maxWidth = Math.floor(want) + 'px';
+          var k = nk.offsetWidth ? nk.getBoundingClientRect().width / nk.offsetWidth : 1;   // the HUD is zoomed: rects are scaled, max-width is not
+          if (nk.getBoundingClientRect().width > want + 4) nk.style.maxWidth = Math.floor(want / (k || 1)) + 'px';
+        }
+      }
+      if (mid && fitNick.ok && b.left < t.left) {   // still over the region tab: the middle row starts under the box instead
+        var pl = box.querySelector('.nh-pl') || box, pr = pl.getBoundingClientRect(), t2 = tag.getBoundingClientRect(), dy = pr.bottom + 3 - t2.top;   // 3: the box's shadow
+        if (pr.right > t2.left - 2 && dy > 0) {
+          var km = mid.offsetHeight ? mid.getBoundingClientRect().height / mid.offsetHeight : 1;   // .nh-mid is zoomed too
+          mid.style.marginTop = (parseFloat(getComputedStyle(mid).marginTop) + dy / (km || 1)).toFixed(1) + 'px';
         }
       }
       var room = nk.clientWidth, run;
@@ -1537,6 +1553,7 @@
       nk.classList.add('nkrun');
     }
     if (typeof root.addEventListener === 'function') root.addEventListener('resize', function () { clearTimeout(fitNick.t); fitNick.t = setTimeout(fitNick, 120); });
+    try { document.fonts.ready.then(function () { fitNick.ok = false; }); } catch (e) { /* old browsers: the resize and place changes still fit it */ }
     // 바로가기 줄 (2026-11-23, 펫 칸이 들어가 8칸): on a short phone (iPhone SE 667, small Galaxy 640, 568) the column ran into
     // the 목표 line and the skill slots — even 7 did on the SE. Now it may be only as tall as the room above the skill bar;
     // the tiles that do not fit go into a second column to its left (index.html #app #quick wrap-reverse). Portrait only:
