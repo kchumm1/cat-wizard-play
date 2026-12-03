@@ -30,8 +30,17 @@
     }
     return saved;
   }
+  // 저장 시각 (2026-12-03, 공개 전 막힘 3): the game page writes it only while its clock agrees with the site's (js/clock.js) —
+  // null keeps the old one (a clock set back while offline would give more 오프라인 보상 later)
+  var seenClock = null;
+  function setSeenClock(fn) { seenClock = typeof fn === 'function' ? fn : null; }
   function save(state, storage) {
-    try { if (!storage || root.CW_NOSAVE) return false; state.lastSeen = Date.now(); storage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
+    try {
+      if (!storage || root.CW_NOSAVE) return false;
+      var t = seenClock ? seenClock() : Date.now();
+      if (typeof t === 'number' && isFinite(t)) state.lastSeen = t;
+      storage.setItem(KEY, JSON.stringify(state)); return true;
+    } catch (e) { return false; }
   }
   // 2체인/3체인 were replaced by 약점 피해 / 폭주 피해: sigils change their stat (their value is worked out from it),
   // gear potential lines keep their roll but move to the new range (ten times the old numbers)
@@ -125,5 +134,5 @@
     state.firstBuy[i] = true; state.gems += n;
     return n;
   }
-  return { DMG_VER: DMG_VER, newState: newState, save: save, load: load, exportCode: exportCode, importCode: importCode, clearSave: clear, offlineReward: offlineReward, addKillDust: addKillDust, dustScale: dustScale, dustSpecial: dustSpecial, buy: buy };
+  return { DMG_VER: DMG_VER, newState: newState, save: save, setSeenClock: setSeenClock, load: load, exportCode: exportCode, importCode: importCode, clearSave: clear, offlineReward: offlineReward, addKillDust: addKillDust, dustScale: dustScale, dustSpecial: dustSpecial, buy: buy };
 });

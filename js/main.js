@@ -6,6 +6,14 @@
   var storage = null;
   try { storage = root.localStorage; storage.setItem('cw-probe', '1'); storage.removeItem('cw-probe'); } catch (e) { storage = null; }
   var state = CW.migrateBag(CW.load(storage) || Object.assign(CW.newState(), { needsFirstNick: true }));
+  // 믿을 수 있는 시계 (2026-12-03, 공개 전 막힘 3, js/clock.js): Date.now() is the site's clock once it agrees. Things whose time is
+  // a reward (dungeon tickets, missions, 7일 다이아) use rewardNow(): it stops at the last save while the clock is not known, and
+  // the save time itself is written only then (else a clock set back offline would give more 오프라인 보상 later).
+  var clock = root.CW_CLOCK || CW.createClock({ store: storage });
+  function rewardNow() { return CW.rewardNow(clock, state); }
+  CW.setSeenClock(function () { return clock.synced() ? Date.now() : null; });
+  // a save written with a phone clock set ahead (before this fix, or before it agreed): its time is brought back, giving nothing
+  function clockSynced() { var n = Date.now(); if (state.lastSeen > n + 300000) state.lastSeen = n; }
   // A full-version account shares this browser's save. Never write its capped copy back.
   if (CW.FRIEND && state.tier > CW.FRIEND_MAX_TIER && storage && storage.getItem('cw-player-auth')) {
     document.body.textContent = '이 캐릭터는 체험판의 9차 제한을 넘었어요. 기존 게임 주소에서 이어가 주세요.';
@@ -577,7 +585,7 @@
   var pendingExpedition=0;
   function enterExpedition(kind) {
     var roster=CW.expeditions.inhabitants[kind];
-    if(!roster || !CW.kindOpen(state,kind) || !CW.ticketsLeft(state,kind,Date.now()))return 'ticket';
+    if(!roster || !CW.kindOpen(state,kind) || !CW.ticketsLeft(state,kind,rewardNow()))return 'ticket';
     if(dun || boss || state.bossTry)return 'busy';
     var token=++pendingExpedition, ids=roster.map(function(mon){return mon[0];});
     function enter() {
@@ -612,7 +620,7 @@
   function dungeonStart(kind) {
     var def = dunDef(kind); if (!def) return 'none';
     if (dun || boss || state.bossTry) return 'busy';
-    if (!CW.useTicket(state, kind, Date.now())) return 'ticket';
+    if (!CW.useTicket(state, kind, rewardNow())) return 'ticket';
     goalCount('dungeon', 1); goalCount('dun_' + kind, 1);   // dun_<종류>: 이야기 퀘스트 「룬의 신전 1번」
     clearField(true); restT = 0;
     dun = { kind: kind, t: def.time, kills: 0, dmg: 0, golem: null, sp: 0.3, def: def };
@@ -633,7 +641,7 @@
   var rewardDaySeen = state.library.lastRewardDay;
   // 숨김 스위치는 js/library.js의 hidden 하나 (형 2026-11-25: 당분간 안 보이게). 카드·입장·클릭 모두 이 함수만 거쳐요.
   function libraryOpen() { return !CW.FRIEND && (root.CW_LIBRARY_PREVIEW === true || !library.hidden && CW.dungeonOpen(state)); }
-  function libraryDay() { return library.dayKey(Date.now()); }
+  function libraryDay() { return library.dayKey(rewardNow()); }
   function initLibrarySave(s) {
     if (!s.library || typeof s.library !== 'object' || Array.isArray(s.library)) s.library = {};
     if (typeof s.library.lastRewardDay !== 'string') s.library.lastRewardDay = '';
@@ -941,14 +949,14 @@
         : [{ ico: 'runeStone', label: '룬석', value: r.runeStone || 0, fmt: fN }];
       if (d.kind === 'rune' && r.got && r.got.length) rw.push({ ico: 'rune', label: '룬', value: r.got.length, fmt: function (v) { return CW.fmt(v); }, unit: '개' });
       if (d.kind === 'rune' && r.overflow) rw.push({ ico: 'runeStone', label: '가방이 꽉 차 룬석', value: r.overflow, fmt: fN, sub: true });
-      CW.dungeonBook({ kind: d.kind, photo: 'expedition-'+d.kind, help:r.discovery, name: d.def.name, tickets: CW.ticketsLeft(state, d.kind, Date.now()), rewards: rw,
+      CW.dungeonBook({ kind: d.kind, photo: 'expedition-'+d.kind, help:r.discovery, name: d.def.name, tickets: CW.ticketsLeft(state, d.kind, rewardNow()), rewards: rw,
         stat: d.kind === 'mana' ? ['골렘에게 준 피해', CW.fmt(d.dmg), ' · Lv.' + r.level] : ['잡은 몬스터', d.kills, '마리'],
         onClose: function () { snd.play('click'); } });
       return;
     }
     var lines = d.kind === 'mana' ? '<p>골렘에게 준 피해 <b>' + CW.fmt(d.dmg) + '</b> (Lv.' + r.level + ')</p><p style="color:#8fd8ff;font:400 22px var(--display)">마력석 +' + CW.fmt(r.mana) + '</p>'
       : '<p>잡은 몬스터 <b>' + d.kills + '마리</b></p><p style="color:' + (d.kind === 'gold' ? 'var(--gold)' : d.kind === 'rune' ? '#d8b8ff' : 'var(--gem)') + ';font:400 22px var(--display)">' + (d.kind === 'gold' ? '골드 +' + CW.fmtGold(r.gold) : d.kind === 'rune' ? '룬석 +' + CW.fmt(r.runeStone) + (r.got && r.got.length ? ' · 룬 ' + r.got.length + '개' : '') + (r.overflow ? ' · 가방이 꽉 차 룬석 +' + CW.fmt(r.overflow) : '') : '다이아 +' + CW.fmt(r.gems)) + '</p>';
-    ui.modal('<h2>' + d.def.name + '</h2>' + lines + '<p class="note">남은 입장권 ' + CW.ticketsLeft(state, d.kind, Date.now()) + '장<br>소탕으로 최고 기록의 보상을 바로 받을 수 있어요.</p>', [{ label: '확인', pri: true }]);
+    ui.modal('<h2>' + d.def.name + '</h2>' + lines + '<p class="note">남은 입장권 ' + CW.ticketsLeft(state, d.kind, rewardNow()) + '장<br>소탕으로 최고 기록의 보상을 바로 받을 수 있어요.</p>', [{ label: '확인', pri: true }]);
   }
 
   // ---------- coins flying to the gold counter ----------
@@ -1069,12 +1077,13 @@
     petBuff: function () { return petBuff; },
     runeGradeUp: function (id) { var ok = CW.runeGradeUp(state, id); if (ok) { refreshStats(); snd.play('tier'); fx.levelUp(state.tier, 0xb58cff, true); save(); } return ok; },
     // 가방 (2026-11-17, js/chest.js): 산 패키지는 가방에 상자로 — 열 때 지급
-    buyPack: function (id) { if (CW.FRIEND) return false; if (G.wallet) return walletDo('buyPack', { id: id }, function () { snd.play('win'); }); var box = CW.chestBuyPack(state, id); if (box) { snd.play('win'); save(); } return box; },
+    buyPack: function (id) { if (CW.FRIEND) return false; if (G.wallet) return walletDo('buyPack', { id: id }, function () { snd.play('win'); }); if (!devHost) return payLater(); var box = CW.chestBuyPack(state, id); if (box) { snd.play('win'); save(); } return box; },
     openChest: function (id) {
       if (G.wallet) return walletDo('openChest', { id: id, goldScale: CW.goldScale(state) }, function () { CW.setGoldScale(CW.capGold(state)); snd.play('win'); }).then(function (r) { return r === null ? { ok: false, why: '열 수 없어요' } : r; });
       var r = CW.chestOpen(state, id, CW.goldScale(state)); if (r.ok) { CW.setGoldScale(CW.capGold(state)); refreshStats(); snd.play('win'); save(); } return r; },
     // the phone's own date (the daily gems reset at its midnight)
-    dayKey: function () { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); },
+    rewardNow: rewardNow,
+    dayKey: function () { var d = new Date(rewardNow()); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); },
     dailyView: function () { return CW.dailyView(state, G.dayKey()); },
     hideDaily: function (on) { CW.hideDaily(state, G.dayKey(), on); save(); },
     // 우편함: claim one letter (js/mail.js); gold in 조 as shown goes through the gold scale, then the cap
@@ -1131,13 +1140,13 @@
     towerQuick: towerQuick,
     dungeon: enterExpedition,
     cancelExpedition: function(){pendingExpedition++;},
-    sweep: function (kind) { var best = state.dungeon && state.dungeon.best && state.dungeon.best[kind]; var r = dun || boss ? null : CW.sweep(state,kind,Date.now()); if (r && G.wallet) { G.wallet.queueDungeon({ kind: kind, kills: (best && best.kills) || 0, sweep: true }); walletFlush(); } if (r) { goalCount('dungeon', 1); refreshStats(); snd.play('win'); save(); } return r; },
+    sweep: function (kind) { var best = state.dungeon && state.dungeon.best && state.dungeon.best[kind]; var r = dun || boss ? null : CW.sweep(state,kind,rewardNow()); if (r && G.wallet) { G.wallet.queueDungeon({ kind: kind, kills: (best && best.kills) || 0, sweep: true }); walletFlush(); } if (r) { goalCount('dungeon', 1); refreshStats(); snd.play('win'); save(); } return r; },
     expeditionRune: function(id) { if(!dun && CW.expeditions.selectRune(state,id)) save(); },
     expeditionChest: function(kind) { if(dun)return null;var msg=CW.expeditions.treasure(state,kind);if(msg)save();return msg; },
     expeditionWear: function() { var j=CW.expeditions.journal(state);if(!j.maps)return;j.wearing=!j.wearing;applyLook(false);save(); },
     dunState: function () { return dun ? { kind: dun.kind, t: dun.t, kills: dun.kills, dmg: dun.dmg, finds:dun.finds, name: dun.library ? '도서관 ' + dun.library.floor + '층' : dun.tower ? dun.floor + '층' : dun.def.name, tower: !!dun.tower, pause: dun.pause || 0, towerKind: dun.tower ? dun.k.id : '', goal: dun.goal, level: dun.kind === 'mana' ? CW.golemLevel(state, dun.dmg) : dun.kind === 'winter' ? CW.weLevel(state, dun.dmg, dun.plain) : 0 } : null; },
     pull: function (n) { if (G.wallet) return walletDo('pull', { n: n }, function () { goalCount('gacha', n); }); var items = CW.pull(state, n); if (items) { goalCount('gacha', n); refreshStats(); save(); } return items; },
-    buy: function (i) { if (CW.FRIEND) return 0; if (G.wallet) return walletDo('buyShop', { i: i }); var g = CW.buy(state, i); save(); return g; },
+    buy: function (i) { if (CW.FRIEND) return 0; if (G.wallet) return walletDo('buyShop', { i: i }); if (!devHost) return payLater(); var g = CW.buy(state, i); save(); return g; },
     goStage: function (i) {
       if (dun) return false;
       if (!CW.goStage(state, i)) return false;
@@ -1469,6 +1478,7 @@
   // ---------- leaving and coming back ----------
   // fromHidden: back from the background without closing the app (형 2026-11-23: 「돌아왔어요」는 그때만). Opening the game
   // (모험 시작, a save loaded from the cloud) gives the same reward with one line on top, then the start popups (startQueue).
+  var offWait = false;
   function giveOffline(fromHidden) {
     if (state.needsFirstNick) {
       if (loginGate && !loginGate.loggedIn()) return;
@@ -1483,6 +1493,13 @@
       return;
     }
     begun = true;   // (모험 시작 pressed: an owed job celebration may play — state.tierShow)
+    // 오프라인 보상은 시계를 사이트 서버에 맞춘 뒤에만 (2026-12-03, js/clock.js). 못 맞추면(인터넷 없음) 이번엔 건너뜀 — 저장 시각도
+    // 안 바뀌어서 다음에 맞췄을 때 쉰 시간을 다 셈
+    if (!clock.synced()) {
+      if (offWait) return; offWait = true;
+      clock.sync().then(function (ok) { offWait = false; if (ok) { clockSynced(); giveOffline(fromHidden); } else (fromHidden ? backQueue : startQueue)(); });
+      return;
+    }
     var r = CW.offlineReward(state, Date.now());
     var then = fromHidden ? backQueue : startQueue;
     if (r.seconds < 60) { then(); return; }
@@ -1653,10 +1670,11 @@
   // 운영 달력 읽기 (2026-11-23, 형: 익명 말고 실사용자만): 이미 로그인한 기기만 그 토큰으로 읽음 (js/pack-cal.js), 새 로그인은 만들지 않음
   CW.packCalAuth = function () { return playerSync && playerSync.userId() ? playerSync.authed() : Promise.resolve(null); };
   if (CW.packCalFetch) CW.packCalFetch(true);
+  var devHost = /^(localhost|127\.0\.0\.1|\[::1\])$/.test((root.location && root.location.hostname) || '');
   var wallet = !CW.FRIEND && CW.createWallet && playerSync ? CW.createWallet({ enabled: true, sync: playerSync, fetch: root.fetch ? root.fetch.bind(root) : null, store: storage, rules: CW.WALLET_RULES }) : null;
   G.wallet = wallet;
   // the game's own refusals (the screen says why, e.g. 다이아가 부족해요); anything else is a line or server problem (최종 검토)
-  var WFAIL = { walletFail: true }, wBusy = false, ANSWERS = { gems: 1, nope: 1, used: 1, full: 1, ticket: 1, time: 1, slow: 1, over: 1, locked: 1, done: 1, snow: 1, sold: 1, nopet: 1, have: 1 };   // 겨울 이벤트 답 (2026-12-02)
+  var WFAIL = { walletFail: true }, wBusy = false, ANSWERS = { gems: 1, nope: 1, pay: 1, used: 1, full: 1, ticket: 1, time: 1, slow: 1, over: 1, locked: 1, done: 1, snow: 1, sold: 1, nopet: 1, have: 1 };   // 겨울 이벤트 답 (2026-12-02)
   function wToast(code) {
     ui.toast(code === 'rules' ? '게임이 새로 나왔어요. 새로 고쳐 주세요.' : code === 'member' ? '이 기기는 아직 서버 지갑을 쓸 수 없어요.' : code === 'wait' ? '잠시만요, 앞의 요청을 처리하고 있어요.' : '인터넷 연결이 필요해요.');
   }
@@ -1694,7 +1712,9 @@
       return walletResume().then(function () { return wallet.act(action, args, JSON.stringify(state)); });
     }).then(function (reply) {
       wBusy = false;
-      if (!reply.ok && reply.code === 'member') { wallet = null; G.wallet = null; ui.toast('이 기기는 서버 지갑 없이 계속해요. 한 번 더 눌러 주세요.'); return WFAIL; }
+      // 실제 결제 전 (2026-12-03, 형: 「준비 중」으로 막기): 형(운영자) 말고는 서버가 연습 구매를 거절함. (예전엔 서버 지갑 명단 밖이면
+      // 'member'로 지갑을 버리고 폰에서 공짜로 줬음 — 2026-12-03부터 아이디 있는 모든 계정이 지갑, 'member'는 그냥 거절)
+      if (!reply.ok && reply.code === 'pay') { CW.applyReply(state, reply, null); save(); return payLater(); }
       if (!reply.ok && !ANSWERS[reply.code]) { wToast(reply.code); return WFAIL; }
       G.walletCode = reply.ok ? '' : reply.code;   // why it was refused (the 오픈 기념 이벤트 window says it)
       var out = reply.ok ? replayAct(action, args, reply) : (CW.applyReply(state, reply, null), null);
@@ -1703,6 +1723,8 @@
       return reply.ok ? out : null;
     }, function () { wBusy = false; wToast('net'); return WFAIL; });
   }
+  // 지갑이 없을 때(실제 사이트에선 로그인 전·지갑 끊김) 사기·패키지·패스는 폰에서 주지 않음. 로컬 미리보기만 예전처럼 (2026-12-03)
+  function payLater() { ui.toast('결제 준비 중이에요. 조금만 기다려 주세요.'); return WFAIL; }
   // the screens: run fn with the answer once it is there (a wallet answer comes later; the old way answers at once)
   G.later = function (r, fn) { return Promise.resolve(r).then(function (x) { if (x && x.walletFail) return; fn(x); }); };
   // 쿠폰 (2026-11-18): only with the wallet
@@ -1720,23 +1742,20 @@
     var r = local(); if (r.ok) { snd.play('win'); refreshStats(); save(); ui.hud(); }
     return Promise.resolve(evLines(r));
   }
-  // 지갑 없는 기기 (2026-11-23, 형: 폰 시계를 앞당겨 상한을 푸는 것 막기): 날짜는 사이트 서버의 시계(HTTP Date)로 셈.
-  // 서버 시계를 아직 모르면(인터넷 없음) 받기·사기를 막음. 지갑이 있으면 서버가 어차피 자기 시계로 판정.
-  var evOffset = null;
-  function evClock() {
-    if (!root.fetch) return;
-    root.fetch(root.location.href.split('#')[0], { method: 'HEAD', cache: 'no-store' }).then(function (r) { var o = CW.evClockOffset(r.headers.get('date'), Date.now()); if (o !== null) evOffset = o; }, function () {});
-  }
-  evClock(); document.addEventListener('visibilitychange', function () { if (!document.hidden) evClock(); });
+  // 지갑 없는 기기 (2026-11-23, 형: 폰 시계를 앞당겨 상한을 푸는 것 막기): 날짜는 사이트 서버의 시계(HTTP Date)로 셈 — 2026-12-03부터
+  // 게임 전체가 그 시계(js/clock.js, Date.now()). 아직 못 맞췄으면(인터넷 없음) 받기·사기를 막음. 지갑이 있으면 서버가 어차피 자기 시계로 판정.
+  // 앱을 내리면 다시 맞춰야 함 (내린 사이에 폰 시계를 바꿀 수 있어서)
+  function evClock() { clock.sync().then(function (ok) { if (ok) clockSynced(); }); }
+  evClock(); document.addEventListener('visibilitychange', function () { if (document.hidden) clock.drop(); else evClock(); });
   // 개발용 (2026-12-02): 로컬 주소에서만 ?evshift=일수 로 이벤트 날짜를 옮겨 봄 (겨울 이벤트 12/7 전 확인용). 실제 사이트는 0.
   var devShift = 0;
   (function () { var L = root.location, m = L && /[?&]evshift=(-?\d+)/.exec(L.search || ''); if (m && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(L.hostname)) devShift = +m[1] * 864e5; })();
-  function evNow() { return Date.now() + (evOffset || 0) + devShift; }
+  function evNow() { return Date.now() + devShift; }
   G.evView = function () { CW.evBase(state); return CW.evView(state, evNow(), !!CW.FRIEND); };
-  function evLocal(f) { return function () { if (evOffset === null) return { ok: false, code: 'net' }; return f(); }; }
-  G.evAttend = function () { if (!wallet && evOffset === null) return Promise.resolve({ ok: false, code: 'net' }); return evDo('eventAttend', {}, evLocal(function () { return CW.evAttend(state, evNow(), Math.random, evSpill); })); };
-  G.passClaim = function (line, step) { var a = line === 'all' ? { line: 'all', upto: CW.evPoints(state, evNow()).step } : { line: line, step: step }; if (!wallet && evOffset === null) return Promise.resolve({ ok: false, code: 'net' }); return evDo('passClaim', a, evLocal(function () { return CW.evClaim(state, evNow(), a, Math.random, evSpill, !!CW.FRIEND); })); };
-  G.passBuy = function () { if (CW.FRIEND) return false; if (!wallet && evOffset === null) return Promise.resolve({ ok: false, code: 'net' }); return evDo('passBuy', {}, evLocal(function () { return CW.evBuyPass(state, evNow()); })); };
+  function evLocal(f) { return function () { if (!clock.synced()) return { ok: false, code: 'net' }; return f(); }; }
+  G.evAttend = function () { if (!wallet && !clock.synced()) return Promise.resolve({ ok: false, code: 'net' }); return evDo('eventAttend', {}, evLocal(function () { return CW.evAttend(state, evNow(), Math.random, evSpill); })); };
+  G.passClaim = function (line, step) { var a = line === 'all' ? { line: 'all', upto: CW.evPoints(state, evNow()).step } : { line: line, step: step }; if (!wallet && !clock.synced()) return Promise.resolve({ ok: false, code: 'net' }); return evDo('passClaim', a, evLocal(function () { return CW.evClaim(state, evNow(), a, Math.random, evSpill, !!CW.FRIEND); })); };
+  G.passBuy = function () { if (CW.FRIEND) return false; if (!wallet && !devHost) return Promise.resolve(payLater()); if (!wallet && !clock.synced()) return Promise.resolve({ ok: false, code: 'net' }); return evDo('passBuy', {}, evLocal(function () { return CW.evBuyPass(state, evNow()); })); };
   CW.evG = G;   // js/event-ui.js
   // 겨울 이벤트 (js/winter-event.js, js/winter-ui.js, 2026-12-02): 오픈 이벤트와 같은 길 — 지갑이 있으면 서버, 없으면 같은 규칙을 폰에서
   // (날짜는 사이트 서버 시계, 모르면 'net'). 보스 싸움 시작·끝은 위 「겨울 이벤트 보스」.

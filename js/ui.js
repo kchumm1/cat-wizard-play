@@ -346,7 +346,7 @@
     function expeditionPanel() {
       var A=CW.ART_BASE || 'art/';
       var s=G.state, exp=CW.expeditions, j=exp.journal(s), id=expeditionId, def=DATA.dungeons.find(function(d){return d.id===id;}), site=exp.places[id];
-      var pieces=exp.pieces(s), now=Date.now(), left=CW.ticketsLeft(s,id,now), best=s.dungeon.best[id], open=CW.kindOpen(s,id), busy=!!G.dunState();
+      var pieces=exp.pieces(s), now=G.rewardNow(), left=CW.ticketsLeft(s,id,now), best=s.dungeon.best[id], open=CW.kindOpen(s,id), busy=!!G.dunState();
       var t=exp.track(s,id), labels={gold:'고양이 굴',mana:'마력의 탑',gem:'보석 동굴',rune:'룬의 신전'};
       function expeditionIcon(k) {return '<img draggable="false" alt="" src="'+A+'exp-icon-'+k+'.webp">';}
       function btn(attr,txt,inactive,style){return '<button type="button" '+attr+' class="ex-btn '+(style||'')+'"'+(inactive?' disabled':'')+'>'+txt+'</button>';}
@@ -1387,7 +1387,7 @@
       if (!CW.goalsHasClaim || !s) return;
       var now = Date.now(); if (now - goalsT < 1000) return; goalsT = now;
       var day = G.dayKey ? G.dayKey() : ''; if (CW.goalCtx && (!s.goals || s.goals.day !== day)) CW.goalsToday(s, day, CW.goalCtx());
-      if (CW.goalCtx && CW.weekKey && (!s.goals || !s.goals.week || s.goals.week.key !== CW.weekKey())) CW.goalsWeek(s, CW.weekKey(), CW.goalCtx());   // 주간 미션 (월요일 0시)
+      if (CW.goalCtx && CW.weekKey && (!s.goals || !s.goals.week || s.goals.week.key !== CW.weekKey(new Date(G.rewardNow())))) CW.goalsWeek(s, CW.weekKey(new Date(G.rewardNow())), CW.goalCtx());   // 주간 미션 (월요일 0시)
       var dot = CW.goalsHasClaim(s, { friend: !!CW.FRIEND }), key = 'g:' + dot; if (key === goalsKey) return; goalsKey = key;
       var btn = document.querySelector('#quick [data-quick="goals"]'); if (!btn) return;
       var i = btn.querySelector('i'); if (!i.firstChild) i.innerHTML = '<img class="ico" src="' + (CW.ART_BASE || 'art/') + 'ic-goals.webp" alt="" draggable="false">';

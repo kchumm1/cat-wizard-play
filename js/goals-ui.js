@@ -15,7 +15,8 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fmt(n) { return CW.fmt ? CW.fmt(n) : String(Math.floor(n)); }
   function num(n) { return Math.floor(n).toLocaleString('ko-KR'); }
-  function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }   // G.dayKey
+  function today() { return CW.evG && CW.evG.dayKey ? CW.evG.dayKey() : (function (d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); })(new Date(Date.now())); }   // G.dayKey (맞춘 시계, js/clock.js)
+  function wk() { return CW.weekKey(new Date(CW.evG && CW.evG.rewardNow ? CW.evG.rewardNow() : Date.now())); }
   function ctx() { return CW.goalCtx ? CW.goalCtx() : { friend: !!CW.FRIEND }; }
   function pct(v) { return Math.round(v * 1000) / 10 + '%'; }
   var RW_NAME = { gold: '골드', food: '펫 간식', mana: '마력석', runeStone: '룬석' };
@@ -52,7 +53,7 @@
     return h + boxHtml(false, CW.goalBoxReady(s), g.box, have, g.list.length);
   }
   function weekHtml(s) {
-    var w = CW.goalsWeek(s, CW.weekKey(), ctx()), have = w.list.filter(function (x) { return x.got; }).length;
+    var w = CW.goalsWeek(s, wk(), ctx()), have = w.list.filter(function (x) { return x.got; }).length;
     return hero('week') + w.list.map(function (x, i) { return rowHtml(x, i, true, s); }).join('') + boxHtml(true, CW.weekBoxReady(s), w.box, have, w.list.length);
   }
   // 업적 아이콘 (GPT 2판): 사냥꾼·보스·던전·강화는 미션 아이콘, 나머지는 업적 그림

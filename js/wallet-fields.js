@@ -7,7 +7,7 @@
   var SERVER_FIELDS = ['gems', 'pulls', 'pity', 'relics', 'costume.owned', 'firstBuy', 'packs',
     'dailyGems.left', 'dailyGems.last', 'dailyGems.total', 'dailyGems.gems', 'mail.pid', 'mail.got', 'chest', 'coupons', 'gemSeen',
     'dungeon.day', 'dungeon.used', 'dungeon.bonus',
-    'openEvent.att', 'openEvent.claimed', 'openEvent.pass',   // 오픈 기념 이벤트 (js/open-event.js; base·seen stay the phone's)
+    'openEvent.att', 'openEvent.claimed', 'openEvent.pass', 'openEvent.start',   // 오픈 기념 이벤트 (js/open-event.js; base·seen stay the phone's; start: 사람마다 14일, 2026-12-03)
     'winterEvent.snow', 'winterEvent.day', 'winterEvent.used', 'winterEvent.best', 'winterEvent.got', 'winterEvent.bought'];   // 겨울 이벤트 (js/winter-event.js, 2026-12-02)
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
   function getAt(o, p) { var k = p.split('.'); for (var i = 0; i < k.length; i++) { if (o == null) return undefined; o = o[k[i]]; } return o; }
