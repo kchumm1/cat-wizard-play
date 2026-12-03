@@ -25,14 +25,29 @@
   }
   function at(state) { return { stage: Math.max(0, state.best), diff: state.diff || 0, best: state.best, up: state.up }; }
   function golemHp(state, lv) { return dep('economy').stageMonsterHp(at(state)) * C.golemHpMul * Math.pow(C.golemGrowth, lv); }
-  function golemLevel(state, dmg) { var L = 0; while (L < 200 && dmg >= golemHp(state, L)) L++; return L; }
+  // 마력의 탑 (2026-12-03, 형: 가장 많이 받는 쪽으로): 골렘 체력은 난이도의 진행으로, 마력석은 스테이지로만 셌기 때문에 다음 난이도로
+  // 넘어가면 오히려 줄었음. 이제 열린 난이도마다(지금 고른 것은 지금 진행, 다른 것은 diffBest) 이 피해로 받는 양을 셈해 가장 많은 곳으로.
+  // 싸움 중 「골렘 Lv」(golemLevel)도 같은 곳의 단계.
+  function levelOn(hp0, dmg) { var L = 0; while (L < 200 && dmg >= hp0 * Math.pow(C.golemGrowth, L)) L++; return L; }
+  function manaOn(best, L) { return L ? Math.round(dep('training').manaForBoss(Math.max(0, best), false) * L * (1 + C.manaLvMul * L)) : 0; }
+  function manaBest(state, dmg) {
+    var cur = state.diff || 0, top = Math.max(cur, Math.floor(+state.diffUnlocked) || 0), out = null;
+    for (var d = 0; d <= top; d++) {
+      var db = state.diffBest && state.diffBest[d], best = d === cur ? state.best : db && typeof db.best === 'number' && isFinite(db.best) ? db.best : null;
+      if (best === null || best === undefined || !isFinite(best)) continue;
+      var hp0 = dep('economy').stageMonsterHp({ stage: Math.max(0, best), diff: d, best: best, up: state.up }) * C.golemHpMul;
+      var L = levelOn(hp0, dmg || 0), m = manaOn(best, L);
+      if (!out || m > out.mana || (m === out.mana && L > out.level)) out = { mana: m, level: L };
+    }
+    return out || { mana: 0, level: 0 };
+  }
+  function golemLevel(state, dmg) { return manaBest(state, dmg).level; }
   function dungeonReward(state, kind, res) {
     var E = dep('economy');
     if (kind === 'gold') return { gold: (res.kills || 0) * E.stageGold(at(state), undefined, E.stats(state).goldMul) * E.stats(state).goldMul * C.goldPerKill };
     if (kind === 'gem') return { gems: Math.min(C.gemCap, Math.floor((res.kills || 0) * C.gemPerKill)) };
     if (kind === 'rune') { var rr = { runeStone: Math.round((res.kills || 0) * DATA.runeConf.dungeonPerKill * (1 + Math.floor(Math.max(0, state.best) / 31) * 0.4) * (1 + (state.diff || 0))) }, nr = Math.floor((res.kills || 0) / DATA.runeConf.dungeonPerRune); if (nr) rr.runes = nr; return rr; }
-    var L = golemLevel(state, res.dmg || 0);
-    return { mana: L ? Math.round(dep('training').manaForBoss(Math.max(0, state.best), false) * L * (1 + C.manaLvMul * L)) : 0, level: L };
+    return manaBest(state, res.dmg || 0);
   }
   function value(r) { return (r.gold || 0) + (r.gems || 0) + (r.mana || 0) + (r.runeStone || 0); }
   function recordBest(state, kind, res) {
