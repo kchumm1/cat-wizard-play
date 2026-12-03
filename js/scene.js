@@ -725,6 +725,85 @@
       });
       return act;
     }
+    // ---------- 월드 보스 동료 (2026-12-03, js/wboss-mates.js) ----------
+    // One flat frame mesh a mate, made like frameMeshes (the same plane and the same material): feet on the ground, the head
+    // point over the middle, turned to the camera with the others (turnToCam). setFrame shows one cell of the sheet (only
+    // when it changes), setFace mirrors it toward the boss. A small shared shadow, and the name tag (a canvas) as a sprite
+    // over the head. Nothing new is made a frame; remove() takes it off and lets go of what it made (the sheet's texture
+    // belongs to js/wboss-mates.js, shared by the mates who wear the same look). The shadows of all mates are one
+    // instanced mesh (one draw call for all of them — 발열 측정 2026-12-03: three mates added ~9 draw calls).
+    var mateGroup = new T.Group(); scene.add(mateGroup);
+    var mateList = [], mateShadow = null, mateM4 = new T.Matrix4();
+    function mateShadows() {
+      if (!mateShadow) return;
+      for (var i = 0; i < mateList.length && i < 3; i++) { var p = mateList[i].position; mateM4.makeRotationX(-Math.PI / 2); mateM4.setPosition(p.x, 0.012, p.z); mateShadow.setMatrixAt(i, mateM4); }
+      mateShadow.count = Math.min(3, mateList.length); mateShadow.instanceMatrix.needsUpdate = true;
+      mateShadow.visible = mateList.length > 0;   // no mates: not drawn at all (최종 검토 B11)
+    }
+    function addMate(tex, L, opts) {
+      opts = opts || {};
+      var aspect = L.cw / L.ch, geo = new T.PlaneGeometry(aspect, 1, 6, 10);
+      geo.translate((0.5 - L.ax) * aspect, 0.5, 0);
+      var n = geo.attributes.position.count;
+      geo.setAttribute('aW0', new T.BufferAttribute(new Float32Array(n * 4), 4)); geo.setAttribute('aW1', new T.BufferAttribute(new Float32Array(n * 4), 4));
+      var mat = bbMaterial(tex); mat.uniforms.uArtRole.value = 1; mat.uniforms.uH.value = 1;
+      var tall = HERO_H * (opts.scale || 1), mesh = new T.Mesh(geo, mat);
+      mesh.scale.setScalar(tall / (L.stand || 1)); mesh.rotation.x = -TILT; mesh.renderOrder = 3;
+      var g = new T.Group(); g.rotation.order = 'YXZ'; g.rotation.y = orb.yaw; g.add(mesh);
+      if (!mateShadow) {
+        mateShadow = new T.InstancedMesh(new T.CircleGeometry(0.3, 16), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }), 3);
+        mateShadow.count = 0; mateShadow.renderOrder = 1; mateShadow.frustumCulled = false; mateGroup.add(mateShadow);
+      }
+      var tag = null;
+      if (opts.label) {
+        var lt = new T.CanvasTexture(opts.label); if (T.sRGBEncoding) lt.encoding = T.sRGBEncoding;
+        tag = new T.Sprite(new T.SpriteMaterial({ map: lt, transparent: true, depthWrite: false, depthTest: false }));
+        var th = 0.24; tag.scale.set(th * opts.label.width / opts.label.height, th, 1);
+        tag.position.set(0, tall * COS_T + 0.2, -tall * SIN_T); tag.renderOrder = 8; g.add(tag);
+      }
+      mateGroup.add(g); mateList.push(g);
+      var F = { mesh: mesh, L: L, uv0: Float32Array.from(geo.attributes.uv.array), cur: -1 };
+      showFrame(F, 0);
+      return {
+        setPos: function (x, z) { g.position.set(x, 0, z); },
+        setFrame: function (i) { showFrame(F, Math.max(0, Math.min((L.n || 1) - 1, i | 0))); },
+        setFace: function (f) { mat.uniforms.uScale.value.set(f < 0 ? -1 : 1, 1); },
+        remove: function () {
+          var at = mateList.indexOf(g); if (at < 0) return;
+          mateList.splice(at, 1); mateGroup.remove(g);
+          mateShadows();
+          geo.dispose(); mat.dispose();
+          if (tag) { tag.material.map.dispose(); tag.material.dispose(); }
+        }
+      };
+    }
+    var heroAt = { x: 0, z: 0 };
+    function heroPos() { heroAt.x = HB.x; heroAt.z = HB.z; return heroAt; }
+    // 월드 보스 「처치됨」 (2026-12-03): the day's boss already beaten is drawn fallen — slumped down and to the left (the
+    // buttons are down the right side), darkened, on its spot — and is still hit (the damage still counts toward the week).
+    // It stands still from then on (stun). A small lean and a low squash: a lying-down picture of a boss this big would
+    // leave the screen (검토 R9 — measured at iPhone 393·375 and Galaxy 412·360 wide).
+    // 월드 보스 (수정 C3): a standing picture made another height in place — its body (the 처치됨 squash kept), its ground shadow
+    // and glow, and the height its top and middle are read from (mobTop · mobPos · the boss framing)
+    function resizeMob(mob, h) {
+      if (!mob || !mob.group || !(h > 0)) return;
+      var d = mob.group.userData, k = h / d.h;
+      if (!(k > 0) || Math.abs(k - 1) < 0.005) return;
+      d.body.scale.multiplyScalar(k);
+      if (d.shadow && d.shadow.geometry && !d.printPlane) d.shadow.geometry.scale(k, k, 1);
+      if (d.glow) { d.glow.scale.multiplyScalar(k); d.glow.position.y *= k; }
+      d.h = h; d.w *= k;
+    }
+    function downMob(mob) {
+      if (!mob || !mob.group) return;
+      var d = mob.group.userData;
+      if (mob.state === 'enter' || !mob.arrived) { mob.x = mob.tx; mob.z = mob.tz; mob.arrived = true; mob.state = 'idle'; mob.group.position.set(mob.x, 0, mob.z); }
+      mob.stun = 1e9; mob.down = true;
+      d.u.uTint.value.setRGB(0.5, 0.46, 0.56);
+      d.body.rotation.z = 0.35;
+      d.body.scale.y = d.body.scale.x * 0.75;
+      if (d.glow) d.glow.visible = false;
+    }
     // ---------- a costume's drawn moment (js/doom-costumes.js, 2026-11-23) ----------
     // Up to two flat pictures stand in for the wizard — same spot, size and facing, and they squash with it — so one can
     // cross-fade into the next. pic = { tex, w, h, x, y }: size and middle in wizard heights, x from the middle of the
@@ -995,6 +1074,9 @@
       return { x0: Math.min(p1.x, p2.x), x1: Math.max(p1.x, p2.x), z0: Math.min(p1.z, p2.z), z1: Math.max(p1.z, p2.z) };
     }
     function heroZone() { return laneActive ? laneHeroZone() : HERO_ZONE; }
+    // 월드 보스 가로 옆에서·멀리서 (최종 검토 I3): a spot on the lane, fu of the way from its left end to its right end and fv from
+    // its far side to its near side (null when the fight is not on a lane: upright, or sideways 세로처럼)
+    function laneSpot(fu, fv) { if (!laneActive) return null; var B = laneBox(), p = fromLane(B.uL + (B.uR - B.uL) * fu, B.vFar + (B.vNear - B.vFar) * fv); return { x: p.x, z: p.z }; }
     function clampField(p, who) {
       if (laneActive) return clampLane(p, who);
       var z0 = FIELD.z0, z1 = FIELD.z1, v = viewBox(0);
@@ -1038,13 +1120,13 @@
     }
     // def.entry: 'run' (rush in from the right), 'leap' (jump in), 'drop' (fall from the sky)
     function spawnMob(def) {
-      var g = billboard(def.art, def.height || 1.25, def.tint, def.art.id === 'b49' ? 2 : 0), boss = !!def.boss, spot = freeSpot(boss);
+      var g = billboard(def.art, def.height || 1.25, def.tint, def.art.id === 'b49' ? 2 : 0), boss = !!def.boss, spot = def.pin ? { x: def.pin.x, z: def.pin.z } : freeSpot(boss);
       var entry = boss ? 'run' : def.entry || 'run';
       var mob = { group: g, hp: def.hp, maxHp: def.hp, boss: boss, regionBoss: !!def.regionBoss, alive: true, name: def.name, id: def.id,
         x: 0, z: 0, y: 0, vy: 0, tx: spot.x, tz: spot.z,
         state: 'enter', st: 0, speed: boss ? 1.5 : rr(2.6, 3.6), entry: entry, arrived: false, stun: 0, atk: 0, struck: false,
         flash: 0, frozen: 0, shocked: 0, freezeV: 0, phase: g.userData.seed, kx: spring(80, 9), face: 1, walk: 0, hurt: 0,
-        flyer: !!def.flyer || !!FLYERS[def.art.id], cheer: 0, vx: 0, vz: 0, sp: 0,
+        flyer: !!def.flyer || !!FLYERS[def.art.id], cheer: 0, vx: 0, vz: 0, sp: 0, pin: def.pin ? { x: def.pin.x, z: def.pin.z } : null, stand: def.stand || 0,
         gait: def.gait || GAITS[def.art.id] || 'walk', hopCd: 0, pvx: 0, pvz: 0, tilt: spring(120, 9), dartT: 0, dartOn: true, orbDir: 1, orbR: 2.4 };
       var species = (CW.BESTIARY || {})[def.art.id];
       g.userData.bodyType = species && species.body;
@@ -1102,7 +1184,7 @@
       mob.flash = Math.min(0.5, 0.28 + 0.12 * p);
       d.bend.v += 2.6 * p * heavy; d.sq.v -= 2.2 * p * heavy;
       mob.kx.v += 2.2 * p * heavy;
-      if (mob.pull === undefined && mob.arrived) {
+      if (mob.pull === undefined && mob.arrived && !mob.pin) {   // a pinned boss (월드 보스) is not shoved off its spot
         var hx = mob.x - HB.x, hz = mob.z - HB.z, hl = Math.sqrt(hx * hx + hz * hz) || 1, push = 1.7 * p * heavy;
         mob.pvx += hx / hl * push; mob.pvz += hz / hl * push * 0.8;
         // a boss is only nudged: the shoves of many spells in a row would otherwise add up and carry it off to the edge
@@ -1307,6 +1389,8 @@
       for (i = 0; i < mobs.length; i++) mobs[i].group.rotation.y = y;
       for (i = 0; i < dying.length; i++) dying[i].group.rotation.y = y;
       for (i = 0; i < ghosts.length; i++) ghosts[i].mesh.rotation.y = y;
+      for (i = 0; i < mateList.length; i++) mateList[i].rotation.y = y;
+      if (mateList.length || (mateShadow && mateShadow.count)) mateShadows();
       if (painted && painted.turn) painted.turn(y);
     }
     function driveBillboard(g, dt, rest, face) {
@@ -1354,6 +1438,11 @@
       } else if (f) {
         var fx = f.arrived ? f.x : f.tx, dx = fx - HB.x, dz = (f.arrived ? f.z : f.tz) - HB.z, d = Math.sqrt(dx * dx + dz * dz) || 1, nx = dx / d, nz = dz / d;
         var r0 = f.boss ? 2.1 : 1.45, r1 = f.boss ? 2.9 : 2.25;
+        // 월드 보스 (2026-12-03): a big boss pinned to one spot keeps the wizard as far off as it is big (stand), and in front of it
+        // (nearer the camera), so the picture never covers the wizard or the mates beside it
+        if (f.stand) { r0 = f.stand; r1 = f.stand + 0.7; if (f.pin && HB.z < f.z + f.stand * 0.5) wz += (f.z + f.stand * 0.5 - HB.z) * 3; }
+        // 가로 옆에서·멀리서 (최종 검토 I3): the near quarter of the lane — the far side (and a name tag over a head) is under the band at the top left
+        if (f.pin && laneActive) { var LBw = laneBox(), vMin = LBw.vFar + (LBw.vNear - LBw.vFar) * 0.75, hv = laneV(HB.x, HB.z); if (hv < vMin) { var qv = fromLane(0, (vMin - hv) * 3); wx += qv.x; wz += qv.z; } }
         // a boss on the move is chased: the wizard closes in further and keeps up with it instead of circling
         var fsp = f.arrived && f.px !== undefined && dt > 0 ? Math.sqrt((f.x - f.px) * (f.x - f.px) + (f.z - f.pz) * (f.z - f.pz)) / dt : 0;
         var chase = f.boss && fsp > 0.35;
@@ -1376,7 +1465,7 @@
       // give way to anything that gets too close
       for (i = 0; i < mobs.length; i++) {
         m = mobs[i]; if (!m.arrived) continue;
-        var qx = HB.x - m.x, qz = HB.z - m.z, qd = Math.sqrt(qx * qx + qz * qz), need = m.boss ? 1.7 : 1.05;
+        var qx = HB.x - m.x, qz = HB.z - m.z, qd = Math.sqrt(qx * qx + qz * qz), need = m.stand ? m.stand * 0.9 : m.boss ? 1.7 : 1.05;
         if (qd < need && qd > 1e-3) { var pk = (need - qd) / need * 3.2; wx += qx / qd * pk; wz += qz / qd * pk; top = Math.max(top, 2.6); }
       }
       // stay on the hunting ground, and turn the circling around at its edges
@@ -1479,6 +1568,13 @@
       if (m.stun > 0) { m.stun -= dt; m.walk *= 0.8; m.vx *= 0.8; m.vz *= 0.8; m.sp = 0; return; }
       m.st -= dt;
       var st = m.state, moving = false, grounded = m.y <= 0.01;
+      // 월드 보스 (2026-12-03, js/main.js wbEnter): pinned to one spot in the upper middle — once in (and done roaring) it
+      // neither walks nor rushes; it stands, faces the wizard and eases back to its spot if anything moved it
+      if (m.pin && m.arrived && st !== 'roar') {
+        var pk = Math.min(1, dt * 3); m.x += (m.pin.x - m.x) * pk; m.z += (m.pin.z - m.z) * pk;
+        m.state = 'idle'; m.st = 1; m.vx = m.vz = 0; m.sp = 0; m.walk = 0; m.face = scrX(m.x - HB.x, m.z - HB.z) > 0 ? 1 : -1;
+        return;
+      }
       if (st === 'unseal') {
         var reveal = Math.min(1, Math.max(0, (0.76 - m.st) / 0.68));
         d.u.uBuried.value = 1.1 * (1 - reveal * reveal * (3 - 2 * reveal));
@@ -1927,6 +2023,7 @@
       size: size, setRegion: setRegion, setHero: setHero, setHeroTexture: setHeroTexture, setHeroViews: setHeroViews, setHeroFrames: setHeroFrames, setCostumeFx: setCostumeFx, heroTip: heroTip, heroActPic: heroActPic, heroPart: function (u, v, staff, toward) { return hero ? heroPart(u, v, staff, toward) : heroCenter(); }, heroFront: function (sec) { frontT = Math.max(0, sec || 0); if (hero) hero.userData.sq.v -= 0.5; }, heroShadow: function (on) { if (hero) hero.userData.shadow.visible = !!on; }, heroPaw: heroPaw, heroCenter: heroCenter, heroPose: heroPose, heroBeatAt: function () { return beatT; }, heroGlow: heroGlowPulse, ghost: ghost,
       castPulse: function () { heroGlow = 1; }, heroState: function () { return HB; }, heroFaceTo: heroFaceTo, heroCheer: heroCheer, setViewShift: setViewShift, setLandView: setLandView, landView: function () { return landView; },
       minions: minions, spawnMob: spawnMob, hitMob: hitMob, killMob: killMob, dismissMob: dismissMob, clearMobs: clearMobs, mobs: function () { return mobs; }, mobPos: mobPos, mobTop: mobTop, inView: inView,
+      addMate: addMate, heroPos: heroPos, downMob: downMob, resizeMob: resizeMob, homeYaw: homeYaw, laneSpot: laneSpot,   // 월드 보스 동료·처치됨 (js/wboss-mates.js, js/main.js); the camera's usual turn
       setTierAura: setTierAura, setDamageHidden: setDamageHidden, damageText: damageText, screenPos: screenPos, flash: flash, dim: dim, shake: shake, punch: camPunch, light: light,
       hitStop: hitStop, slowmo: slowmo, climax: climax, scaleDt: scaleDt, update: update, render: render, lens: lens, warmLens: warmLens,
       scrX: function (dx, dz) { return scrX(dx, dz); },

@@ -361,7 +361,7 @@
         '<div class="ex-art"><img src="'+A+'expedition-'+id+'.webp" alt="'+site.goal+'" draggable="false"><div><small>'+site.theme+'</small><h3>'+def.name+'</h3></div></div>'+
         '<div class="ex-copy"><div class="ex-meta"><span>'+site.reward+'</span><span>'+ticket+'</span></div><p>'+site.story+'</p>'+
         '<div class="ex-goal"><strong>'+t.round+'차 탐험 · '+t.label+'</strong><b>'+t.points+'%</b></div><progress aria-label="탐험 진척" max="100" value="'+t.points+'"></progress>'+pick+row+'</div></article>'+
-        towerCard(btn)+'</section>';
+        towerCard(btn)+(CW.wbCard ? CW.wbCard(G) : '')+'</section>';   // 월드 보스 카드 (2026-12-03, js/wboss-ui.js): 무한의 탑 카드 밑, 던전이 열린 사람만
     }
     // 무한의 탑 (js/tower.js, 2026-11-25): 입장권 없이 한 층씩, 처음 깬 층만 보상, 10층마다 탑의 가호
     function towerCard(btn) {
@@ -445,6 +445,23 @@
         el.children[1].textContent = run.name;
         el.children[2].textContent = run.pause > 0 ? '돌파!' : Math.max(0, run.t).toFixed(1) + '초';
         el.children[3].textContent = '처치 ' + Math.min(run.kills, run.goal) + ' / ' + run.goal;
+        return;
+      }
+      // 월드 보스 (2026-12-03, js/main.js wbTick): 위 줄 보스 이름(처치됐으면 「처치됨」)·남은 초, 아래 줄 「모두의 체력 n%」 막대와 「내 피해」.
+      // 한 번 만들고 글자·막대 폭만 바꿈 (0.1초마다 불림). 모두의 체력은 서버 답 − 내 피해 − 원정대 보인 피해, 처치됐으면 0 (js/wboss-mates.js wbHpPct)
+      if (run.wb) {
+        if (!el.classList.contains('wb-hud')) {
+          el.className = 'on wb-hud'; el.dataset.site = 'wboss';
+          el.innerHTML = '<b class="wb-nm"><span></span><em class="wb-dn" hidden>처치됨</em></b><span class="wb-t"></span><div class="wb-bar"><i></i><em></em></div><span class="wb-mine"></span>';
+        }
+        var wb = run.wb, wq = el.children, wpct = wb.pct === null || wb.pct === undefined ? null : wb.pct;
+        var wname = run.name, wtime = Math.max(0, run.t).toFixed(1) + '초', whp = '모두의 체력 ' + CW.wbPctText(wpct), wmine = '내 피해 ' + fmt(wb.mine), wwide = (wpct === null ? 100 : wpct) + '%';
+        if (wq[0].firstChild.textContent !== wname) wq[0].firstChild.textContent = wname;
+        if (wq[0].lastChild.hidden === !!wb.killed) wq[0].lastChild.hidden = !wb.killed;
+        if (wq[1].textContent !== wtime) wq[1].textContent = wtime;
+        if (wq[2].lastChild.textContent !== whp) wq[2].lastChild.textContent = whp;
+        if (wq[2].firstChild.style.width !== wwide) wq[2].firstChild.style.width = wwide;
+        if (wq[3].textContent !== wmine) wq[3].textContent = wmine;
         return;
       }
       el.className = 'on';
@@ -2724,6 +2741,7 @@
         modal('<h2>유적 보물방</h2><p>'+(first?'네 조각이 한 장의 지도가 됐어요. 탐험가의 옷을 발견했어요!':'이번에 가져갈 전리품을 하나 골라요.')+'</p>',
           (first?[{label:'탐험복 받기',pri:true,fn:function(){claimExpedition('');}}]:[['gold','골드'],['mana','마력석'],['rune','룬석']].map(function(o){return {label:o[1],fn:function(){claimExpedition(o[0]);}};})).concat([{label:'나중에'}]));
       }
+      else if (d.wbOpen !== undefined) { if (CW.wbOpen) CW.wbOpen(G); }   // 월드 보스 카드 → 창 (js/wboss-ui.js)
       else if (d.tower) { var rt = G.enterTower(); if (rt === 'busy') toast('진행 중인 보스전이나 던전을 먼저 마쳐 주세요.'); }
       else if (d.towerQuick) {
         var q = G.towerQuick();

@@ -4020,6 +4020,17 @@ html.cw-calm #killBar.loop + #killBarFx,html.cw-calm #surgeGauge.full i::after,h
 #app #dunHud.tower-hud{padding:4px 4px 4px 6px;gap:8px}#dunHud .tw-hic{width:28px;height:28px;object-fit:contain}#dunHud .tw-quit{pointer-events:auto;margin:0;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid #ffd84a66;background:#3a2a5a;color:#fff3d6;font:inherit;font-size:13px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #app #dunHud.exp-hud{top:var(--exp-top,calc(var(--hudH) + 12px + var(--cap,0px) + env(safe-area-inset-top,0px)));display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;white-space:normal;gap:4px 8px;padding:6px 10px;width:min(250px,calc(100% - 106px));color:#fff6e1;background:#201a32ed;line-height:1.18}
 .exp-hud img{grid-row:span 2;width:32px;height:32px;object-fit:contain}.exp-hud b,.exp-hud span{font-size:13px}.exp-hud progress{grid-column:2/4}
+/* 월드 보스 싸움 띠 (2026-12-03, js/ui.js dunHud run.wb): 위 줄 보스 이름·「처치됨」·남은 초, 아래 줄 모두의 체력 막대와 내 피해 — 좁은 폰에서 이름은 말줄임 */
+/* 왼쪽에 붙임 (검토 R9): 짧은 폰(375×667)은 오른쪽 버튼이 두 줄이라 「방치」가 띠 높이(맨 위)에 왼쪽으로 한 칸 나와 있음 — 가운데 띠가 그 위를 덮었음 */
+#app #dunHud.wb-hud{left:max(10px,env(safe-area-inset-left,0px));transform:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;width:min(300px,calc(100% - 116px));padding:6px 10px 7px;white-space:normal;line-height:1.2;color:#fff6e1;background:#201a32ed}
+#dunHud.wb-hud .wb-nm{display:flex;align-items:center;gap:5px;min-width:0;font-size:13px;font-weight:400}#dunHud.wb-hud .wb-nm span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dunHud.wb-hud .wb-dn{flex:none;font-style:normal;font-size:11.5px;color:#ffd6d6;background:#a8344a;border-radius:999px;padding:1px 7px}#dunHud.wb-hud .wb-t{font-size:13px;color:#ffe9bf}
+#dunHud.wb-hud .wb-bar{position:relative;height:18px;border-radius:9px;background:#0b0618cc;border:1px solid #ffffff26;overflow:hidden;min-width:0}
+#dunHud.wb-hud .wb-bar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#d8344f,#ff8a5a);transition:width .35s ease-out}
+#dunHud.wb-hud .wb-bar em{position:relative;display:block;text-align:center;font:400 12px/18px var(--display);font-style:normal;color:#fff;text-shadow:0 1px 2px #000}
+#dunHud.wb-hud .wb-mine{font-size:12.5px;color:#ffe9bf;white-space:nowrap}
+/* 가로 (최종 검토 I3): 왼쪽 버튼 줄(#quick, 너비 --qw) 오른쪽에서 — 왼쪽 끝에 붙으면 미션·도감 단추를 덮었음 */
+@media (orientation:landscape) and (min-aspect-ratio:6/5){#app #dunHud.wb-hud{left:calc(var(--el) + var(--qw) + 6px);width:min(300px,calc(100% - var(--el) - var(--qw) - var(--er) - var(--tw) - 12px))}}
 @media(orientation:landscape){#app #sheet.expedition-sheet #panel{padding:4px 9px 12px}.expedition{gap:6px}.ex-nav button{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:4px;min-height:44px;font-size:12px}#panel .ex-nav img{width:30px;height:31px}.ex-card{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}.ex-art{height:100%;min-height:134px}.ex-art>div{left:8px;bottom:8px}.ex-art h3{font-size:clamp(18px,2.6vw,27px)}.ex-copy{padding:8px;gap:5px}.ex-copy p{font-size:13px}.ex-map{padding:7px 9px}.ex-meta,.ex-goal{font-size:12px}}
 @media(max-width:340px){.ex-copy{padding:9px 10px}.ex-nav button{font-size:12px}.ex-map{padding:8px}}
 </style>
@@ -4172,6 +4183,7 @@ html.shortv #sheet,html.shortv #sheet.tall{height:calc(100% - var(--tabh) - 108p
 <script src="js/player-sync.js"></script>
 <script src="js/login-gate.js"></script>
 <script src="js/rank.js"></script>
+<script src="js/wboss.js"></script>
 <script src="js/maint.js"></script>
 <script src="js/minions.js"></script>
 <script src="js/field-motion-atlases.js"></script>
@@ -4179,6 +4191,7 @@ html.shortv #sheet,html.shortv #sheet.tall{height:calc(100% - var(--tabh) - 108p
 <script src="js/expedition-puppet.js"></script>
 <script src="js/hero-acts.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/wboss-mates.js"></script>
 <script src="js/vfx.js"></script>
 <script src="js/mesh-skills6.js"></script>
 <script src="js/mesh-fire.js"></script>
@@ -4226,6 +4239,7 @@ html.shortv #sheet,html.shortv #sheet.tall{height:calc(100% - var(--tabh) - 108p
 <script src="js/opal-divine.js"></script>
 <script src="js/dungeon-book.js"></script>
 <script src="js/rank-ui.js"></script>
+<script src="js/wboss-ui.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/event-ui.js"></script>
 <script src="js/winter-ui.js"></script>

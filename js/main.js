@@ -236,6 +236,9 @@
   var mins = sc.minions;
   var pendingBossEntry = null;
   function startBoss(manual) {
+    // 월드 보스 도전 시작을 기다리는 동안(서버 답·보스 그림, 검토 R10)은 스테이지 보스가 저절로 시작하지 않음: state.bossTry는 그대로
+    // 남아 월드 보스 싸움이 끝난 뒤 시작 — 그 사이에 스테이지 보스가 끼어들면 서버가 이미 쓴 도전이 싸움 없이 사라졌음
+    if (wbWait) { state.bossTry = true; if (manual) pendingBossEntry = { stage: state.stage, diff: state.diff || 0 }; return; }
     goalCount('bossTry', 1);
     var stage = state.stage, diff = state.diff || 0;
     if (manual === undefined) manual = !!(pendingBossEntry && pendingBossEntry.stage === stage && pendingBossEntry.diff === diff);
@@ -454,6 +457,7 @@
   }
   // 자동 재도전 (2026-11-23): while farming after a loss, go back to the boss once the wizard has grown enough
   function autoRetry() {
+    if (wbWait) return false;   // 월드 보스 도전 시작을 기다리는 중 (검토 R10): 다시 도전은 그 뒤에
     var result = bossResult();
     if (!result) return false;
     var power = bossPower(result.stage);
@@ -873,6 +877,7 @@
   function dunTick(dt) {
     if (dun.library) { libraryTick(dt); return; }
     if (dun.tower) { towerTick(dt); return; }
+    if (dun.kind === 'wboss') { wbTick(dt); return; }
     if(dun.kind==='mana' && dun.guardianIndex===0 && CW.expeditions.track(state,'mana',dun).step>=2){
       sc.dismissMob(dun.golem);towerGuardian(1);
     }
@@ -959,6 +964,203 @@
     ui.modal('<h2>' + d.def.name + '</h2>' + lines + '<p class="note">남은 입장권 ' + CW.ticketsLeft(state, d.kind, rewardNow()) + '장<br>소탕으로 최고 기록의 보상을 바로 받을 수 있어요.</p>', [{ label: '확인', pri: true }]);
   }
 
+  // ---------- 월드 보스 (2026-12-03, js/wboss.js · js/wboss-mates.js, 계획 Task 7, 설계 4.2·5장) ----------
+  // 겨울 보스와 같은 길: 체력이 끝없는 보스 하나를 30초 때리고(dun.golem → dun.dmg), 끝나면 그 판 피해를 기록 줄에 넣음(G.wboss.add —
+  // 싸움은 기다리지 않음). 도전은 「도전」을 누를 때 서버가 씀(G.wboss.start: 4초 안에 답이 없으면 폰이 센 도전, run null = 「시작 기록
+  // 없음」). 보스는 마지막 상태 답의 보스, 없으면 오늘 요일 보스(인터넷이 없어도 그림). 옆에 동료 냥법사 최대 3명(보이는 것만 —
+  // 진짜 동료 피해는 이미 체력에 들어갔고 원정대 몫은 내 기록과 함께 서버가 깎음). 10초마다 상태(체력·동료)를 다시 받음.
+  // 앱을 내리면 판·보스·동료를 그대로 두고 효과만 치움 — 돌아오면 last = performance.now()라 30초 시계가 멈췄다가 이어짐.
+  // 새로 고치면 판은 사라지고 서버엔 쓴 도전만 남음.
+  // 보스 크기·자리 (검토 R9, 2026-12-03): 계획의 4.8(겨울 보스의 2배)은 폰에서 오른쪽 메뉴 밑으로 들어가고 화면 밖으로 잘렸음 →
+  // 위쪽 가운데 한 자리에 서서(pin, 걷지 않음) 냥법사는 키에 맞춰 떨어져 앞쪽에 섬(stand). 길쭉한 폰(높이/너비 2.1 이상: 아이폰 393×852,
+  // 갤럭시 412×915·360×780)은 키 3.3·z −1.6, 짧은 폰(1.8 이하: 아이폰 375×667)은 위쪽 띠 밑에 들어가게 2.6·z −1.0, 사이는 나눠 씀.
+  // 동료가 설 앞쪽 끝(z1)도 아래쪽 줄(퀘스트·스킬) 위로. 길쭉한 폰 z −1.6·짧은 폰 z −1.0 (최종 검토 B11: 수정 끝이 띠에 닿지 않게 조금 아래로, 393×852·375×667에서 잼).
+  // 가로 화면(js/land.js, 최종 검토 I3): 세로와 같은 규칙 — 위쪽 가운데 한 자리(걷지 않음), 위 줄(스테이지·지도)·왼쪽 버튼 줄·띠 밑에
+  // 들어가지 않게. 가로는 판 전체를 작게(너비로) 그리므로 폰마다 같은 값 (아이폰 852×393에서 잼)
+  var WB_TIME = 30, WB_TALL = { h: 3.3, z: -1.6, z1: 1.7 }, WB_SHORT = { h: 2.6, z: -1.0, z1: 1.25 }, WB_LAND = { h: 3.3, z: -1.55, z1: 1.7, x0: -3.5, x1: 3.5 }, WB_PIC_WAIT = 3000;
+  var WB_DECOR = { bg: 'bg-tower-big', sky: 0xc8a07a }, wbLast = null, wbWait = false, wbAim = { x: 0, z: 0, h: 0 }, wbBox = { x0: -2.2, x1: 1.45, z0: -3.0, z1: WB_TALL.z1 };
+  function wbLayout() {
+    // x0 · x1: where the mates may stand across (upright: clear of the button column down the right side)
+    if (CW.isLand && CW.isLand()) return { h: WB_LAND.h, pin: { x: 0, z: WB_LAND.z }, z1: WB_LAND.z1, x0: WB_LAND.x0, x1: WB_LAND.x1 };
+    var W = root.innerWidth || 390, H = root.innerHeight || 844, k = Math.max(0, Math.min(1, (H / W - 1.8) / 0.3)), at = function (key) { return WB_SHORT[key] + (WB_TALL[key] - WB_SHORT[key]) * k; };
+    return { h: at('h'), pin: { x: 0, z: at('z') }, z1: at('z1'), x0: -2.2, x1: 1.45 };
+  }
+  // 가로 옆에서·멀리서 (설정 › 가로 시점, 판이 옆으로 놓인 길 — js/scene.js laneSpot): 내 냥법사는 길의 왼쪽, 보스는 오른쪽 한 자리.
+  // 이 두 시점은 가까이에서 그리므로 보스를 작게 (아이폰 852×393에서 잼: 위 줄·지도 단추·오른쪽 아래 스킬 줄과 띠에 닿지 않게).
+  // 동료는 길 안, 보스보다 왼쪽에서. 세로처럼(기본)·세로 화면은 null (wbLayout)
+  var WB_LANE = { side: { h: 1.7, fu: 0.66, fv: 0.78 }, far: { h: 1.95, fu: 0.66, fv: 0.72 } };
+  function wbLane() {
+    var c = CW.isLand && CW.isLand() && sc.landView && sc.laneSpot ? WB_LANE[sc.landView()] : null, p = c ? sc.laneSpot(c.fu, c.fv) : null;
+    if (!p) return null;
+    var q = [sc.laneSpot(0, 0), sc.laneSpot(1, 0), sc.laneSpot(0, 1), sc.laneSpot(1, 1)], xs = q.map(function (a) { return a.x; }), zs = q.map(function (a) { return a.z; });
+    var L = { h: c.h, pin: p, x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xs), z1: Math.max.apply(null, zs), zFar: Math.min.apply(null, zs) };
+    // left of the boss along the lane (옆에서 the lane runs along −z, 멀리서 along +x), and on its near side like my wizard (the far
+    // side is under the band at the top left: js/scene.js heroBrain keeps my wizard on the near quarter of the lane). The band
+    // covers the left of the lane down to its near part: the mates' field starts at the depth where a name tag clears the band's
+    // bottom edge (수정 C2, measured at 852×393: 옆에서 0.92 → tag top 166, 멀리서 0.88 → 174 / band 164) — they stand beside my
+    // wizard there, not behind it
+    if (sc.landView() === 'side') { L.zFar = Math.max(L.zFar, p.z + 0.8); L.x0 = Math.max(L.x0, sc.laneSpot(0.5, 0.92).x); } else { L.x1 = Math.min(L.x1, p.x - 0.8); L.zFar = Math.max(L.zFar, sc.laneSpot(0.5, 0.88).z); }
+    return L;
+  }
+  // aimY: 가로 세로처럼에서는 보스가 「n/30」 글 바로 아래라 동료 숫자를 보스의 아래쪽에서 띄움 (수정 C5)
+  var wbMates = CW.createWbMates ? CW.createWbMates({ sc: sc, T: T, vfx: fx.vfx, loadFrames: frameImg, friend: !!CW.FRIEND, fmt: CW.fmt, box: function () { return wbBox; },
+    aimY: function () { return CW.isLand && CW.isLand() && !wbLane() ? 0.6 : 1; } }) : null;
+  // the last state answer of today (its day still running by its own end time — measured from when it came, so a phone clock
+  // ahead of the server does not throw it away: js/wboss.js wbClock, 최종 검토 minor 7), or null
+  var wbLastAt = 0;
+  function wbToday() { return wbLast && CW.wbClock(wbLast, wbLastAt, Date.now()).today ? wbLast : null; }
+  function wbBoss() { var t = wbToday(); return t && t.boss && t.boss.id ? t.boss : CW.wbBossOf(CW.wbDayOf(Date.now())); }
+  // every state answer passes here: the fight takes its health, people and mates (a new real mate comes in at the next answer)
+  function wbTake(a) {
+    if (!a || a.code !== 'ok' || !a.boss) return a;
+    wbLast = a; wbLastAt = Date.now();
+    var d = dun;
+    if (d && d.kind === 'wboss' && a.day === d.day) {
+      d.wb = a;
+      if (wbMates) wbMates.show(a.mates);
+      if (a.killed && !d.killed) { d.killed = true; sc.downMob(d.golem); }
+    }
+    return a;
+  }
+  var WB_SAY = { ticket: '오늘 도전을 다 썼어요. 내일 0시에 새 보스가 나와요.', nosave: '서버에 저장된 진행이 아직 없어요. 잠시 뒤 다시 눌러 주세요.',
+    locked: '던전이 열리면 도전할 수 있어요.', noid: '아이디로 로그인해야 도전할 수 있어요.', ops: '운영자 계정은 도전할 수 없어요.',
+    suspended: '이용이 멈춘 계정이에요.', maint: '서버 점검 중이에요. 점검이 끝나면 다시 도전해 주세요.', off: '월드 보스는 지금 열 수 없어요.' };
+  // 서버는 저장된 진행으로 던전이 열렸는지 봄 (최종 검토 minor 8): 폰에서는 열렸는데 서버가 locked·nosave면 아직 저장이 안 올라간 것 —
+  // 저장을 바로 올리고(있으면) 잠시 뒤 다시 누르라고 함
+  function wbRefused(code) {
+    if ((code === 'locked' && CW.dungeonOpen(state)) || code === 'nosave') {
+      if (playerSync) playerSync.push('wboss');
+      ui.toast(code === 'locked' ? '진행이 서버에 저장되면 잠시 뒤 다시 눌러 주세요.' : WB_SAY.nosave);
+      return;
+    }
+    ui.toast(WB_SAY[code] || '월드 보스에 도전하지 못했어요. 다시 눌러 주세요.');
+  }
+  // 도전: → Promise of 'ok' | 'busy' | 'loading' | 'off' | the server's refusal (ticket, nosave, locked, noid, ops, suspended,
+  // maint, bad…); a refusal is told here with a toast. The day's picture is fetched while the server answers.
+  // wbWait = true 뒤의 것은 모두 try 안 (최종 검토 minor 3): 바로 던져진 오류에도 스테이지 보스가 새로 고칠 때까지 묶여 있지 않게
+  function wbStart() {
+    if (dun || boss || state.bossTry) return Promise.resolve('busy');
+    if (!G.wboss) { ui.toast(WB_SAY.off); return Promise.resolve('off'); }
+    if (wbWait) return Promise.resolve('loading');
+    wbWait = true;
+    try { return wbStarting(); } catch (e) { wbWait = false; noteError(e); return Promise.resolve('net'); }
+  }
+  function wbStarting() {
+    var b = wbBoss();
+    ui.toast('보스를 불러오고 있어요.');
+    G.wbState();   // 동료·체력도 같이 물어봄 (오는 대로 씀, 기다리지 않음)
+    // 그림은 3초까지만 기다림 (검토 R10): 넘으면 이미 받아 둔 보스 그림으로 싸움 — 도전은 시작할 때 쓰이므로 오래 붙잡지 않음
+    var pic = art[b.id] ? null : CW.loadArt([b.id], 512).then(function (m) { Object.assign(art, m); }, function () {});
+    var picWait = pic ? Promise.race([pic, new Promise(function (ok) { setTimeout(ok, WB_PIC_WAIT); })]) : null;
+    return Promise.all([G.wboss.start(), picWait]).then(function (res) {
+      wbWait = false;
+      var r = res[0] || {}, code = r.code || 'net';
+      if (code !== 'ok' && code !== 'offline') { wbRefused(code); return code; }
+      // 기다리는 동안 스테이지 보스는 미뤄 둠(startBoss) — 차례만 남은 스테이지 보스는 월드 보스 뒤에 시작. 그래도 다른 싸움(던전 등)이
+      // 먼저 시작됐으면 서버가 쓴 도전은 돌아오지 않으니 알려 줌
+      if (dun || boss) { ui.toast('다른 싸움이 먼저 시작돼서 월드 보스 도전을 하지 못했어요. 도전 1번은 이미 쓰였어요.'); return 'busy'; }
+      // the day's picture, else (it could not be fetched) the region boss already here — the fight never waits for a picture
+      var R = CW.regionAt(state.diff, CW.stageInfo(state.stage).region), a = art[b.id] || art[R.boss.art] || art.tb01 || art.hero;
+      wbEnter(b, a, r);
+      ui.openTab('battle');
+      return 'ok';
+    }).catch(function (e) { wbWait = false; noteError(e); return 'net'; });
+  }
+  function wbEnter(b, a, r) {
+    var held = pendingBossEntry;   // a stage boss held while the start was pending (startBoss) comes after this fight, as asked
+    clearField(true); restT = 0; pendingBossEntry = held;
+    var t = wbToday(), killed = !!(t && t.killed);
+    dun = { kind: 'wboss', t: WB_TIME, kills: 0, dmg: 0, golem: null, sp: 0, def: { name: b.name }, finds: 0, spawnCount: 0, plain: CW.wePlain(state), replain: 0,
+      run: typeof r.run === 'number' ? r.run : null, sreq: typeof r.sreq === 'string' ? r.sreq : null,   // sreq: the start's req (검토 R15: 답 없이 시작한 판도 서버가 찾게)
+      day: t ? t.day : CW.wbDayOf(Date.now()), wb: t, killed: killed, killed0: killed, virt: 0, ask: 10, lost0: G.wboss.lost() };
+    var L = wbLane() || wbLayout(), h = fitHeight(a, L.h);
+    wbBox.z1 = L.z1; wbBox.z0 = L.zFar !== undefined ? L.zFar : L.pin.z + 0.5; wbBox.x0 = L.x0; wbBox.x1 = L.x1;   // the mates keep in front of the boss's feet (their seats are beside or behind my wizard)
+    dun.golem = sc.spawnMob({ id: b.id, art: a, height: h, hp: 1e300, boss: true, name: b.name, gait: 'stomp', pin: L.pin, stand: h * 0.75 });
+    dun.art = a;   // kept for a re-fit when the phone turns mid-fight (wbRepin)
+    wbAim.h = h;
+    if (killed) sc.downMob(dun.golem);
+    var R0 = CW.regionAt(state.diff, CW.stageInfo(Math.max(0, state.best)).region), decor = Object.assign({}, R0, WB_DECOR);
+    sc.setRegion(51, decor); fx.setRegion(decor); fx.setBright(isBright(decor));
+    if (wbMates) wbMates.show(t ? t.mates : CW.wbVirtMates(dun.day, 3));
+    ui.banner(b.name); snd.play('boss'); save();
+  }
+  // 끝은 맨 먼저, 동료는 try 안 (최종 검토 minor 2): 동료 쪽 오류가 싸움(그리고 게임 루프)을 끝나지 않게 붙잡지 못하게
+  // the phone turned (or the sideways view changed) during a world boss fight: the boss walks to the spot of the new view and
+  // takes its height by the same rule as on entering (수정 C3: a 3.3 boss left in a lane sized for 1.7 touched the top row),
+  // the stand-off and the mates' aim with it; the mates take the new field
+  // a few frames later: the scene moves its camera to the new view in its next frames, and the lane's spots are read from it
+  // (read at once, the old view's camera put the boss off the top of the screen)
+  function wbRepinSoon() { if (dun && dun.kind === 'wboss') dun.repin = 3; }
+  function wbRepin() {
+    var d = dun; if (!d || d.kind !== 'wboss' || !d.golem || !d.golem.pin) return;
+    var L = wbLane() || wbLayout(), h = d.art ? fitHeight(d.art, L.h) : NaN;
+    d.golem.pin.x = L.pin.x; d.golem.pin.z = L.pin.z;
+    if (h > 0 && sc.resizeMob) { sc.resizeMob(d.golem, h); d.golem.stand = h * 0.75; wbAim.h = h; }
+    wbBox.z1 = L.z1; wbBox.z0 = L.zFar !== undefined ? L.zFar : L.pin.z + 0.5; wbBox.x0 = L.x0; wbBox.x1 = L.x1;
+  }
+  function wbTick(dt) {
+    var d = dun;
+    d.t -= dt;
+    if (d.t <= 0) { wbossEnd(); return; }
+    if (d.repin > 0 && --d.repin === 0) wbRepin();
+    // 맨몸 기준(원정대가 보일 피해에만 씀 — 서버는 저장으로 따로 잼): 1초마다 다시 재서 가장 높았던 값
+    d.replain += dt; if (d.replain >= 1) { d.replain = 0; d.plain = Math.max(d.plain, CW.wePlain(state)); }
+    if (wbMates && d.golem) { try { wbAim.x = d.golem.x; wbAim.z = d.golem.z; d.virt += wbMates.tick(dt, wbAim, d.dmg / Math.max(1, WB_TIME - d.t), d.plain); } catch (e) { noteError(e); } }
+    d.ask -= dt; if (d.ask <= 0) { d.ask = 10; if (!document.hidden) G.wbState(); }
+  }
+  function wbossEnd() {
+    var d = dun, held = pendingBossEntry;
+    dun = null; clearField(true); restT = 0.6; ui.dunHud(null); pendingBossEntry = held;
+    if (wbMates) wbMates.hide();
+    region = -1; syncRegion(); save();
+    // a late start answer may have given this run its number after the fight began (검토 R15): then it is a started run like any
+    // other — the book says the record is going and the HP line comes after it (수정 C4)
+    if (d.run === null && d.sreq && G.wboss && G.wboss.lateRun) d.run = G.wboss.lateRun(d.sreq);
+    if (G.wboss) G.wboss.add({ run: d.run, sreq: d.sreq, dmg: d.dmg, ms: Date.now() });
+    snd.play('win');
+    // a run without the server's start (run null) may still be refused later (the day's 3 used elsewhere): never promised
+    var help = d.run === null ? '기록은 연결되면 보내져요' : '기록을 보내고 있어요';
+    var book = CW.dungeonBook ? CW.dungeonBook({ kind: 'wboss', photo: 'tower-card', name: d.def.name, stat: ['보스에게 준 피해', CW.fmt(d.dmg)], rewards: [], help: help, tickets: wbTicketsLeft(),
+      onClose: function () { snd.play('click'); wbBackNow(); } }) : null;
+    if (!book) { ui.toast(d.def.name + ' · 보스에게 준 피해 ' + CW.fmt(d.dmg)); wbBackNow(); }
+    wbAfter(d, book);
+  }
+  // 남은 도전 (결과 책 왼쪽 아래 입장권 칸, 겨울 보스처럼): 서버 답과 폰이 센 것 중 더 많이 쓴 쪽으로
+  function wbTicketsLeft() {
+    var t = wbToday(), me = t && t.me, max = me && me.max > 0 ? me.max : 3, used = Math.max(me && typeof me.used === 'number' ? me.used : 0, G.wboss ? G.wboss.localUsed() : 0);
+    return Math.max(0, max - used);
+  }
+  // 앱을 1분 넘게 내렸다 돌아왔을 때의 「돌아왔어요」·돌아올 때 창(7일 다이아·출석)은 월드 보스 싸움 위를 덮지 않고 싸움이 끝난 뒤에
+  // (보상은 돌아온 때 바로 넣음 — 저장할 때마다 재는 시각이 바뀌므로). 싸움 중 두 번 내렸다 오면 한 번에 합쳐 보여 줌
+  var wbBack = null;
+  function wbBackLater(r) {
+    if (!wbBack) wbBack = { r: null };
+    if (r) { var a = wbBack.r; wbBack.r = !a ? r : { seconds: a.seconds + r.seconds, gold: a.gold + r.gold, gems: (a.gems || 0) + (r.gems || 0), xp: (a.xp || 0) + (r.xp || 0),
+      runeDust: (a.runeDust || 0) + (r.runeDust || 0), sigilDust: (a.sigilDust || 0) + (r.sigilDust || 0), levels: (a.levels || 0) + (r.levels || 0) }; }
+  }
+  function wbBackNow() {
+    var w = wbBack; wbBack = null;
+    if (!w || dun) return;
+    if (w.r) ui.showOffline(w.r, backQueue); else backQueue();
+  }
+  // the record goes now; its answer (and the state after it) rewrites the book's line
+  function wbAfter(d, book) {
+    function say(t) { if (book && book.el) [].forEach.call(book.el.querySelectorAll('.dbk-h,.dbk-cap'), function (e) { e.textContent = t; }); }
+    if (!G.wboss) return;
+    G.wboss.flush().then(function (f) {
+      if (G.wboss.lost() > d.lost0) { say('오늘 도전을 다 썼어요'); ui.toast('오늘 도전을 다 썼어요'); return; }
+      if (d.run === null) return;
+      if (f && f.code && f.code !== 'ok' && f.code !== 'empty') { say(f.code === 'bad' || f.code === 'noid' || f.code === 'ops' || f.code === 'suspended' ? '기록을 보내지 못했어요' : '기록은 연결되면 보내져요'); return; }
+      if (f && f.skip === 'wait') { say('기록은 연결되면 보내져요'); return; }
+      return G.wbState().then(function (a) {
+        if (!a || a.code !== 'ok' || a.day !== d.day) { say('기록을 보냈어요'); return; }
+        // 내 판이 쓰러뜨린 것인지는 답에 없음 (싸우는 동안 다른 사람이 쓰러뜨렸을 수도): 늘 같은 말로
+        if (a.killed && !d.killed0) { say('보스가 쓰러졌어요! 처치 보상은 월드 보스 창에서 받아요'); return; }
+        say('모두의 체력 ' + CW.wbPctText(CW.wbHpPct(a, 0, 0, a.killed)) + ' 남음 · 오늘 ' + (a.people || 1) + '명이 함께');
+      });
+    }).catch(noteError);
+  }
+
   // ---------- coins flying to the gold counter ----------
   var coins = [];
   // a coin that is not flying is out of the page (display none), so it does not keep a drawing layer of its own
@@ -1022,7 +1224,7 @@
     var left = q ? q.offsetLeft + q.offsetWidth : 0, mid = (left + sh.offsetLeft) / 2;
     return Math.max(0, Math.min(0.35, (W / 2 - mid) / W * 0.8));
   }
-  if (CW.onLand) CW.onLand(function () { sc.size(); G.setSheet(sheetOpen); });
+  if (CW.onLand) CW.onLand(function () { sc.size(); G.setSheet(sheetOpen); wbRepinSoon(); });
   function showFieldIdleReport() {
     var report = state.fieldIdleReport;
     if (!report || !report.best || CW.idleActive()) return;
@@ -1144,7 +1346,13 @@
     expeditionRune: function(id) { if(!dun && CW.expeditions.selectRune(state,id)) save(); },
     expeditionChest: function(kind) { if(dun)return null;var msg=CW.expeditions.treasure(state,kind);if(msg)save();return msg; },
     expeditionWear: function() { var j=CW.expeditions.journal(state);if(!j.maps)return;j.wearing=!j.wearing;applyLook(false);save(); },
-    dunState: function () { return dun ? { kind: dun.kind, t: dun.t, kills: dun.kills, dmg: dun.dmg, finds:dun.finds, name: dun.library ? '도서관 ' + dun.library.floor + '층' : dun.tower ? dun.floor + '층' : dun.def.name, tower: !!dun.tower, pause: dun.pause || 0, towerKind: dun.tower ? dun.k.id : '', goal: dun.goal, level: dun.kind === 'mana' ? CW.golemLevel(state, dun.dmg) : dun.kind === 'winter' ? CW.weLevel(state, dun.dmg, dun.plain) : 0 } : null; },
+    dunState: function () {
+      if (!dun) return null;
+      var o = { kind: dun.kind, t: dun.t, kills: dun.kills, dmg: dun.dmg, finds:dun.finds, name: dun.library ? '도서관 ' + dun.library.floor + '층' : dun.tower ? dun.floor + '층' : dun.def.name, tower: !!dun.tower, pause: dun.pause || 0, towerKind: dun.tower ? dun.k.id : '', goal: dun.goal, level: dun.kind === 'mana' ? CW.golemLevel(state, dun.dmg) : dun.kind === 'winter' ? CW.weLevel(state, dun.dmg, dun.plain) : 0 };
+      // 월드 보스: 모두의 체력 % (서버 답 − 내 피해 − 원정대 보인 피해, 처치됐으면 0, 답이 없으면 null) · 내 피해 · 오늘 함께한 사람 · 처치됨
+      if (dun.kind === 'wboss') o.wb = { pct: CW.wbHpPct(dun.wb, dun.dmg, dun.virt, dun.killed), mine: dun.dmg, people: dun.wb ? dun.wb.people || 0 : 0, killed: !!dun.killed };
+      return o;
+    },
     pull: function (n) { if (G.wallet) return walletDo('pull', { n: n }, function () { goalCount('gacha', n); }); var items = CW.pull(state, n); if (items) { goalCount('gacha', n); refreshStats(); save(); } return items; },
     buy: function (i) { if (CW.FRIEND) return 0; if (G.wallet) return walletDo('buyShop', { i: i }); if (!devHost) return payLater(); var g = CW.buy(state, i); save(); return g; },
     goStage: function (i) {
@@ -1230,7 +1438,7 @@
     if (lastTheme && theme !== lastTheme && ui.rewarm) ui.rewarm();
     lastTheme = theme;
     snd.setEnabled(s.sound); sc.setPixel(false); /* 픽셀 스타일은 아직 안 만듦 (2026-11-25 형: 도트 빼버려) — 예전에 켠 사람도 3D로 */ if (sc.setShake) sc.setShake(s.shake !== false);
-    if (sc.setLandView) sc.setLandView(s.landView);   // 가로 시점 (sideways only; upright unchanged)
+    if (sc.setLandView) { sc.setLandView(s.landView); wbRepinSoon(); }   // 가로 시점 (sideways only; upright unchanged)
     sc.setDamageStyle((s.dmgSize === undefined ? 60 : s.dmgSize) / 100, (s.dmgAlpha === undefined ? 85 : s.dmgAlpha) / 100);
     drawing = CW.drawPlan(s.quality, CW.PHONE, autoQ);
     sc.setQuality(drawing.quality, drawing.phoneLite);
@@ -1497,13 +1705,16 @@
     // 안 바뀌어서 다음에 맞췄을 때 쉰 시간을 다 셈
     if (!clock.synced()) {
       if (offWait) return; offWait = true;
-      clock.sync().then(function (ok) { offWait = false; if (ok) { clockSynced(); giveOffline(fromHidden); } else (fromHidden ? backQueue : startQueue)(); });
+      // 못 맞춰도 월드 보스 싸움 중이면 돌아올 때 창은 싸움 뒤로 (아래 hold와 같음, main 합친 뒤 2026-12-03)
+      clock.sync().then(function (ok) { offWait = false; if (ok) { clockSynced(); giveOffline(fromHidden); } else if (fromHidden && dun && dun.kind === 'wboss') wbBackLater(null); else (fromHidden ? backQueue : startQueue)(); });
       return;
     }
     var r = CW.offlineReward(state, Date.now());
     var then = fromHidden ? backQueue : startQueue;
-    if (r.seconds < 60) { then(); return; }
+    var hold = fromHidden && dun && dun.kind === 'wboss';   // 월드 보스 싸움 중: 창은 싸움이 끝난 뒤에 (wbBackLater)
+    if (r.seconds < 60) { if (hold) wbBackLater(null); else then(); return; }
     state.gold += r.gold; state.gems += r.gems; state.runeDust = (state.runeDust || 0) + (r.runeDust || 0); state.sigilDust = (state.sigilDust || 0) + (r.sigilDust || 0); CW.setGoldScale(CW.capGold(state)); var lv = CW.gainXp(state, r.xp || 0); r.levels = lv.levels; if (lv.levels) refreshStats(); save();
+    if (hold) { wbBackLater(r); return; }   // 보상은 위에서 이미 넣음, 창만 싸움 뒤로
     if (fromHidden) ui.showOffline(r, then);
     else { ui.toast('쉬는 동안 골드 ' + CW.fmtGold(r.gold) + '를 모았어요'); then(); }   // 골드 칸과 같은 단위로 (2026-12-02: 「352.3C」로 보였음)
   }
@@ -1532,7 +1743,8 @@
     ui.showDaily(true, function () { var v = CW.eventOpen && G.evView(); if (v && v.on && v.att.today && !CW.eventIsOpen() && !CW.eventSeenToday(day, false, 'att')) { CW.eventSeenToday(day, true, 'att'); CW.eventOpen('att'); } });
   }
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { if (CW.idleOff) CW.idleOff(); CW.onHidden(state); if (dun && dun.kind === 'winter') winterQuit(); clearField(true); save(); }   // 방치모드 ends when the app is left: the usual 돌아왔어요 comes back
+    // 월드 보스 싸움은 그대로 둠 (설계 4.2): 보스·동료·판은 남고 날아가던 효과만 치움 — 돌아오면 아래 last로 시계가 이어짐
+    if (document.hidden) { if (CW.idleOff) CW.idleOff(); CW.onHidden(state); if (dun && dun.kind === 'winter') winterQuit(); if (dun && dun.kind === 'wboss') fx.clear(); else clearField(true); save(); }   // 방치모드 ends when the app is left: the usual 돌아왔어요 comes back
     else { last = performance.now(); syncRegion(); giveOffline(true); }
   });
   root.addEventListener('pagehide', save);
@@ -1650,6 +1862,23 @@
     setInterval(function () { if (ready && !document.hidden) rankSync.flush(); }, 60000);
     // also as the app goes away (the save goes up then too — the floors should not be left behind it)
     document.addEventListener('visibilitychange', function () { if (ready) rankSync.flush(document.hidden ? { keepalive: true } : null); });
+  }
+  // ---------- 월드 보스 (2026-12-03, js/wboss.js): 형꺼·친구꺼 둘 다 — 판 기록 줄을 이 기기 로그인으로 보냄 (1분마다·돌아올 때·내릴 때)
+  var wbossSync = CW.createWbossSync ? CW.createWbossSync({
+    enabled: CW.playerSyncAllowed(location), store: storage, fetch: root.fetch ? root.fetch.bind(root) : null,
+    sync: playerSync, who: function () { return loginGate ? loginGate.loginId() : ''; },
+    demo: /^(localhost|127.0.0.1)$/.test(location.hostname) && /[?&]wbdemo=1\b/.test(location.search)
+  }) : null;
+  G.wboss = wbossSync;
+  // 월드 보스 싸움 (위 「월드 보스」): G.wbStart() → Promise of 'ok' | 'busy' | 'loading' | 'off' | 서버 거절 코드 (거절은 알림 글을 이미 띄움).
+  // G.wbState(): G.wboss.state()와 같은 답 — 그 답을 싸움(체력·동료)도 받게, 창도 이것으로 물어봄
+  G.wbStart = wbStart;
+  G.wbState = function () { return wbossSync ? wbossSync.state().then(wbTake, function () { return { code: 'net' }; }) : Promise.resolve({ code: 'off' }); };
+  // 저장 (월드 보스 처치 보상, js/wboss-ui.js wbClaim): 폰 자원(골드·룬석·마력석)을 넣은 뒤 바로 저장
+  G.save = function () { return save(); };
+  if (wbossSync) {
+    setInterval(function () { if (ready && !document.hidden) wbossSync.flush(); }, 60000);
+    document.addEventListener('visibilitychange', function () { if (ready) wbossSync.flush(document.hidden ? { keepalive: true } : null); });
   }
   G.playerSync = playerSync;
   // ---------- 서버 점검 (2026-11-24, js/maint.js): 점검 중이면 저장하고 게임을 멈춘 뒤 점검 화면으로 덮음 ----------

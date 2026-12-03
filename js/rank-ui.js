@@ -3,12 +3,17 @@
 // the panel is drawn from what was last received, so the menu's 0.3초 redraw shows a new answer by itself, and a board
 // is asked for again only when it is over a minute old (or 다시 시도). Nicknames only — the server sends nothing else.
 //   rankPanel(G)        the panel (asks for the open board when it is old)
-//   rankHtml(view, now) the same, from a view { tab, data: { tower, power }, err, loading, noid } (tests)
-//   rankTab(name) · rankRetry() · rankLeft(ends, now)
+//   rankHtml(view, now) the same, from a view { tab, data: { tower, power, wboss }, err, loading, noid } (tests)
+//   rankTab(name) · rankRetry() · rankLeft(ends, now) · rankList(ans, score) · rankCss() (the rows and their look, also for js/wboss-ui.js)
+// 세 번째 탭 「월드 보스」 (2026-12-03, 월드 보스 계획 Task 8): 월드 보스 창의 순위와 같은 내용 (js/wboss-ui.js wbBoardHtml),
+// 답은 G.wboss.board('this') (js/wboss.js). 랭킹 판은 그대로 형꺼만 (js/ui.js morePanel) — 친구는 월드 보스 창에서 봄.
 // Local only: ?rkdemo=1 on localhost shows made-up boards (35명, 나는 33등) to check the screen.
 (function (root, f) { var m = f(root); if (typeof module !== 'undefined' && module.exports) module.exports = m; else { root.CW = root.CW || {}; Object.assign(root.CW, m); } })(this, function (root) {
   var isNode = typeof module !== 'undefined' && module.exports;
   function fmt(n) { return (isNode ? require('./num.js') : root.CW).fmt(n); }
+  function wbBoard(ans, now) { var W = isNode ? require('./wboss-ui.js') : root.CW; return W.wbBoardHtml ? W.wbBoardHtml(ans, now) : ''; }
+  var TABS = [['tower', '탑 주간'], ['power', '전투력'], ['wboss', '월드 보스']];
+  function tabOf(name) { return name === 'power' || name === 'wboss' ? name : 'tower'; }
   var AGE = 60000;
   var V = { tab: 'tower', data: {}, err: {}, loading: {}, at: {} };
 
@@ -50,13 +55,13 @@
     return h + '<p class="rknote">펫 버프·물약처럼 잠깐 붙는 힘은 빼고 재요. 전투력 순위는 보상이 없어요.</p>';
   }
   function rankHtml(view, now) {
-    var tab = view.tab === 'power' ? 'power' : 'tower', ans = view.data && view.data[tab];
-    var tabs = '<div class="jump three rkjump" role="tablist">' + [['tower', '탑 주간'], ['power', '전투력']].map(function (x) {
+    var tab = tabOf(view.tab), ans = view.data && view.data[tab];
+    var tabs = '<div class="jump three rkjump" role="tablist">' + TABS.map(function (x) {
       return '<button role="tab" aria-selected="' + (x[0] === tab) + '" data-rk-tab="' + x[0] + '">' + x[1] + '</button>';
     }).join('') + '</div>';
     var h = '<h3>랭킹</h3>' + tabs;
     if (view.noid) h += '<p class="rknote">아이디를 만들면 순위에 올라가요. (설정 › 로그아웃 뒤 「아이디 만들기」)</p>';
-    if (ans) h += tab === 'power' ? powerHtml(ans) : towerHtml(ans, now, view.noid);
+    if (ans) h += tab === 'power' ? powerHtml(ans) : tab === 'wboss' ? wbBoard(ans, now) : towerHtml(ans, now, view.noid);
     else if (view.loading && view.loading[tab]) h += '<div class="rkstate">순위를 불러오는 중…</div>';
     else if (view.err && view.err[tab] === 'off') h += '<div class="rkstate">여기서는 순위를 볼 수 없어요.</div>';
     else h += '<div class="rkstate">순위를 불러오지 못했어요.<br><button class="btn" data-rk-retry="1">다시 시도</button></div>';
@@ -72,15 +77,21 @@
     for (var i = 0; i < 35; i++) rows.push({ rank: i + 1, nick: names[i % names.length] + (i > 5 ? i : ''), score: 60 - i, power: 3e48 / (i + 1), me: i === 32 });
     var mine = rows[32];
     if (tab === 'power') return { code: 'ok', board: 'power', rows: rows.slice(0, 30), me: mine };
+    if (tab === 'wboss') {
+      rows.forEach(function (r, i) { r.dmg = 9.5e8 / (i + 1); });
+      return { code: 'ok', week: '', ends: now + (3 * 24 + 4) * 3600e3 + 60e3, rows: rows.slice(0, 30), me: mine,
+        rewards: { table: [{ to: 1, gems: 3000 }, { to: 3, gems: 2000 }, { to: 10, gems: 1000 }], hit: 200 }, last: { rank: 7, dmg: 3.2e7, gems: 1000, sent: true } };
+    }
     return { code: 'ok', board: 'tower', week: '', ends: now + (3 * 24 + 4) * 3600e3 + 60e3, rows: rows.slice(0, 30), me: mine,
       rewards: { table: [{ to: 1, gems: 3000 }, { to: 3, gems: 2000 }, { to: 10, gems: 1000 }], climbed: 200 }, last: { rank: 5, score: 12, gems: 1000, sent: false } };
   }
   function want(G, tab, now) {
     if (V.loading[tab] || (V.at[tab] && now - V.at[tab] < AGE)) return;
     if (demo()) { V.data[tab] = demoBoard(tab, now); V.at[tab] = now; return; }
-    if (!G.rank) { V.err[tab] = 'off'; V.at[tab] = now; return; }
+    var wb = tab === 'wboss';   // 월드 보스 순위는 월드 보스 함수에서 (js/wboss.js board)
+    if (wb ? !(G.wboss && G.wboss.board) : !G.rank) { V.err[tab] = 'off'; V.at[tab] = now; return; }
     V.loading[tab] = true;
-    Promise.resolve(G.rank.board(tab, 'this')).then(function (j) {
+    Promise.resolve(wb ? G.wboss.board('this') : G.rank.board(tab, 'this')).then(function (j) {
       V.loading[tab] = false; V.at[tab] = Date.now();
       if (j && j.code === 'ok') { V.data[tab] = j; V.err[tab] = ''; } else V.err[tab] = (j && j.code) || 'net';
     }, function () { V.loading[tab] = false; V.at[tab] = Date.now(); V.err[tab] = 'net'; });
@@ -117,7 +128,7 @@
     var noid = !demo() && !!(G.loginGate && !G.loginGate.loginId());
     return rankHtml({ tab: V.tab, data: V.data, err: V.err, loading: V.loading, noid: noid }, now);
   }
-  function rankTab(name) { V.tab = name === 'power' ? 'power' : 'tower'; }
+  function rankTab(name) { V.tab = tabOf(name); }
   function rankRetry() { V.at[V.tab] = 0; V.err[V.tab] = ''; }
-  return { rankPanel: rankPanel, rankHtml: rankHtml, rankTab: rankTab, rankRetry: rankRetry, rankLeft: rankLeft };
+  return { rankPanel: rankPanel, rankHtml: rankHtml, rankTab: rankTab, rankRetry: rankRetry, rankLeft: rankLeft, rankList: list, rankCss: css };
 });

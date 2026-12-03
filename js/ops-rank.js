@@ -52,17 +52,22 @@
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var BTN = { check: '✔ 확인함', exclude: '✖ 빼기', include: '↩ 되돌리기' };
   var OUT = { friend: '친구꺼', ops: '운영자', suspended: '정지', noid: '아이디 없음', build: '주소 모름' };
+  // the parts of a row the other board tabs share (js/ops-wboss.js): the head line, and chips + note + buttons (act = the data attribute the buttons carry)
+  function rankRowHead(r) {
+    return '<div class="rkhead"><b class="rkno">' + (r.rank ? r.rank + '등' : r.out ? esc(OUT[r.out] || r.out) : '빠짐') + '</b>' +
+      '<span class="rknick">' + esc(r.nick) + '</span><span class="rkid">' + esc(r.login_id) + '</span></div>';
+  }
+  function rankRowTail(r, v, act) {
+    return (v.chips.length ? '<div class="rkchips">' + v.chips.map(function (c) { return '<span class="rkchip' + (c.red ? ' red' : '') + '">' + esc(c.text) + '</span>'; }).join('') + '</div>' : '') +
+      (r.note ? '<div class="rknote">메모: ' + esc(r.note) + '</div>' : '') +
+      (v.buttons.length ? '<div class="rkbtns">' + v.buttons.map(function (b) { return '<button type="button" class="btn ghost" ' + act + '="' + b + '" data-user="' + esc(r.user_id) + '"' + (b === 'check' && typeof r.at === 'number' ? ' data-at="' + r.at + '"' : '') + '>' + BTN[b] + '</button>'; }).join('') + '</div>' : '');
+  }
   function rankRowHtml(r) {
     var v = rankRowView(r), num = function (n) { return Number(n || 0).toLocaleString('ko-KR'); };
-    return '<div class="rkrow ' + v.cls + '">' +
-      '<div class="rkhead"><b class="rkno">' + (r.rank ? r.rank + '등' : r.out ? esc(OUT[r.out] || r.out) : '빠짐') + '</b>' +
-      '<span class="rknick">' + esc(r.nick) + '</span><span class="rkid">' + esc(r.login_id) + '</span></div>' +
+    return '<div class="rkrow ' + v.cls + '">' + rankRowHead(r) +
       '<div class="rkline">' + esc(r.start_floor) + ' → ' + esc(r.best_floor) + '층 · <b>' + num(r.score) + '층</b> 오름' +
       (r.gems ? ' · 다이아 ' + num(r.gems) : '') + (r.pid ? '' : ' · <span class="rknopid">우편번호 없음</span>') + '</div>' +
-      (v.chips.length ? '<div class="rkchips">' + v.chips.map(function (c) { return '<span class="rkchip' + (c.red ? ' red' : '') + '">' + esc(c.text) + '</span>'; }).join('') + '</div>' : '') +
-      (r.note ? '<div class="rknote">메모: ' + esc(r.note) + '</div>' : '') +
-      (v.buttons.length ? '<div class="rkbtns">' + v.buttons.map(function (b) { return '<button type="button" class="btn ghost" data-rk-act="' + b + '" data-user="' + esc(r.user_id) + '"' + (b === 'check' && typeof r.at === 'number' ? ' data-at="' + r.at + '"' : '') + '>' + BTN[b] + '</button>'; }).join('') + '</div>' : '') +
-      '</div>';
+      rankRowTail(r, v, 'data-rk-act') + '</div>';
   }
   var WHY = { nokey: '쿠폰 탭에서 운영자 열쇠를 먼저 저장해 주세요.', key: '운영자 열쇠가 맞지 않아요.', net: '인터넷 연결을 확인해 주세요.', bad: '요청이 이상해요.',
     nope: '그 줄을 찾지 못했어요. 새로 받아 주세요.', changed: '그 사이 새 기록이 들어왔어요. 새로 받아서 다시 봐 주세요.',
@@ -72,5 +77,5 @@
     return WHY[j && j.code] || ('서버가 받지 않았어요 (' + (j && j.code) + ')');
   }
   return { rankWeekOf: rankWeekOf, rankWeekText: rankWeekText, rankForm: rankForm, rankLetter: rankLetter, rankAddLetters: rankAddLetters,
-    rankSendSummary: rankSendSummary, rankRowView: rankRowView, rankRowHtml: rankRowHtml, rankWhy: rankWhy };
+    rankSendSummary: rankSendSummary, rankRowView: rankRowView, rankRowHtml: rankRowHtml, rankEsc: esc, rankRowHead: rankRowHead, rankRowTail: rankRowTail, rankWhy: rankWhy };
 });
