@@ -1682,18 +1682,21 @@
         if (!CW.upgradeOpen(s, k)) {
           var nd = CW.upgradeNeed(k), why = u.tier && (s.tier || 1) < u.tier ? u.tier + '차 전직 후 해금' : u.diff && (s.diffUnlocked || 0) < u.diff ? DATA.difficulties[u.diff].name + ' 난이도 해금 후 · ' + DATA.upgrades[nd.key].name + ' Lv.' + nd.lv : DATA.upgrades[nd.key].name + ' Lv.' + nd.lv + ' 달성 시 해금';
           var gl0 = CW.ICO.growArt && CW.ICO.growArt(k);
-          return '<div class="row lockrow"><div class="ricon' + (gl0 ? ' gorb gnew' : '') + '">' + (gl0 ? '<i class="gorbbg"></i><i class="gped"></i><img class="gico" src="' + gl0 + '" alt="">' : CW.ICO.stat(k)) + '</div><div class="info"><div class="name">' + u.name + '</div><div class="desc need">' + why + '</div></div><span class="lockic">' + CW.ICO.pic('lock', 'ilock') + '</span></div>';
+          return '<div class="row lockrow gv"><div class="ricon' + (gl0 ? ' gorb gnew' : '') + '">' + (gl0 ? '<i class="gorbbg"></i><i class="gped"></i><img class="gico" src="' + gl0 + '" alt="">' : CW.ICO.stat(k)) + '</div><div class="info"><div class="name">' + u.name + '</div><div class="desc need">' + why + '</div></div><span class="lockic">' + CW.ICO.pic('lock', 'ilock') + '</span></div>';
         }
         // plain words (js/grow-text.js): what the row does, then 지금 / 다음 / 최대 / 돌파 lines whose labels line up
         var gl = CW.growLines(s, k, upMul > 1 ? nBuy : 1);
         var gNow = null, gNext = null, gMore = [];
         gl.lines.forEach(function (l) { if (l[0] === '지금') gNow = l[1]; else if (l[0] === '다음') gNext = l[1]; else if (l[0] !== '최대' && l[0] !== '피해') gMore.push(l); });   // 최대는 Lv 옆 /최대레벨로, 「피해 터지면」은 뺌 (사용자 2026-11-16)
-        var glHtml = '<div class="gabout">' + gl.about + '</div>' +
-          (gNow !== null ? '<div class="gpill"><span data-opv="g:' + k + ':now">' + gNow + '</span>' + (gNext !== null && !max ? '<i>→</i><b data-opv="g:' + k + ':next">' + gNext + '</b>' : '') + '</div>' : '') +
-          (gMore.length ? '<div class="gmore">' + gMore.map(function (l) { return '<span><em>' + l[0] + '</em> ' + l[1] + '</span>'; }).join('') + '</div>' : '');
+        // 성장 카드 다시 정리 (2026-12-04, 형: 「간격·크기·넓이·배치 전부 깔끔하게, 설명도 칸에 딱 맞게」): 위 = 그림(Lv 는 받침 위 알약) | 이름 / 설명(두 줄까지, 글씨 안 줄임) | 강화 버튼,
+        // 아래 = 카드 너비 전체를 쓰는 수치 띠 (지금 → 다음 알약 + 돌파·넘침·나머지 작은 칩) — 좁은 가운데 칸에 글을 억지로 줄여 넣던 것을 없앰
+        var GM_CLS = { '돌파': 'gm-over', '넘침': 'gm-flow', '나머지': 'gm-rest' };
+        var band = (gNow !== null ? '<div class="gpill"><span data-opv="g:' + k + ':now">' + gNow + '</span>' + (gNext !== null && !max ? '<i>→</i><b data-opv="g:' + k + ':next">' + gNext + '</b>' : '') + '</div>' : '') +
+          (gMore.length ? '<div class="gmore">' + gMore.map(function (l) { return '<span class="' + (GM_CLS[l[0]] || 'gm-etc') + '"><em>' + l[0] + '</em>' + l[1] + '</span>'; }).join('') + '</div>' : '');
         var ga = CW.ICO.growArt && CW.ICO.growArt(k);   // 성장 부품 아이콘 (없으면 예전 아이콘)
-        return '<div class="row grow' + (upSel === k ? ' sel' : '') + '"><div class="ricon gorb' + (ga ? ' gnew' : '') + '" data-opfx="up:' + k + '" data-opdur=".26">' + (ga ? '<i class="gorbbg"></i><i class="gped"></i><img class="gico" src="' + ga + '" alt="">' : CW.ICO.stat(k)) + '</div><div class="info"><div class="name"><span class="nm">' + u.name + '</span><span class="lv">' + lvTxt + '</span></div>' + glHtml + '</div>' +
-          '<button class="buy ' + (max ? 'off max' : s.gold < one ? 'off' : '') + '" data-up="' + k + '">' + (max ? (capped ? '돌파 최대' : '최대') : '<span class="bp"><i class="coin"></i>' + gh(cost) + '</span><em class="blab">강화</em>') + '</button></div>';
+        return '<div class="row grow gv' + (upSel === k ? ' sel' : '') + '"><div class="ricon gorb' + (ga ? ' gnew' : '') + '" data-opfx="up:' + k + '" data-opdur=".26">' + (ga ? '<i class="gorbbg"></i><i class="gped"></i><img class="gico" src="' + ga + '" alt="">' : CW.ICO.stat(k)) + '</div><span class="glv">' + lvTxt + '</span><div class="info"><div class="name"><span class="nm">' + u.name + '</span></div><div class="gabout">' + gl.about + '</div></div>' +
+          '<button class="buy ' + (max ? 'off max' : s.gold < one ? 'off' : '') + '" data-up="' + k + '">' + (max ? (capped ? '돌파 최대' : '최대') : '<span class="bp"><i class="coin"></i>' + gh(cost) + '</span><em class="blab">강화</em>') + '</button>' +
+          (band ? '<div class="gband">' + band + '</div>' : '') + '</div>';
       }).join('') + '</div><p class="ophold"><i>✦</i>길게 누르면 연속 강화</p>';
     }
     // element match-ups on each skill (2026-11-15, the user: 불 지역이면 얼음 스킬이 추가 피해 — on the skill's element tag,
@@ -2244,32 +2247,15 @@
     var STAGE_NAME_MIN = 56;
     // a growth row's name and level share one line: a long name gets just small enough to fit beside its level
     function fitGrowNames() {
-      // every buy button as wide as the widest price in the list (so the boxes end in one line), never cutting a price
-      var list = panel.querySelector('.list'), bw = 0, buys = panel.querySelectorAll('.row.grow .buy');
-      if (list) list.style.removeProperty('--buyw');
-      buys.forEach(function (b) { b.style.width = 'max-content'; bw = Math.max(bw, b.getBoundingClientRect().width); b.style.width = ''; });
-      if (list && bw) list.style.setProperty('--buyw', Math.ceil(bw) + 'px');
-      // 좁은 폰 (2026-11-17, 사용자: 줄·칸·너비·간격 깔끔하게): 이름이 12px 밑으로 줄거나 잘리면 목록 전체의 Lv 를
-      // 아이콘 아래로 내림(lvdown) — 이름 칸을 넓혀 한 줄에 다 보이고, 줄마다 모양이 같게
-      if (list) list.classList.remove('lvdown');
-      // 이름 글씨 크기와 /최대 표시는 목록 전체가 같게 (2026-11-17): 가장 긴 이름에 맞춘 크기를 모든 줄에
-      var sizeNames = function () {
-        var names = Array.prototype.filter.call(panel.querySelectorAll('.row.grow .name'), function (n) { return n.querySelector('.nm'); });
-        var fitAll = function () {
-          var low = 99;
-          names.forEach(function (n) {
-            var nm = n.querySelector('.nm'), full = nm.scrollWidth, room = nm.clientWidth;
-            if (full > room + 0.5) low = Math.min(low, parseFloat(getComputedStyle(nm).fontSize) * (room - 1) / full);
-          });
-          return low;
-        };
-        names.forEach(function (n) { n.querySelector('.nm').style.fontSize = ''; n.classList.remove('nomax'); });
-        var low = fitAll();
-        if (low < 13.5) { names.forEach(function (n) { n.classList.add('nomax'); }); low = fitAll(); }   // 긴 이름이 있으면 모든 줄에서 Lv 옆 /최대를 빼고 글씨를 덜 줄임
-        if (low < 99) names.forEach(function (n) { n.querySelector('.nm').style.fontSize = Math.max(10, low).toFixed(2) + 'px'; });
-        return low;
-      };
-      if (sizeNames() < 12 && list) { list.classList.add('lvdown'); sizeNames(); }
+      // 성장 카드 다시 정리 (2026-12-04, 형: 「깔끔하게」): Lv 는 그림 받침 위로, 설명은 두 줄까지 그대로, 수치는 카드 너비 띠로 옮겨서
+      // 설명·작은 줄 글씨를 줄이거나 칸 높이를 가장 큰 칸에 억지로 맞추던 것은 뺌. 이름만 목록 전체가 같은 크기로 (가장 긴 이름에 맞춤, 최소 12.5px)
+      var names = [].slice.call(panel.querySelectorAll('.row.grow .name .nm'));
+      names.forEach(function (nm) { nm.style.fontSize = ''; });
+      var low = 99;
+      names.map(function (nm) { return { full: nm.scrollWidth, room: nm.clientWidth, fs: parseFloat(getComputedStyle(nm).fontSize) }; }).forEach(function (m) {
+        if (m.full > m.room + 0.5) low = Math.min(low, m.fs * (m.room - 1) / m.full);
+      });
+      if (low < 99) names.forEach(function (nm) { nm.style.fontSize = Math.max(12.5, low).toFixed(2) + 'px'; });
       // 수치 상자: 숫자가 길면 글씨만 줄여 양 끝 여백 유지 (최소 10.5px)
       // 2026-11-18: 칸마다 넣고-재기를 번갈아 하면 칸 수만큼 배치 계산을 다시 해서 좁은 폰(갤럭시 폭)에서 훈련이 늦게 열렸음
       // → 모든 칸을 단계마다 한꺼번에 (지우기 → 재기 → 줄이기 → 다시 재기 → 두 줄) — 칸끼리는 서로 영향이 없어 결과는 같음
@@ -2287,25 +2273,6 @@
       var two = pills.map(function (g, i) { return pillUsed(g, pm[i].gap) > pillRoom(g) + 3; });
       pills.forEach(function (g, i) { if (two[i]) { g.style.fontSize = ''; g.classList.add('pill2'); } });
       pills.forEach(function (g) { g.__fs = g.classList.contains('pill2') ? 0 : parseFloat(getComputedStyle(g).fontSize); });
-      // 성장 시안 (2026-11-16): 설명도 한 줄 — 넘치면 9.5px 까지 줄이고, 그래도 넘치면 두 줄로 (위와 같이 단계마다 한꺼번에)
-      var abouts = [].slice.call(panel.querySelectorAll('.row.grow .gabout'));
-      abouts.forEach(function (g) { g.style.fontSize = ''; g.classList.remove('wrap'); });
-      abouts.map(function (g) { return { full: g.scrollWidth, room: g.clientWidth, fs: parseFloat(getComputedStyle(g).fontSize) }; }).forEach(function (m, i) {
-        var g = abouts[i]; if (m.full > m.room + 0.5) { var fs = m.fs * (m.room - 1) / m.full; if (fs >= 9.5) g.style.fontSize = fs.toFixed(2) + 'px'; else g.classList.add('wrap'); }
-      });
-      // 아래 작은 줄(나머지·돌파·넘침)도 한 줄에 — 넘치면 9px 까지 글씨만 줄임 (2026-12-04, 형: 깔끔하게 정리)
-      var mores = [].slice.call(panel.querySelectorAll('.row.grow .gmore>span'));
-      mores.forEach(function (g) { g.style.fontSize = ''; });
-      mores.map(function (g) { return { full: g.scrollWidth, room: g.clientWidth, fs: parseFloat(getComputedStyle(g).fontSize) }; }).forEach(function (m, i) {
-        if (m.full > m.room + 0.5) mores[i].style.fontSize = Math.max(9, m.fs * (m.room - 1) / m.full).toFixed(2) + 'px';
-      });
-      // 설명이 두 줄인 칸이 있으면 성장 칸 높이를 모두 그 칸에 맞춤 — 칸마다 키가 들쭉날쭉하지 않게 (2026-11-17)
-      var rows = panel.querySelectorAll('.row.grow'), tall = 0;
-      rows.forEach(function (r) { r.style.minHeight = ''; });
-      if (panel.querySelector('.row.grow .gabout.wrap, .row.grow .gpill.pill2')) {
-        rows.forEach(function (r) { tall = Math.max(tall, r.getBoundingClientRect().height); });
-        rows.forEach(function (r) { r.style.minHeight = Math.ceil(tall) + 'px'; });
-      }
     }
     // 연금술 카드: 효과 알약·만들기 버튼 글이 칸보다 길면 글씨만 줄임 (최소 9.5px) — 값·비용은 그대로 다 보이게
     // 장비 (사용자 2026-11-16 아이폰): 효과 숫자가 길면 「장착 효과」 위로 넘쳐 겹치고, 레벨업 비용이 버튼 밖으로 넘침 → 글자만 줄임.
