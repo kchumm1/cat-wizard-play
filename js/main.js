@@ -1716,7 +1716,7 @@
     state.gold += r.gold; state.gems += r.gems; state.runeDust = (state.runeDust || 0) + (r.runeDust || 0); state.sigilDust = (state.sigilDust || 0) + (r.sigilDust || 0); CW.setGoldScale(CW.capGold(state)); var lv = CW.gainXp(state, r.xp || 0); r.levels = lv.levels; if (lv.levels) refreshStats(); save();
     if (hold) { wbBackLater(r); return; }   // 보상은 위에서 이미 넣음, 창만 싸움 뒤로
     if (fromHidden) ui.showOffline(r, then);
-    else { ui.toast('쉬는 동안 골드 ' + CW.fmtGold(r.gold) + '를 모았어요'); then(); }   // 골드 칸과 같은 단위로 (2026-12-02: 「352.3C」로 보였음)
+    else { ui.toast('쉬는 동안 모은 골드 ' + CW.fmtGold(r.gold)); then(); }   // 골드 칸과 같은 단위로 (2026-12-02: 「352.3C」로 보였음). 조사 없이 (2026-12-04: 「4.9경를」)
   }
   // 접속하면 뜨는 창 (형 2026-11-23): 업데이트 화면(모험 시작) → 7일 다이아(받을 날만) → 오픈 기념 출석(오늘 안 받았으면) →
   // 오픈 기념 패스(하루 한 번). 앞 창을 닫아야 다음 창. 한 번 켤 때 한 번만.

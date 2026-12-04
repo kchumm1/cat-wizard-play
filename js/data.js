@@ -292,10 +292,10 @@
       { id: 'tGold', name: '황금 수염', row: 2, stat: 'goldMul', per: 0.1, max: 5, icon: '💰' },
       { id: 'tXp', name: '호기심 많은 눈', row: 2, stat: 'xpMul', per: 0.06, max: 5, icon: '📚' },
       { id: 'tChain3', name: '폭주 증폭', row: 2, stat: 'surgeDmg', per: 0.02, max: 5, icon: '💥' },
-      // 초월 row (2026-11-14)
-      { id: 'tManaBurst', name: '마력 해방', row: 3, stat: 'hyperDmg', per: 0.0133, max: 5, icon: '⚡' },
-      { id: 'tRift', name: '차원 파열', row: 3, stat: 'ultimateDmg', per: 0.0133, max: 5, icon: '🌀' },
-      { id: 'tOrigin', name: '태초의 섭리', row: 3, stat: 'finalPct', per: 0.0067, max: 5, icon: '🌟' },
+      // 초월 row (2026-11-14). 이름은 성장 초월 줄과 겹치지 않게 (2026-12-04, 공개 전 점검 C6)
+      { id: 'tManaBurst', name: '마력의 씨앗', row: 3, stat: 'hyperDmg', per: 0.0133, max: 5, icon: '⚡' },
+      { id: 'tRift', name: '균열 걷기', row: 3, stat: 'ultimateDmg', per: 0.0133, max: 5, icon: '🌀' },
+      { id: 'tOrigin', name: '태초의 숨결', row: 3, stat: 'finalPct', per: 0.0067, max: 5, icon: '🌟' },
       // 크리티컬 row (2026-11-16): a rate talent and a damage talent per crit tier, 2 levels each (+5%p rate / +5% damage a
       // level), open once that tier is open; they do not go past their max. stat/per are filled in below.
       { id: 'tcCritR', name: '매서운 눈빛', row: 4, crit: 0, kind: 'rate', max: 2, icon: '🎯' }, { id: 'tcCritD', name: '날카로운 발톱', row: 4, crit: 0, kind: 'dmg', max: 2, icon: '🐾' },
@@ -321,7 +321,7 @@
       { id: 'mBook', name: '마도서의 징표', stat: 'skillDmg', per: 0.000185, icon: '📕' },
       // extra marks (2026-11-14): open at openRank, not needed for rank up
       { id: 'mArcane', name: '비전의 징표', stat: 'alphaDmg', per: 0.00037, icon: '🔮', extra: true, openRank: 3 },
-      { id: 'mJudge', name: '심판의 징표', stat: 'bossDmg', per: 0.000425, icon: '⚖️', extra: true, openRank: 3 }
+      { id: 'mJudge', name: '심판의 징표', stat: 'surgeDmg', per: 0.000466, icon: '⚖️', extra: true, openRank: 3 }   // 폭주 피해 (2026-12-04 공개 전 점검 C5: 왕관의 징표와 효과가 똑같았음 — 형 저장 보스 DPS 그대로인 값)
     ],
     // 2026-11-15 (user): 6 → 10 steps, the four new ones packed between Lv.745 and 800 (the level cap stays 800)
     rankConf: { names: ['견습 마법사', '정식 마법사', '숙련 마법사', '상급 마법사', '대마법사', '현자', '천상 마법사', '성좌 마법사', '별빛 군주', '시공의 지배자', '태초의 마법왕'], capPerRank: 20, rankLevel: [0, 60, 150, 260, 400, 560, 720, 745, 765, 785, 800], rankCost: [0, 300, 1500, 6000, 25000, 100000, 400000, 1600000, 6400000, 25000000, 100000000], rankFinal: 0.005, overMarks: 100, markBase: 5, markGrowth: 1.07 },
@@ -513,7 +513,7 @@
       judge: { name: '왕의 심판', costBase: 2.23e26, costGrowth: 1.1, max: 200, need: ['ultimateCrit', 30], adds: { bossDmg: 0.0015 }, ascend: true },
       origin: { name: '태초의 섭리', costBase: 2e29, costGrowth: 1.1, max: 200, need: ['alphaCrit', 1], adds: { finalPct: 0.001 }, ascend: true },
       haste: { name: '시간 가속', costBase: 1.2e8, costGrowth: 1.1, max: 200, need: ['speed', 100], adds: { skillDmg: 0.0015 }, ascend: true },
-      doomClaw: { name: '파멸의 발톱', costBase: 7.35e25, costGrowth: 1.1, max: 200, need: ['megaDmg', 150], adds: { bossDmg: 0.0015 }, ascend: true },
+      doomClaw: { name: '파멸의 발톱', costBase: 7.35e25, costGrowth: 1.1, max: 200, need: ['megaDmg', 150], adds: { finalPct: 0.00214 }, ascend: true },   // 모든 피해 (2026-12-04 C5: 왕의 심판과 똑같이 보스 +0.15%였음 — 형 저장 보스 DPS 그대로인 값)
       elemRule: { name: '원소 지배', costBase: 2.67e26, costGrowth: 1.1, max: 200, need: ['ultimateDmg', 50], adds: { weakDmg: 0.001, surgeDmg: 0.0015 }, ascend: true }
     },
     slots: [

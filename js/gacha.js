@@ -12,6 +12,11 @@
     return 0;
   }
   function item(kind, grade) { var t = grade * 4; return { kind: kind, grade: grade, sub: 0, t: t, key: gear.keyOf(kind, t) }; }
+  function lift(out, need, g) {
+    var have = out.filter(function (x) { return x.grade >= g; }).length;
+    for (var i = out.length - 1; i >= 0 && have < need; i--) if (out[i].grade < g) { out[i] = item(out[i].kind, g); have++; }
+  }
+  function gachaSure(n) { return n >= 100 ? '영웅 이상 ' + Math.floor(n / 100) + '개 보장' : n >= 10 ? '희귀 이상 ' + Math.floor(n / 10) + '개 보장' : '장비 1개'; }
   function pull(state, count, rng) {
     rng = rng || Math.random;
     var cost = gachaCost(count);
@@ -27,11 +32,10 @@
       var slot = DATA.slots[Math.floor(rng() * DATA.slots.length) % DATA.slots.length];
       out.push(item(slot.kind, g));
     }
-    var max = Math.max.apply(null, out.map(function (x) { return x.grade; }));
-    if (count >= 100 && max < 3) out[out.length - 1] = item(out[out.length - 1].kind, 3);
-    else if (count >= 10 && max < 2) out[out.length - 1] = item(out[out.length - 1].kind, 2);
+    // 보장 (2026-12-04, 형: C항목도 다 해버려): 10회마다 희귀 이상 1개, 100회마다 영웅 이상 1개 — 모자라면 뒤에서부터 낮은 것을 올림
+    lift(out, Math.floor(count / 100), 3); lift(out, Math.floor(count / 10), 2);
     out.forEach(function (it) { gear.addItem(state, it.kind, it.t, 1); });
     return out;
   }
-  return { gachaLevel: gachaLevel, gachaCost: gachaCost, rollGrade: rollGrade, pull: pull };
+  return { gachaLevel: gachaLevel, gachaCost: gachaCost, rollGrade: rollGrade, pull: pull, gachaSure: gachaSure };
 });

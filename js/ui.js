@@ -101,7 +101,7 @@
         '<div class="opcard ccol gcodex"><div class="opcard-h"><b>장비 통합 효과</b></div>' +
         '<div class="ccol-cells"><p><small>통합 레벨 Lv.' + Math.floor(tl).toLocaleString('ko-KR') + '</small><b>공격력 +' + pct(CW.codexPct(tl)) + '</b></p>' +
         '<p class="nx"><small>초월 통합 성급 ★' + ns + '</small><b>모든 피해 +' + pct(ns * BG.starFinal) + '</b></p></div>' +
-        '<p class="opcard-f">장비 레벨이 쌓일수록 공격력이 올라요 (최대 +' + pct(DATA.gearCodex.max) + ') · 초월 ★1마다 모든 피해 +' + pct(BG.starFinal) + '</p></div>';
+        '<p class="opcard-f">장비 레벨이 쌓일수록 공격력이 올라요 (최대 +' + pct(DATA.gearCodex.max) + ') · 초월 ★1마다 모든 피해 +' + pct(BG.starFinal) + ' (다 모으면 +' + pct(BG.starFinal * BG.starMax * DATA.kinds.length * CW.tierCount()) + ')</p></div>';
     }
     var ghdSeen = null, ghdPlay = false, ghdFrom = 0, ghdBar = 0;   // 뽑기 레벨 칸 움직임
     var skDetail = null, skRegOpen = false;   // 스킬 상세 (보기) · 유리한 지역 펼침
@@ -1848,7 +1848,7 @@
         '<div class="ghchips">' +   // 「전설 확정 N회」 칩은 뺌 (2026-12-03, 형: 칩도 빼기 — 가이드·확률표에서도 뺐음, 보장 자체는 그대로)
         '<span class="c-leg"><em>전설</em><b>' + rowNow[4] + '%</b></span><span class="c-myth"><em>신화</em><b>' + rowNow[5] + '%</b></span><span class="c-pri"><em>태초 이상</em><b>' + Math.round(newOdds * 100) / 100 + '%</b></span></div></div></div>';
       var pulls = '<div class="pulls">' + [1, 10, 30, 100, 500].map(function (n) {
-        return '<button class="pull ' + (n === 100 ? 'big' : n === 500 ? 'big huge' : '') + '" data-pull="' + n + '"><b>' + n + '회 뽑기</b><span><i class="gem"></i>' + fmt(CW.gachaCost(n)) + '</span><small class="note">' + (n >= 100 ? '영웅 이상 1개 보장' : n >= 10 ? '희귀 이상 1개 보장' : '장비 1개') + '</small></button>';
+        return '<button class="pull ' + (n === 100 ? 'big' : n === 500 ? 'big huge' : '') + '" data-pull="' + n + '"><b>' + n + '회 뽑기</b><span><i class="gem"></i>' + fmt(CW.gachaCost(n)) + '</span><small class="note">' + CW.gachaSure(n) + '</small></button>';
       }).join('') + '</div>';
       // 등장 확률 표는 뺐다 (2026-11-15, 사용자: 나중에 다시 만들 것). 현재 확률은 위 head 에 그대로 보인다.
       // 위의 큰 상자 장면 그림은 뺌 (2026-11-16, the user: 여기를 없애버리고) — 상자는 뽑기를 누를 때 나온다 (showGacha)
@@ -2292,6 +2292,12 @@
       abouts.forEach(function (g) { g.style.fontSize = ''; g.classList.remove('wrap'); });
       abouts.map(function (g) { return { full: g.scrollWidth, room: g.clientWidth, fs: parseFloat(getComputedStyle(g).fontSize) }; }).forEach(function (m, i) {
         var g = abouts[i]; if (m.full > m.room + 0.5) { var fs = m.fs * (m.room - 1) / m.full; if (fs >= 9.5) g.style.fontSize = fs.toFixed(2) + 'px'; else g.classList.add('wrap'); }
+      });
+      // 아래 작은 줄(나머지·돌파·넘침)도 한 줄에 — 넘치면 9px 까지 글씨만 줄임 (2026-12-04, 형: 깔끔하게 정리)
+      var mores = [].slice.call(panel.querySelectorAll('.row.grow .gmore>span'));
+      mores.forEach(function (g) { g.style.fontSize = ''; });
+      mores.map(function (g) { return { full: g.scrollWidth, room: g.clientWidth, fs: parseFloat(getComputedStyle(g).fontSize) }; }).forEach(function (m, i) {
+        if (m.full > m.room + 0.5) mores[i].style.fontSize = Math.max(9, m.fs * (m.room - 1) / m.full).toFixed(2) + 'px';
       });
       // 설명이 두 줄인 칸이 있으면 성장 칸 높이를 모두 그 칸에 맞춤 — 칸마다 키가 들쭉날쭉하지 않게 (2026-11-17)
       var rows = panel.querySelectorAll('.row.grow'), tall = 0;

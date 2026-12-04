@@ -43,13 +43,14 @@
     var base = DATA.balance[t.id + 'RateBase'] || 0;
     ROW[t.rateRow] = { about: from + ga + ' ' + t.short + ro + ' 이어질 확률', val: function (s) { return pctS(s[t.rate]); }, cap: '100%', own: base ? null : pct(DATA.balance[t.id + 'PerLevel'] * DATA.upgrades[t.rateRow].max), dmg: function (s) { return x(s[t.dmg]); },
       over: function (s) { return s[t.dmg + 'Over'] || 0; }, overName: t.short + ' 피해' };
-    ROW[t.dmgRow] = { about: t.name + ' 적중 시 피해 배율', val: function (s) { return x(s[t.dmg]); } };
+    ROW[t.dmgRow] = { about: '터질 때 피해 배율',   // 이름이 위에 있으니 짧게 (2026-12-04, 갤럭시 폭에서 두 줄)
+      val: function (s) { return x(s[t.dmg]); } };
   });
   function withLevel(state, key, lv) { var up = {}; for (var k in state.up) up[k] = state.up[k]; up[key] = lv; var c = {}; for (var j in state) c[j] = state[j]; c.up = up; return c; }
   function overText(key, lv) {
     var u = DATA.upgrades[key], t = E().overInfo({ up: (function () { var o = {}; o[key] = lv; return o; })() }, key);
     // 둘을 키우는 줄(원소 지배)은 둘 다, 위 알약처럼 짧게 — 「약점 +1.0% · 폭주 +1.0%」 (2026-12-02)
-    return t && u.max !== null && lv > u.max ? t.stats.map(function (st) { var nm = OVER_NAME[st]; return (t.stats.length > 1 ? nm.replace(/ 피해$/, '') : nm) + ' +' + pctS(t.pct); }).join(' · ') + (t.capped ? ' (최대)' : '') : null;
+    return t && u.max !== null && lv > u.max ? t.stats.map(function (st) { var nm = OVER_NAME[st]; return (t.stats.length > 1 ? nm.replace(/ 피해$/, '') : nm) + ' +' + pctS(t.pct); }).join(' · ') : null;   // 「(최대)」는 버튼 「돌파 최대」가 말함 (2026-12-04)
   }
   // 넘침 사슬 (2026-12-02): 100% 를 넘친 확률이 어디로 가는지 — 다음 열린 단계로, 마지막 열린 단계면 그 단계 피해로
   function ro(name) { var c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c % 28 && c % 28 !== 8 ? '으로' : '로'; }
@@ -84,6 +85,8 @@
       if (!atMax && !capped) lines.push(['다음', R.val(nx) + (R.rise ? R.rise(st, nx) : '')]);
       else if (!atMax && capped && R.over && R.over(nx) > R.over(st) + 1e-12) lines.push(['다음', R.overName + ' +' + pct(R.over(nx))]);
       var fl = flowText(st, key); if (fl) lines.push(['넘침', fl]);
+      // 최대까지 올렸는데 100% 밑 (2026-12-04 공개 전 점검 C4: 노바 94.9%에서 「돌파 최대」): 「최대」 줄은 화면에서 빠지니 따로 보이게
+      if (R.own && atMax && !capped) lines.push(['나머지', '룬·신성력·특성으로']);   // 한 줄에 (아이폰 390에서 「100%까지」가 넘어감)
       if (R.dmg) lines.push(['피해', '터지면 ' + R.dmg(st)]);
       if (R.own) lines.push(['최대', R.own + ' (Lv.' + u.max + ') · 룬·신성력·특성으로 ' + R.cap + '까지']);
       else if (R.cap) lines.push(['최대', R.cap + (u.max !== null ? ' (Lv.' + u.max + ')' : '')]);
@@ -94,7 +97,7 @@
       var now = overText(key, lv), next = overText(key, Math.max(to, u.max + 1));
       var oc = econ.overInfo(state, key);
       if (now) lines.push(['돌파', now]);
-      if (atMax && !(oc && oc.capped)) lines.push(['다음', next]);   // 한계점이면 다음 없음 (2026-12-02)
+      if (atMax && !(oc && oc.capped)) lines.push(['다음', next.replace(/^[^·+]+ 피해 \+/, '돌파 +')]);   // 알약 「×2.92 → 돌파 +0.3%」 한 줄에 (2026-12-04)   // 한계점이면 다음 없음 (2026-12-02)
     }
     return { about: about, lines: lines };
   }
