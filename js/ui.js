@@ -2256,6 +2256,15 @@
         if (m.full > m.room + 0.5) low = Math.min(low, m.fs * (m.room - 1) / m.full);
       });
       if (low < 99) names.forEach(function (nm) { nm.style.fontSize = Math.max(12.5, low).toFixed(2) + 'px'; });
+      // Lv 알약 (2026-12-04, 형: 「마법 숙련 1641/2400 알약 테두리가 칸 밖으로」): 「Lv.1641/2400」처럼 길면 그림 칸보다 넓어져 카드 테두리를 넘었음
+      // → 가장 긴 알약이 칸 안에 들 만큼 목록 전체 Lv 글씨를 같은 크기로 줄임 (최소 8.5px)
+      var lvs = [].slice.call(panel.querySelectorAll('.row.grow .glv'));
+      lvs.forEach(function (l) { l.style.fontSize = ''; });
+      var lvLow = 99;
+      lvs.map(function (l) { var ic = l.parentNode.querySelector('.ricon'), col = ic ? parseFloat(getComputedStyle(l.parentNode).gridTemplateColumns) : 0; return { w: l.getBoundingClientRect().width, room: (col || 68) - 2, fs: parseFloat(getComputedStyle(l).fontSize) }; }).forEach(function (m) {
+        if (m.w > m.room) lvLow = Math.min(lvLow, m.fs * (m.room - 1) / m.w);
+      });
+      if (lvLow < 99) lvs.forEach(function (l) { l.style.fontSize = Math.max(8.5, lvLow).toFixed(2) + 'px'; });
       // 수치 상자: 숫자가 길면 글씨만 줄여 양 끝 여백 유지 (최소 10.5px)
       // 2026-11-18: 칸마다 넣고-재기를 번갈아 하면 칸 수만큼 배치 계산을 다시 해서 좁은 폰(갤럭시 폭)에서 훈련이 늦게 열렸음
       // → 모든 칸을 단계마다 한꺼번에 (지우기 → 재기 → 줄이기 → 다시 재기 → 두 줄) — 칸끼리는 서로 영향이 없어 결과는 같음
@@ -2654,7 +2663,8 @@
     // 코스튬 강화 버튼 (2026-11-23, 형 아이폰: 꾸욱 누르면 물방울 손잡이로 잡힘 — 11/18 글자 잡힘 막기(index.html)를 넣은 뒤에도):
     // 아이폰 길게 누르기(글자 잡기·돋보기·메뉴)를 손이 닿을 때부터 꺼 버림. 이 버튼은 누르자마자 강화라 스크롤을 시작하는 자리가 아니고,
     // 강화는 pointerdown(onDown)·멈춤은 pointerup이라 click이 안 와도 그대로 됨
-    panel.addEventListener('touchstart', function (e) { if (e.touches.length === 1 && e.target.closest && e.target.closest('[data-cup]')) e.preventDefault(); }, { passive: false });
+    // 마나서클 레벨업 버튼도 같게 (2026-12-04, 형: 「마나서클 꾸욱 누르면 또 물방울 잡혀」)
+    panel.addEventListener('touchstart', function (e) { if (e.touches.length === 1 && e.target.closest && e.target.closest('[data-cup],[data-circle]')) e.preventDefault(); }, { passive: false });
     // 패키지 상자 꾸욱 (0.45초 가만히): 구성품 창. 손가락이 10px 넘게 움직이면(스크롤) 취소, 폰 기본 길게 누르기 메뉴는 막음
     (function () {
       var x0 = 0, y0 = 0, stop = function () { clearTimeout(pkHoldT); pkHoldT = null; };
