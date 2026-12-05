@@ -352,7 +352,7 @@
     function rigGeometry(art, mode) {
       var key = (art.id || 'x') + (mode ? '|' + mode : ''); if (geoCache[key]) return geoCache[key];
       if (art.puppet) return (geoCache[key] = CW.expeditionPuppet.geometry(art, T));
-      var fine = !!(art.rig && art.rig.armL && art.rig.armL.cap), geo = new T.PlaneGeometry(art.aspect, 1, fine ? 48 : 14, fine ? 72 : 22); geo.translate(0, 0.5, 0);
+      var fine = !!(art.rig && art.rig.armL && art.rig.armL.cap && !art.rig.marked), mk = !!(art.rig && art.rig.marked), geo = new T.PlaneGeometry(art.aspect, 1, fine ? 48 : mk ? 28 : 14, fine ? 72 : mk ? 40 : 22); geo.translate(0, 0.5, 0);
       var n = geo.attributes.position.count, uv = geo.attributes.uv.array, w0 = new Float32Array(n * 4), w1 = new Float32Array(n * 4);
       if (art.rig && art.crop && CW.rigWeightsAt) for (var i = 0; i < n; i++) {
         var ws = mode === 'staff' ? [0, 1, 0, 0, 0, 0, 0, 0] : CW.rigWeightsAt(art.rig, art.crop, uv[i * 2], uv[i * 2 + 1]);
@@ -476,10 +476,53 @@
       A[5] = Math.sin(t * (3.2 + wk * 6) + d.seed) * (0.2 + 0.14 * wk) + (P.wag || 0);
       var fl = Math.sin(t * (P.flapF || 6) + d.seed) * (P.flap === undefined ? 0.1 : P.flap) + (P.wingOpen || 0);
       A[6] = -(fl + 0.03); A[7] = fl + 0.03;
-      if (d.motion) poseFieldParts(d, P, wk, s, t, br);
-      if (d.monsterArt) poseMonster(d, P, wk, t);
+      if (d.rig && d.rig.marked) poseMarked(d, P, wk, t);
+      else {
+        if (d.motion) poseFieldParts(d, P, wk, s, t, br);
+        if (d.monsterArt) poseMonster(d, P, wk, t);
+      }
       var sg = s >= 0 ? 1 : -1, step = wk > 0.35 && sg !== an.lastS; an.lastS = sg;
       return step;
+    }
+    // 그림마다 표시한 관절로 움직이기 (2026-12-06, 형: 다리가 전혀 안 움직이고 표정이 그대로 → 포효·꼬리까지 리얼하게, js/rig-marks.js)
+    //  다리: 엉덩이에서 통째로 앞뒤로 흔들고, 앞으로 내딛는 동안만 발을 듦(디딘 발은 바닥에 붙어 뒤로 밀림) — 박자 0·1이 번갈아(네 발은 대각선끼리)
+    //  정면 그림은 제자리에서 발을 번갈아 들어 올림 · 머리: 걸음마다 끄덕, 포효 때 젖힘 · 턱: 포효·준비·할퀴기·맞을 때 벌어짐, 가끔 으르렁
+    //  꼬리: 늘 살랑이고 걸으면 크게, 화나면(포효·준비) 빠르고 세게 · 팔: 걸음과 반대로 흔들고 공격 때 치켜듦 · 날개: 날갯짓
+    function poseMarked(d, P, wk, t) {
+      var A = d.u.uBA.value, TT = d.u.uBT.value, R = d.rig.roles, an = d.anim, fwd = d.rig.fwd, air = an.airborne || (P.air ? 1 : 0);
+      var roar = P.roar || 0, brace = an.brace || 0, hurt = P.hurt || 0, atk = P.atk || 0, angry = Math.max(roar, brace), heavy = P.heavy ? 0.8 : 1;
+      var breath = Math.sin(t * 2.1 + d.seed), headA = 0;
+      for (var i = 0; i < 8; i++) {
+        var r = R[i]; A[i] = 0; TT[i].set(0, 0); if (!r) continue;
+        if (r.k === 'head') {
+          var nod = Math.sin(an.ph * 2) * 0.045 * wk, look = an.hd.x * 0.5;
+          headA = (fwd ? fwd * nod - fwd * roar * 0.22 - fwd * hurt * 0.12 : Math.sin(an.ph) * 0.04 * wk) + look + breath * 0.012;
+          A[i] = headA; TT[i].set(0, breath * 0.004 + roar * 0.02 - Math.abs(Math.sin(an.ph)) * 0.01 * wk);
+        } else if (r.k === 'jaw') {
+          var open = Math.max(roar * 0.42, brace * 0.22, hurt * 0.18, atk * 0.3, P.growl || 0);
+          A[i] = headA + (fwd < 0 ? 1 : fwd > 0 ? -1 : 0) * open;
+          TT[i].set(0, fwd ? -open * 0.012 : -open * (r.h || 0.06) * 0.9);
+        } else if (r.k === 'leg') {
+          var p = an.ph + (r.ph ? Math.PI : 0), sw = Math.sin(p), lift = Math.pow(Math.max(0, Math.cos(p)), 1.5) * wk;
+          if (fwd) { A[i] = fwd * 0.34 * heavy * sw * wk - fwd * 0.3 * air; TT[i].set(0, lift * r.len * 0.32 + air * r.len * 0.15); }
+          else { A[i] = r.side * 0.07 * sw * wk; TT[i].set(0, lift * r.len * 0.4 + air * r.len * 0.12); }
+        } else if (r.k === 'tail') {
+          var tf = 2.2 + 3.2 * wk + 7 * angry, ta = 0.13 + 0.12 * wk + 0.28 * angry;
+          A[i] = Math.sin(t * tf + d.seed) * ta + Math.sin(an.ph) * 0.06 * wk + (fwd ? -fwd * 0.1 * air : 0) + r.side * 0.12 * roar;
+        } else if (r.k === 'wing') {
+          var fl = Math.sin(t * (P.flapF || 6) * 1.2 + d.seed) * (0.18 + (P.flap || 0.1) + 0.2 * air) + roar * 0.35;
+          A[i] = r.side * fl;
+        } else if (r.k === 'arm') {
+          A[i] = (fwd ? -fwd * 0.28 * Math.sin(an.ph) * wk : r.side * 0.12 * Math.sin(an.ph) * wk) + r.side * (atk * 0.9 + roar * 0.5) + breath * 0.02;
+        } else if (r.k === 'lid') {
+          A[i] = headA * 0.5 + Math.sin(t * 1.7 + d.seed) * 0.03 + Math.sin(an.ph) * 0.03 * wk;
+          TT[i].set(0, roar * 0.035 + Math.abs(Math.sin(an.ph)) * 0.008 * wk + breath * 0.004);
+        } else if (r.k === 'ear') {
+          // 귀·뿔·더듬이: 머리를 따라가며 걸음마다 바깥으로 살짝 출렁, 가끔 파르르, 포효 때 뒤로 젖힘
+          var tw = Math.pow(Math.max(0, Math.sin(t * 0.8 + d.seed * 3 + r.side)), 30) * Math.sin(t * 40) * 0.18;
+          A[i] = headA - r.side * (Math.abs(Math.sin(an.ph)) * 0.09 * wk + roar * 0.22 + breath * 0.015) + tw;
+        }
+      }
     }
     function poseMonster(d, pose, walk, time) {
       var u = d.u, angles = u.uBA.value, shifts = u.uBT.value, phase = d.anim.ph;
@@ -1170,7 +1213,7 @@
       var species = (CW.BESTIARY || {})[def.art.id];
       g.userData.bodyType = species && species.body;
       g.userData.monsterArt = def.art.id;
-      g.userData.feathered = !!(g.userData.rig && (g.userData.rig.wingL || g.userData.rig.wingR)) &&
+      g.userData.feathered = g.userData.rig && g.userData.rig.marked ? false : !!(g.userData.rig && (g.userData.rig.wingL || g.userData.rig.wingR)) &&
         g.userData.bodyType !== 'fish' && g.userData.bodyType !== 'seahorse';
       g.userData.winged = g.userData.feathered && (mob.flyer || mob.gait === 'float');
       if (g.userData.motion === 'b44') g.userData.winged = true;
@@ -1928,7 +1971,16 @@
           // 발이 땅에 닿는 순간(걸음 박자 0) 몸무게가 실려 살짝 눌림
           if (!hopper && m.y <= 0.01) { var c2 = Math.cos(d.anim.ph); c2 *= c2; c2 *= c2; rest.sq -= (m.boss ? 0.05 : 0.035) * c2 * c2 * d.anim.walk; }
         }
-        var P = { distance: m.stun || m.pull !== undefined ? 0 : travel, heavy: m.boss, walk: frozen ? 0 : m.walk, speed: m.sp, stride: m.boss ? 0.42 : 0.22, air: m.y > 0.12, armL: -m.atk * 1.15, armR: m.atk * 0.3, hurt: m.hurt, cheer: m.cheer, stepRate: m.boss ? 0.65 : 1,
+        // 포효 정도 (2026-12-06): 보스 울음·스킬 준비·할퀴는 순간엔 입을 벌리고 고개를 젖힘, 턱이 있는 몬스터는 가끔 으르렁
+        if (d.rig && d.rig.marked) {
+          var rt = m.state === 'roar' ? 1 : m.state === 'windup' ? 0.6 : ck >= 0 ? Math.min(1, ck * 1.6) : d.lungeK > 0 ? 0.8 : 0;
+          if (m.won) rt = 1;
+          d.roarK = (d.roarK || 0) + (rt - (d.roarK || 0)) * (1 - Math.exp(-dt * (rt > (d.roarK || 0) ? 12 : 5)));
+          m.growlT = (m.growlT === undefined ? rr(2, 7) : m.growlT) - dt;
+          if (m.growlT <= 0) m.growlT = rr(4, 9);
+          d.growl = m.growlT < 0.7 && !frozen ? Math.sin(m.growlT / 0.7 * Math.PI) * 0.22 : 0;
+        }
+        var P = { atk: m.atk, roar: d.roarK || 0, growl: d.growl || 0, distance: m.stun || m.pull !== undefined ? 0 : travel, heavy: m.boss, walk: frozen ? 0 : m.walk, speed: m.sp, stride: m.boss ? 0.42 : 0.22, air: m.y > 0.12, armL: -m.atk * 1.15, armR: m.atk * 0.3, hurt: m.hurt, cheer: m.cheer, stepRate: m.boss ? 0.65 : 1,
           flap: m.flyer ? 0.32 : m.boss ? 0.16 : 0.1, flapF: m.flyer ? 9 : 6, wingOpen: m.state === 'roar' ? 0.25 : 0, windup: m.state === 'windup' ? 1 : 0 };
         if (m.pull !== undefined) { P.cheer = 1; P.hurt = 0.8; }
         if (ck >= 0) { P.walk = 0; P.distance = 0; P.armL = -1.25 * Math.min(1, ck * 2); P.armR = 0.9 * Math.min(1, ck * 2); P.wingOpen = 0.3 * ck; }
