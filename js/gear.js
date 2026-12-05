@@ -25,8 +25,8 @@
   function bagLevel(state, k) { return state.bag && state.bag[k] ? state.bag[k].lv : 0; }
 
   // 성장 예산표 (2026-12-02, 형: 대미지가 말도 안 되게 세다): 등급 한 칸 +30~35%, 멸망 IV 다 키워도 예산 몫 안.
-  // 골드를 주는 허리띠만 예전 표(grades[].goldMul, bagConf.gold) 그대로 — 골드 경제는 안 건드림
-  function goldKind(kind) { return DATA.kindStat[kind] === 'goldMul'; }
+  // 허리띠만 예전 표(grades[].goldMul, bagConf.gold) 그대로 — 2026-12-05부터 골드 획득 대신 체력(같은 숫자)
+  function goldKind(kind) { return DATA.kindStat[kind] === 'hp'; }
   function tierMul(t, gold) { var C = gold ? BG.gold : BG; return DATA.grades[Math.floor(t / 4)][gold ? 'goldMul' : 'mainMul'] * Math.pow(C.subMul, t % 4); }
   function mainValue(kind, t, lv, star) {
     var gold = goldKind(kind), C = gold ? BG.gold : BG;
@@ -131,7 +131,7 @@
   // 반지 (2026-12-02): 속도 v 와 보스 피해 v × bagConf.ringBoss (예전 ×8 — 보스 피해가 속도 크기에 끌려가지 않게 따로)
   function addStat(r, stat, v) { if (stat === 'speedBoss') { r.speed += v; r.bossDmg += v * BG.ringBoss; } else r[stat] = (r[stat] || 0) + v; }
   function gearStats(state) {
-    var r = { atk: 0, atkPct: 0, critRate: 0, critDmg: 0, goldMul: 0, skillDmg: 0, speed: 0, bossDmg: 0, superRate: 0, weakDmg: 0, finalPct: 0 };
+    var r = { atk: 0, atkPct: 0, critRate: 0, critDmg: 0, hp: 0, skillDmg: 0, speed: 0, bossDmg: 0, superRate: 0, weakDmg: 0, finalPct: 0 };
     var b = state.bag || {}, eq = state.equip || {};
     for (var k in b) { if (!validKey(k)) continue; var p = parseKey(k); addStat(r, DATA.kindStat[p.kind], ownedValue(p.kind, p.t, b[k].lv, b[k].star)); }
     DATA.kinds.forEach(function (kind) {

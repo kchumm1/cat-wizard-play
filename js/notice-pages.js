@@ -177,7 +177,7 @@
         '<dl class="gbdl"><dt>오프라인 보상</dt><dd>게임을 꺼도 최대 ' + D0.balance.offlineCapSec / 3600 + '시간, 사냥의 ' + D0.balance.offlineRate * 100 + '%를 모아 둬요.</dd>' +
         '<dt>방치 모드</dt><dd>바로가기의 「방치」를 눌러요. 화면을 어둡게 하고 밤새 켜 둘 때 좋아요.</dd>' +
         '<dt>우편함 · 공지</dt><dd>선물과 소식이 와요. 빨간 점이 보이면 눌러 보세요.</dd>' +
-        '<dt>도감</dt><dd>한 지역 몬스터를 다 찾으면 공격력 +' + D0.dexConf.regionBonus.atkPct * 100 + '%, 골드 +' + D0.dexConf.regionBonus.goldMul * 100 + '% 영구 보너스!</dd></dl>' },
+        '<dt>도감</dt><dd>한 지역 몬스터를 다 찾으면 공격력 +' + D0.dexConf.regionBonus.atkPct * 100 + '% 영구 보너스!</dd></dl>' },
       { ch: '10장', t: '난이도', art: med('<svg viewBox="0 0 64 64"><path d="M8 50l8-30 12 14 4-24 4 24 12-14 8 30z" fill="#ff7a8a" stroke="#4a1a2a" stroke-width="3" stroke-linejoin="round"/><path d="M8 50h48v6H8z" fill="#ffd84a" stroke="#4a1a2a" stroke-width="3"/></svg>', '#ff9aa8'), body:
         '<p>마지막 지역 <b>' + regions[regions.length - 1] + '</b>의 보스를 이기면 더 어려운 난이도가 열려요.</p>' +
         '<div class="gbdiff">' + D0.difficulties.map(function (d, i) { return '<span style="--k:' + i + '"><b>' + d.name + '</b><small>다이아 ×' + d.gemMul + '</small></span>'; }).join('') + '</div>' +

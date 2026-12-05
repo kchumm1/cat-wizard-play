@@ -90,13 +90,22 @@
   // 상한에 걸려도 골드 배율이 조금은 (2026-12-02 공개 전 점검, 형: 「조금 빨라지게」): 예전엔 배율로 나눠 놓고 다시 곱해
   // 허리띠·골드 줄·황금 물약이 어드밴스부터 효과 0 → 받는 골드 = 상한 × (1 + goldCapBonus × log10 배율), 형 저장 ×5,521 → ×1.37.
   // 평균 플레이어는 상한에 거의 안 걸려 진행 날짜는 그대로 (tests/balance)
+  // 사냥 골드 곡선 (2026-12-05, DATA.balance.huntGold): 전체 스테이지 번호 p(난이도 × 310 + 스테이지)의 배율
+  function huntGoldMul(p) {
+    var T = B.huntGold; if (!T || !T.length) return 1;
+    var r = Math.max(0, p) / 31; if (r <= T[0][0]) return T[0][1];
+    for (var k = 1; k < T.length; k++) if (r <= T[k][0]) { var a = T[k - 1], b = T[k], f = (r - a[0]) / (b[0] - a[0]); return Math.exp(Math.log(a[1]) + f * (Math.log(b[1]) - Math.log(a[1]))); }
+    // 끝 점(슬레이어 킹 끝) 뒤로는 난이도 하나(10 지역)마다 huntGrow 배 — 예전 평균 골드 배율도 그만큼 올랐음 (시뮬 ×161 → 루나틱 끝 ×238)
+    return T[T.length - 1][1] * Math.pow(B.huntGrow || 1, (r - T[T.length - 1][0]) / 10);
+  }
   function goldCapBoost(goldMul) { return 1 + (B.goldCapBonus || 0) * Math.log10(Math.max(1, goldMul || 1)); }
   function stageGold(state, i, goldMul) {
     i = i === undefined ? state.stage || 0 : i;
-    var g = cap(monsterGold(i + SPAN * (state.diff || 0)));
+    // 2026-12-05: 플레이어의 골드 배율은 없어지고(늘 1) 사냥 골드 곡선이 그 몫 — 상한도 곡선 배율로 예전처럼 log 만큼 넘음
+    var p = i + SPAN * (state.diff || 0), h = huntGoldMul(p), g = cap(monsterGold(p) * h);
     if (!state.diff || !state.up || !B.goldCapKills) return g;
     var m = Math.max(1, goldMul || 1);
-    return Math.min(g, upgradeCost('atk', state.up.atk || 0) / B.goldCapKills / m * goldCapBoost(m));
+    return Math.min(g, upgradeCost('atk', state.up.atk || 0) / B.goldCapKills / m * goldCapBoost(h));
   }
   function bossGems(i, first) {
     var region = Math.floor(i / 31);
@@ -209,7 +218,7 @@
     return true;
   }
   var TIERS = DATA.critTiers, CC = DATA.critConf;
-  var BONUS_KEYS = ['weakDmg', 'surgeDmg', 'surgeRate', 'finalPct', 'atk', 'atkPct', 'goldMul', 'skillDmg', 'speed', 'bossDmg', 'normalDmg', 'xpMul', 'potion', 'potionGold', 'potionXp'];
+  var BONUS_KEYS = ['weakDmg', 'surgeDmg', 'surgeRate', 'finalPct', 'atk', 'atkPct', 'hp', 'skillDmg', 'speed', 'bossDmg', 'normalDmg', 'xpMul', 'potion', 'potionHp', 'potionXp'];
   // every crit tier: its rate, its '배' damage and its '%' damage (key + 'Pct')
   TIERS.forEach(function (t) { BONUS_KEYS.push(t.rate, t.dmg, t.dmg + 'Pct'); });
   // every source of bonuses (gear, relics, costumes, star items, skill collection) adds into one object
@@ -263,7 +272,8 @@
     // 업적 (2026-11-23, js/goals.js): 업적 배율은 모든 피해에, 골드·보스 피해는 그 값에 — 셋 다 따로 곱함 (형 결정 6-0). On the
     // server there is no goals.js (dep → null): 1
     var GL = dep('goals'), ab = GL && GL.achBonus ? GL.achBonus(state) : null;
-    st.achMul = ab ? ab.mul : 1; if (ab) { st.goldMul *= ab.gold; st.bossDmg *= ab.boss; }
+    st.achMul = ab ? ab.mul : 1; if (ab) { st.hpMul *= ab.hp; st.bossDmg *= ab.boss; }
+    st.hpMax = cap(B.heroHp * st.hpMul);
     // 눈꽃의 가호 (2026-12-02, 겨울 이벤트 한정 코스튬): 모든 피해에 따로 곱함 — finalPct로 더하면 늦은 진행에서 묻혀서 (형 저장 ×49,000)
     var CS = dep('costume'); st.winterMul = CS && CS.costumeWinterMul ? CS.costumeWinterMul(state) : 1;
     return st;
@@ -327,7 +337,9 @@
     return surgeSpill(critBase({
       atk: cap(atk),
       speedMul: sp.mul, speedRaw: 1 + (u.speed || 0) * B.speedPerLevel + gb.speed, speedOut: sp.out,
-      goldMul: (1 + u.gold * B.goldPerLevel + gb.goldMul) * (1 + gb.potionGold),
+      goldMul: 1,   // 2026-12-05: 골드 획득 능력치 없앰 — 골드는 사냥 골드 곡선(stageGold)으로만. 부르는 곳이 곱하는 자리라 1로 남김
+      // 체력 (2026-12-05): 성장 「체력」(저장 칸 gold, 레벨당 goldPerLevel) + 허리띠·특성·코스튬·저금통 + 체력 물약. 보스전에서만 깎임
+      hpMul: (1 + u.gold * B.goldPerLevel + gb.hp) * (1 + gb.potionHp),
       mastery: 1 + B.masteryMax * (1 - Math.exp(-(u.mastery || 0) / B.masteryK)),   // 갈수록 덜 오름 (2026-12-02)
       // 2026-11-17: 모든 공격이 스킬이라 스킬 피해와 모든 피해(finalPct)는 한 묶음으로 더함 — 물약만 따로 곱함
       skillDmg: 1 + gb.skillDmg + gb.finalPct,
@@ -489,7 +501,7 @@
     return cap(killsPerSecond(state, st) * stageGold(state, undefined, st.goldMul) * st.goldMul * B.killPay);
   }
   return {
-    stageMonsterHp: stageMonsterHp, stageBossHp: stageBossHp, rawBossHp: rawBossHp, fieldHp: fieldHp, hpMemoReset: hpMemoReset, curveMul: curveMul, stageGold: stageGold, goldCapBoost: goldCapBoost, diffOf: diffOf,
+    stageMonsterHp: stageMonsterHp, stageBossHp: stageBossHp, rawBossHp: rawBossHp, fieldHp: fieldHp, hpMemoReset: hpMemoReset, curveMul: curveMul, stageGold: stageGold, huntGoldMul: huntGoldMul, goldCapBoost: goldCapBoost, diffOf: diffOf,
     monsterHp: monsterHp, bossHp: bossHp, monsterGold: monsterGold, bossGems: bossGems,
     hpRescale: hpRescale, critTierOpen: critTierOpen, tierRates: tierRates, tierDmgs: tierDmgs,
     isWeak: isWeak, regionOf: regionOf, surgeTick: surgeTick, surgeFactor: surgeFactor, weakFactor: weakFactor, upgradeBonus: upgradeBonus, bonusBySource: bonusBySource, upgradeCostN: upgradeCostN, upgradeRoom: upgradeRoom, bulkBuy: bulkBuy, tryUpgradeN: tryUpgradeN, upgradeOpen: upgradeOpen, upgradeNeed: upgradeNeed, rollCrit: rollCrit, critFactor: critFactor, upgradeCost: upgradeCost, tryUpgrade: tryUpgrade, stats: stats, overInfo: overInfo, overAdd: overAdd, overBonus: overBonus, chainRates: chainRates, speedSplit: speedSplit, surgeSpill: surgeSpill, hitDamage: hitDamage, hitParts: hitParts, atkLevelGain: atkLevelGain,

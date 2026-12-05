@@ -30,7 +30,8 @@
     crit: { about: '공격이 치명타로 적중할 확률', val: function (s) { return pctS(s.critRate); }, cap: '100%', own: pct(DATA.balance.critPerLevel * DATA.upgrades.crit.max) },
     critDmg: { about: '치명타가 적중했을 때의 피해 배율', val: function (s) { return x(s.critDmg); }, rise: function (a, b) { return riseText(b.critDmg / a.critDmg); } },
     // ×10을 넘으면 배수로 (2026-12-03 공개 전 점검: 「+552002% → +552005%」가 읽기 어려웠음) — 「×5,521」
-    gold: { about: '몬스터·보스 처치 시 골드 획득량', val: function (s) { return s.goldMul >= 10 ? '×' + (s.goldMul >= 100 ? Math.floor(s.goldMul).toLocaleString('ko-KR') : s.goldMul.toFixed(1)) : '+' + pctS(s.goldMul - 1); }, rise: function (a, b) { return a.goldMul >= 10 ? riseText(b.goldMul / a.goldMul) : ''; } },
+    // 체력 (2026-12-05, 예전 골드 획득 칸): 최대 체력 숫자 — 보스 스킬에 맞으면 깎임
+    gold: { about: '보스 스킬을 버티는 최대 체력', val: function (s) { return fmtS(s.hpMax); }, rise: function (a, b) { return riseText(b.hpMax / a.hpMax); } },
     mastery: { about: '모든 스킬에 적용되는 피해 배율', val: function (s) { return x(s.mastery); }, rise: function (a, b) { return riseText(b.mastery / a.mastery); } },
   };
   // the crit tiers' rows (2026-11-16: every tier has a rate row and a damage row; rates stop at 100%)

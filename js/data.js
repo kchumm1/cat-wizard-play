@@ -16,7 +16,7 @@
       { name: '마왕성', bg: 'bg-castle', sky: 0x1e1530, ground: 0x3a2a50, accent: 0xff3b5c, monsters: ['c19', 'c20', 'k03', 'k05', 'k07', 'k09', 'g06', 'g07', 'g08', 'g09', 'g10', 's10', 'm126', 'm131', 'm132', 'm137'], minis: ['b11', 'b39', 'b40', 'b55', 'b75', 'b80'], weak: ['sun', 'star', 'wood'], boss: { art: 'b10', name: '늑대 왕' } }
     ],
     // monster codex (2026-11-15, js/dex.js): a region whose every entry is found adds this, for good
-    dexConf: { regionBonus: { atkPct: 0.02, goldMul: 0.02 } },
+    dexConf: { regionBonus: { atkPct: 0.02 } },   // 골드 몫 뺌 (2026-12-05 체력: 골드는 사냥 기본 양으로만)
     // titles (2026-11-14): earned by playing, one worn (js/titles.js); bonus = what the worn title adds
     titles: [
       { id: 'tNovice', name: '견습 냥법사', need: { kind: 'start' } },
@@ -150,7 +150,7 @@
       { id: 'hunterBadge', name: '사냥꾼 휘장', stat: 'bossDmg', per: 0.0007, icon: '🎖️', desc: '보스 피해' },
       { id: 'grassCharm', name: '풀잎 부적', stat: 'normalDmg', per: 0.00175, icon: '🍀', desc: '일반 몬스터 피해' },
       { id: 'bookmark', name: '마도서 책갈피', stat: 'skillDmg', per: 0.0007, icon: '📖', desc: '스킬 피해' },
-      { id: 'piggyBank', name: '금화 저금통', stat: 'goldMul', per: 0.02, icon: '🐷', desc: '골드 획득' },
+      { id: 'piggyBank', name: '튼튼 저금통', stat: 'hp', per: 0.02, icon: '🐷', desc: '최대 체력' },
       { id: 'sleepyPillow', name: '졸린 베개', stat: 'xpMul', per: 0.01, icon: '🛏️', desc: '경험치 획득' },
       { id: 'windChime', name: '바람 풍경', stat: 'speed', per: 0.001, icon: '🎐', desc: '공격 속도' },
       { id: 'cometShard', name: '고대 혜성 조각', stat: 'ultraRate', per: 0.0007, icon: '☄️', desc: '루나 크리티컬 확률', divine: true },
@@ -175,7 +175,7 @@
         fx: { col: 0x9fe0ff, col2: 0xffffff, aura: 0.45, glow: 0.2, parts: 'frost', rate: 4 } },
       { id: 'forest', name: '그림자 추적자', desc: '붉은 그림자 기운이 몸을 감싸는 암살자', art: 'cos2', outfit: { h: 255, s: 0.3, v: 0.45 }, grade: 2, stat: 'normalDmg', per: 0.0014, price: 700,
         fx: { col: 0xff3355, col2: 0x7a3acf, aura: 0.5, glow: 0.22, parts: 'shadow', rate: 4 } },
-      { id: 'cheese', name: '화염 군주', desc: '몸 둘레로 불꽃 기운이 일렁이는 진홍 갑옷', art: 'cos3', outfit: { h: 358, s: 0.85, v: 0.85 }, grade: 3, stat: 'goldMul', per: 0.08, price: 1500,
+      { id: 'cheese', name: '화염 군주', desc: '몸 둘레로 불꽃 기운이 일렁이는 진홍 갑옷', art: 'cos3', outfit: { h: 358, s: 0.85, v: 0.85 }, grade: 3, stat: 'hp', per: 0.08, price: 1500,
         fx: { col: 0xff6a1a, col2: 0xffd84a, aura: 0.55, glow: 0.25, parts: 'ember', rate: 5 } },
       { id: 'midnight', name: '뇌신의 갑주', desc: '푸른 번개 기운이 감도는 갑주', art: 'cos4', outfit: { h: 222, s: 0.9, v: 0.8 }, grade: 4, stat: 'critDmg', per: 0.0007, price: 3000,
         fx: { col: 0x6fd8ff, col2: 0xffffff, aura: 0.6, glow: 0.25, parts: 'spark', rate: 5 } },
@@ -289,7 +289,7 @@
       { id: 'tBoss', name: '보스 사냥꾼', row: 0, stat: 'bossDmg', per: 0.015, max: 5, icon: '🎯' },
       { id: 'tCrit', name: '발톱 갈기', row: 0, stat: 'critDmg', per: 0.0067, max: 5, icon: '🐾' },
       { id: 'tChain', name: '약점 공략', row: 1, stat: 'weakDmg', per: 0.0133, max: 10, icon: '🎯' },
-      { id: 'tGold', name: '황금 수염', row: 2, stat: 'goldMul', per: 0.1, max: 5, icon: '💰' },
+      { id: 'tGold', name: '강철 수염', row: 2, stat: 'hp', per: 0.1, max: 5, icon: '💰' },
       { id: 'tXp', name: '호기심 많은 눈', row: 2, stat: 'xpMul', per: 0.06, max: 5, icon: '📚' },
       { id: 'tChain3', name: '폭주 증폭', row: 2, stat: 'surgeDmg', per: 0.02, max: 5, icon: '💥' },
       // 초월 row (2026-11-14). 이름은 성장 초월 줄과 겹치지 않게 (2026-12-04, 공개 전 점검 C6)
@@ -432,7 +432,7 @@
     // alchemy: timed potions; levels come from brewing
     potions: [
       { id: 'rage', name: '분노의 물약', stat: 'potion', val: 0.3, icon: '🧪', desc: '모든 피해' },
-      { id: 'luck', name: '황금 물약', stat: 'potionGold', val: 1, icon: '🍯', desc: '골드 획득' },
+      { id: 'luck', name: '체력 물약', stat: 'potionHp', val: 1, icon: '🍯', desc: '최대 체력' },
       { id: 'wisdom', name: '지혜의 물약', stat: 'potionXp', val: 1, icon: '📘', desc: '경험치 획득' }
     ],
     alchConf: { unlockTier: 2, minutes: 20, minPerLv: 1, effPerLv: 0.03, brewsPerLv: 5, maxLv: 30, capLv: 60, costSec: 120, stackCap: 2 },   // capLv: 한계점 (2026-12-02)
@@ -475,7 +475,7 @@
       speed: { name: '공격 속도', costBase: 50, costGrowth: 1.16, max: 100 },
       crit: { name: '치명타 확률', costBase: 40, costGrowth: 1.14, max: 140 },
       critDmg: { name: '치명타 피해', costBase: 60, costGrowth: 1.1, max: 4500, noOver: true },   // 최대 (2026-12-03, 형: 「최대 레벨 두기」): 효과가 95% 찬 곳 — 그 뒤로는 한 번에 +0.007% 밑이었음
-      gold: { name: '골드 획득', costBase: 30, costGrowth: 1.1, max: null },
+      gold: { name: '체력', costBase: 30, costGrowth: 1.1, max: null },   // 2026-12-05: 골드 획득 → 체력 (저장 칸 이름 gold 그대로, 키운 레벨이 그대로 체력)
       mastery: { name: '마법 숙련', costBase: 200, costGrowth: 1.12, max: 2400, noOver: true },   // 최대 (2026-12-03, 형): 효과 95% (1 - e^-3)
       // 크리티컬 (2026-11-17): 확률은 기본 100% — 올린 만큼은 100% 를 넘어 크리티컬 피해로 (critConf.overPer), 피해 ×1 + 레벨당 0.003 (최대 ×1.9)
       criticalCrit: { name: '크리티컬 확률', costBase: 2e7, costGrowth: 1.14, max: 100, tier: 2 },
@@ -520,7 +520,7 @@
       { id: 'hat', kind: 'hat', name: '마법 모자', stat: 'critRate' },
       { id: 'staff', kind: 'staff', name: '지팡이', stat: 'atk' },
       { id: 'robe', kind: 'robe', name: '로브', stat: 'atkPct' },
-      { id: 'belt', kind: 'belt', name: '벨트', stat: 'goldMul' },
+      { id: 'belt', kind: 'belt', name: '벨트', stat: 'hp' },
       { id: 'necklace', kind: 'necklace', name: '목걸이', stat: 'skillDmg' },
       { id: 'ear1', kind: 'ear', name: '귀걸이', stat: 'critDmg' },
       { id: 'ear2', kind: 'ear', name: '귀걸이', stat: 'critDmg' },
@@ -528,7 +528,7 @@
       { id: 'ring2', kind: 'ring', name: '반지', stat: 'bossDmg' }
     ],
     kinds: ['hat', 'staff', 'robe', 'belt', 'necklace', 'ear', 'ring'],
-    kindStat: { hat: 'critRate', staff: 'atk', robe: 'atkPct', belt: 'goldMul', necklace: 'skillDmg', ear: 'critDmg', ring: 'speedBoss' },
+    kindStat: { hat: 'critRate', staff: 'atk', robe: 'atkPct', belt: 'hp', necklace: 'skillDmg', ear: 'critDmg', ring: 'speedBoss' },
     kindName: { hat: '마법 모자', staff: '지팡이', robe: '로브', belt: '벨트', necklace: '목걸이', ear: '귀걸이', ring: '반지' },
     grades: [
       { id: 0, name: '일반', color: '#a3a7ad', mainMul: 1, goldMul: 1, subs: 0 },
@@ -585,7 +585,12 @@
       // 400 until 2026-11-15 (the user: 골드 버는 게 너무 약하다 — with four at a time and killPay that was ~2000 kills a level)
       goldCapKills: 200,
       // 상한에 걸려도 골드 배율이 log 로 조금 (2026-12-02, 형: 「조금 빨라지게」): × (1 + 0.1 × log10 배율), 배율 ×5,521 → ×1.37
-      goldCapBonus: 0.1,
+      goldCapBonus: 0.15,   // 0.1 → 0.15 (2026-12-05 체력): 형 저장(어드밴스, 곡선 ×326)이 예전(배율 ×5,521 → ×1.374)과 같은 골드 ×1.377
+      huntGrow: 1.48,   // 사냥 골드 곡선 끝 뒤로 난이도마다 (economy huntGoldMul) — 보스 스킬 피해의 평균 체력도 같은 곡선
+      // 사냥 골드 곡선 (2026-12-05, 형: 골드 획득 능력치는 빼고 사냥 획득량만 조절해서): 예전 평균 플레이어(tools/sim.cjs)가
+      // 지역마다 가졌던 골드 배율(가운데 값)을 사냥 기본 골드에 넣음 — [전체 지역 번호(난이도 × 10 + 지역), 배율], 사이는 로그로 잇고
+      // 끝 점 뒤로는 그대로. 몬스터·보스·던전·쉬는 동안 골드가 다 stageGold 를 거쳐 같이 바뀜
+      huntGold: [[0, 1], [0.25, 1.1], [0.5, 1.4], [0.75, 1.8], [1, 2], [1.25, 8.4], [1.5, 9.3], [1.75, 12.3], [2, 13.2], [2.75, 18.4], [3, 19.7], [3.75, 24.8], [4, 26.3], [4.75, 33.2], [5, 35], [5.75, 43.3], [6, 46.8], [6.75, 57.3], [7, 62.8], [7.75, 72.5], [8, 73.8], [8.75, 78.8], [9, 79.6], [9.75, 86.8], [10, 87.6], [12.75, 90.2], [13, 92.9], [13.75, 96.4], [14, 100.2], [14.75, 105.6], [15, 113.5], [15.75, 120.7], [16, 127.9], [16.75, 138.4], [17, 139.4], [17.75, 144.1], [18, 145.2], [18.75, 152.8], [19, 155.7], [19.75, 159.9]],
       // a plain monster pays this share of its gold and experience (user 2026-11-15: too much came in) — not bosses, not dungeons
       killPay: 0.8,
       bossGemsBase: 10, bossGemsPerRegion: 6, regionBossGems: 25, firstClearMul: 2,
@@ -602,6 +607,11 @@
       overMul: 0.1,
       speedSpill: 0.5,   // 공격 속도 ×2 넘친 몫 × 0.5 → 폭주 충전 (2026-12-02)
       speedPerLevel: 0.004, critPerLevel: 0.005, critDmgBase: 1.5, critDmgPerLevel: 0.02,
+      // 보스 스킬 (2026-12-05, js/boss-skills.js): every[종류] 초마다 한 번(첫 스킬은 firstAt 초), 예고 시간 × warnMul. 그 자리 평균
+      // 체력이면 제한 시간 내내 맞아도 share[종류] 만큼 깎임. 한 번에는 최대 체력의 maxHit 까지만 (체력이 모자라도 한 방에 쓰러지지 않게)
+      // 조정 (2026-12-05, 형: 적정하게 다들 조정해봐): 평균보다 체력이 낮아도 버틸 여유 — 55/70% → 50/65%, 지역·월드 보스는 더 자주, 예고 1.2배
+      bossSkill: { every: { mini: 4.5, region: 4.0, world: 3.5, dungeon: 4.0 }, firstAt: 2.0, warnMul: 1.2, maxHit: 0.45, share: { mini: 0.5, region: 0.65, world: 0.7, dungeon: 0.55 } },
+      heroHp: 1000,   // 냥법사 기본 체력 (2026-12-05) — 보스 스킬 피해는 이 값 × 그 자리 평균 체력 배율로 셈 (js/boss-skills.js)
       goldPerLevel: 0.03, masteryPerLevel: 0.06,
       // 갈수록 덜 오름 (2026-12-02): 숙련 = 1 + masteryMax × (1 − e^(−Lv/masteryK)), 치명타 피해 줄 = 1.5 + critDmgMax × (1 − e^(−Lv/critDmgK))
       masteryMax: 3, masteryK: 800, critDmgMax: 1, critDmgK: 1500,
@@ -617,7 +627,7 @@
       runeStoneRegionStep: 0.25,
       // 성장 예산표 (2026-12-02): 멸망 IV 다 키운 착용+보유 = 공격력 +250%(도감 포함)·스킬 +100%·보스 +150%·속도 +35%·치명타 피해 +2배·확률 +30%p,
       // goldMul(허리띠)은 예전 그대로
-      gearMainBase: { critRate: 0.00091, atk: 0.00336, atkPct: 0.00336, goldMul: 0.03, skillDmg: 0.00304, critDmg: 0.00367, speedBoss: 0.0044 },
+      gearMainBase: { critRate: 0.00091, atk: 0.00336, atkPct: 0.00336, hp: 0.03, skillDmg: 0.00304, critDmg: 0.00367, speedBoss: 0.0044 },
       gearLevelPerLv: 0.12, enhanceBase: 200, enhanceGrowth: 1.6,
       mergeCount: 5,
       // 2026-11-16: every rate row reaches 70% at its max (치명타 140 × 0.5%); runes, sigils and talents bring the last 30%p
@@ -679,7 +689,7 @@
       // by grade (일반 · 희귀 · 영웅 · 전설), then +0.5% a level and +10% a star like the old 세기 (powLv, powStar)
       buff: { cheer: { stat: 'surge', label: '폭주 충전', val: [0.4, 0.6, 0.9, 1.5] }, bubble: { stat: 'boss', label: '보스 피해', val: [0.12, 0.18, 0.27, 0.45] },
         flame: { stat: 'all', label: '모든 피해', val: [0.1, 0.15, 0.22, 0.35] }, bolt: { stat: 'crit', label: '치명타 피해', val: [0.12, 0.18, 0.27, 0.45] },
-        star: { stat: 'gold', label: '골드 획득', val: [0.15, 0.25, 0.4, 0.7] },
+        star: { stat: 'heal', label: '체력 회복', val: [0.08, 0.12, 0.18, 0.3] },
         // 겨울 한정 눈꽃 축복 (2026-12-02): 보스 피해(val)와 모든 피해(val2)를 같이 — 전설 버프 각각의 65%, 합쳐 전설 하나의 약 1.1~1.2배
         snow: { stat: 'bossAll', label: '보스·모든 피해', val: [0.13, 0.19, 0.29, 0.3], val2: [0.1, 0.15, 0.22, 0.23] } },
       buffSecs: [6, 7, 8, 9], buffSecStar: 0.5, upGap: 1.6 },   // upGap (2026-12-02): 재사용 ≥ 지속 × 1.6

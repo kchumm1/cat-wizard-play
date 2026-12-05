@@ -5,7 +5,7 @@
   function gh(n) { var m = /^([0-9.,]+)(\D*)$/.exec(fmtG(n)) || [0, fmtG(n), '']; return '<b class="gn">' + m[1] + (m[2] ? '<small>' + m[2] + '</small>' : '') + '</b>'; }
   var lastGoldTxt = '';
   var $ = function (id) { return document.getElementById(id); };
-  var STAT_NAME = { atk: '공격력', atkPct: '공격력', critRate: '치명타 확률', critDmg: '치명타 피해', goldMul: '골드 획득', skillDmg: '스킬 피해', speed: '공격 속도', bossDmg: '보스 피해', speedBoss: '공격 속도·보스 피해' };
+  var STAT_NAME = { atk: '공격력', atkPct: '공격력', critRate: '치명타 확률', critDmg: '치명타 피해', hp: '최대 체력', skillDmg: '스킬 피해', speed: '공격 속도', bossDmg: '보스 피해', speedBoss: '공격 속도·보스 피해' };
   var SLOT_NAME = { hat: '모자', staff: '지팡이', robe: '로브', belt: '벨트', necklace: '목걸이', ear1: '귀걸이', ear2: '귀걸이', ring1: '반지', ring2: '반지' };
   var SHORT = { starShot: '별탄', magicClaw: '발톱', furBomb: '털뭉치', sparkRing: '고리', fireball: '화염', chainLightning: '번개', iceStorm: '얼음', meteorRain: '별똥', moonLaser: '달빛', solarBurst: '태양', blackHole: '블랙홀', elementNova: '궁극' };
   var STATUS = { shock: '감전: 다음 피해 증가', freeze: '빙결: 잠깐 멈추고 받는 피해 증가', gather: '몬스터를 한곳에 모음' };
@@ -467,7 +467,7 @@
       el.className = 'on';
       el.innerHTML = '<b>' + run.name + '</b><span>' + Math.max(0, run.t).toFixed(1) + '초</span><span>' + (run.kind === 'mana' ? '피해 ' + fmt(run.dmg) + ' · 골렘 Lv.' + run.level : run.kind === 'winter' ? '피해 ' + fmt(run.dmg) + ' · ' + run.level + '단계' : '처치 ' + run.kills + (run.goal ? ' / ' + run.goal : '')) + '</span>';
     }
-    var STAT_KO = { atk: '기본 공격력', criticalRate: '크리티컬 확률', criticalDmg: '크리티컬 피해', criticalDmgPct: '크리티컬 피해', potion: '분노의 물약', potionGold: '황금 물약', potionXp: '지혜의 물약', megaRate: '노바 크리티컬 확률', megaDmg: '노바 크리티컬 피해', ultimateRate: '오라 크리티컬 확률', ultimateDmg: '오라 크리티컬 피해', alphaRate: '제로 크리티컬 확률', alphaDmg: '제로 크리티컬 피해', atkPct: '공격력', critRate: '치명타 확률', critDmg: '치명타 피해', superRate: '테라 크리티컬 확률', superDmg: '테라 크리티컬 피해', ultraRate: '루나 크리티컬 확률', ultraDmg: '루나 크리티컬 피해', hyperRate: '솔라 크리티컬 확률', hyperDmg: '솔라 크리티컬 피해', bossDmg: '보스 피해', normalDmg: '일반 몬스터 피해', skillDmg: '스킬 피해', goldMul: '골드 획득', xpMul: '경험치 획득', speed: '공격 속도', weakDmg: '약점 피해', surgeDmg: '폭주 피해', surgeRate: '폭주 충전 속도', finalPct: '모든 피해' };
+    var STAT_KO = { atk: '기본 공격력', criticalRate: '크리티컬 확률', criticalDmg: '크리티컬 피해', criticalDmgPct: '크리티컬 피해', potion: '분노의 물약', potionHp: '체력 물약', potionXp: '지혜의 물약', megaRate: '노바 크리티컬 확률', megaDmg: '노바 크리티컬 피해', ultimateRate: '오라 크리티컬 확률', ultimateDmg: '오라 크리티컬 피해', alphaRate: '제로 크리티컬 확률', alphaDmg: '제로 크리티컬 피해', atkPct: '공격력', critRate: '치명타 확률', critDmg: '치명타 피해', superRate: '테라 크리티컬 확률', superDmg: '테라 크리티컬 피해', ultraRate: '루나 크리티컬 확률', ultraDmg: '루나 크리티컬 피해', hyperRate: '솔라 크리티컬 확률', hyperDmg: '솔라 크리티컬 피해', bossDmg: '보스 피해', normalDmg: '일반 몬스터 피해', skillDmg: '스킬 피해', goldMul: '골드 획득', xpMul: '경험치 획득', speed: '공격 속도', weakDmg: '약점 피해', surgeDmg: '폭주 피해', surgeRate: '폭주 충전 속도', finalPct: '모든 피해' };
     // crit tiers (2026-11-16): rate, '배' damage and '%' damage of every tier
     DATA.critTiers.forEach(function (t) { STAT_KO[t.rate] = t.name + ' 확률'; STAT_KO[t.dmg] = t.name + ' 피해'; STAT_KO[t.dmg + 'Pct'] = t.name + ' 피해'; });
     // "스킬 피해가" / "공격력이": the right particle after a Korean word (a final consonant takes 이)
@@ -1336,8 +1336,8 @@
         '<header class="br-hero" style="--br-field:url(&quot;' + esc(base + region.bg + '.webp') + '&quot;)">' +
         '<img src="' + esc(base + def.art + '.webp') + '" data-art="' + esc(def.art) + '" alt="">' +
         '<div class="br-copy"><p class="br-context">' + esc(region.name + ' · ' + CW.stageLabel(result.stage)) + '</p>' +
-        '<h3>' + esc(def.name) + '</h3><p>도전 시간이 끝났어요</p></div></header>' +
-        '<div class="br-content"><div class="br-status"><div class="br-hp"><span>남은 체력</span><strong>' + hpText(result.pct) + '</strong></div>' +
+        '<h3>' + esc(def.name) + '</h3><p>' + (result.down ? '냥법사 체력이 다 떨어졌어요' : '도전 시간이 끝났어요') + '</p></div></header>' +
+        '<div class="br-content"><div class="br-status"><div class="br-hp"><span>보스 남은 체력</span><strong>' + hpText(result.pct) + '</strong></div>' +
         '<div class="br-track" aria-hidden="true"><i style="width:' + result.pct + '%"></i>' +
         (previous === null ? '' : '<b style="left:' + Math.min(99.3, previous) + '%"></b>') + '</div>' +
         (previous === null ? '' : '<p class="br-previous"><span>지난 도전 ' + hpText(previous) + '</span>' +
@@ -1644,7 +1644,7 @@
         speed: '속도 ×' + st.speedMul.toFixed(2) + (st.speedOut > 0 ? ' (최대 · 넘친 몫 폭주 충전 +' + Math.round(st.speedOut * 1000) / 10 + '%)' : ' (최대 ×2)'),
         crit: '확률 ' + pct(st.critRate) + ' (최대 100%)',
         critDmg: '치명타 피해 ×' + st.critDmg.toFixed(2),
-        gold: '골드 +' + pct(st.goldMul - 1),
+        gold: '최대 체력 ' + fmt(st.hpMax) + ' (×' + (Math.round(st.hpMul * 100) / 100) + ')',
         mastery: '모든 스킬 피해 ×' + st.mastery.toFixed(2),
         criticalCrit: '치명타 중 ' + pct(st.criticalRate) + ' 크리티컬 (피해 ×' + st.criticalDmg.toFixed(2) + ')', criticalDmg: '크리티컬 피해 ×' + st.criticalDmg.toFixed(2),   // 크리티컬 (2026-11-17)
         superCrit: '크리티컬 중 ' + pct(st.superRate) + ' 테라 (피해 ×' + st.superDmg + ')',
@@ -3399,7 +3399,7 @@
           (overAny ? '<div class="pfhint"><p class="hd">✦ 넘친 확률은?</p>' +
             '<p>확률이 <b>100%</b>를 넘으면 넘친 만큼 <b>다음 단계 확률</b>로 이어져요. 마지막 단계에서 넘친 <b>1%p</b>마다 그 단계 피해가 <b>+' + DATA.critConf.lastPer + '%</b> 붙어요.</p></div>' : '')) +
         profBox('spec', 'spec', '특수 효과', '', profRow('약점 피해', x(st.weakMul), ['weakDmg'], by) + profRow('폭주 피해', x(st.surgeMul), ['surgeDmg', 'surgeRate'], by) +
-          profRow('골드 획득', x(st.goldMul), ['goldMul', 'potionGold'], by) + profRow('경험치 획득', x(st.xpMul), ['xpMul', 'potionXp'], by)) +
+          profRow('최대 체력', x(st.hpMul), ['hp', 'potionHp'], by) + profRow('경험치 획득', x(st.xpMul), ['xpMul', 'potionXp'], by)) +
         titleBox + '<p class="pfnote"><img src="art/prof-ico-hand.webp" alt="">능력치를 선택하면 증가 내역을 확인할 수 있어요.</p></div>';
     }
     // long numbers or names never spill out of their place: the font shrinks until it fits

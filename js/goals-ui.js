@@ -60,13 +60,13 @@
   var ACH_IC = { hunter: 'ms-ic-kills', boss: 'ms-ic-bossTry', dungeon: 'ms-ic-dungeon', upgrades: 'ms-ic-upgrades', growth: 'ms-ach-growth', tier: 'ms-ach-tier', collector: 'ms-ach-collector', petfriend: 'ms-ach-petfriend', petstar: 'ms-ach-petstar', diligent: 'ms-ach-diligent' };
   function achRw(r) {
     var a = [];
-    if (r.mul) a.push('업적 배율 +' + pct(r.mul)); if (r.gold) a.push('골드 +' + pct(r.gold)); if (r.boss) a.push('보스 피해 +' + pct(r.boss));
+    if (r.mul) a.push('업적 배율 +' + pct(r.mul)); if (r.hp) a.push('체력 +' + pct(r.hp)); if (r.boss) a.push('보스 피해 +' + pct(r.boss));
     if (r.egg) a.push('펫 알 ' + r.egg + '개'); if (r.mana) a.push('마력석 ' + fmt(r.mana));
     return a.join(' · ');
   }
   function achHtml(s) {
     var friend = !!CW.FRIEND, b = CW.achBonus(s), ready = CW.achReady(s, friend);
-    var h = hero('ach') + '<div class="gpsum" style="--i:0"><b>업적 배율 ×' + (Math.round(b.mul * 100) / 100) + '</b><small>골드 ×' + (Math.round(b.gold * 100) / 100) + ' · 보스 피해 ×' + (Math.round(b.boss * 100) / 100) + ' · 받을 업적 ' + ready.length + '개</small></div>';
+    var h = hero('ach') + '<div class="gpsum" style="--i:0"><b>업적 배율 ×' + (Math.round(b.mul * 100) / 100) + '</b><small>체력 ×' + (Math.round(b.hp * 100) / 100) + ' · 보스 피해 ×' + (Math.round(b.boss * 100) / 100) + ' · 받을 업적 ' + ready.length + '개</small></div>';
     return h + CW.ACHIEVEMENTS.map(function (a, k) {
       var steps = CW.achSteps(a, friend), i = CW.achTaken(s, a.id), all = i >= steps.length, v = CW.achValue(s, a);
       var need = all ? steps[steps.length - 1] : steps[i], ok = !all && v >= need, unit = a.id === 'tier' ? '차' : '';

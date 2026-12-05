@@ -36,7 +36,7 @@
   function dexSeenAll(state) { var d = state.dex || {}, n = 0; for (var k in d) if (d[k] && d[k].n) { delete d[k].n; n++; } return n; }
   // the reward line, read from DATA.dexConf so the words follow the numbers
   function dexBonusText() {
-    var b = (DATA.dexConf && DATA.dexConf.regionBonus) || {}, NAME = { atkPct: '공격력', goldMul: '골드' }, out = [];
+    var b = (DATA.dexConf && DATA.dexConf.regionBonus) || {}, NAME = { atkPct: '공격력' }, out = [];
     for (var k in b) out.push((NAME[k] || k) + ' +' + Math.round(b[k] * 1000) / 10 + '%');
     return out.join(' ');
   }

@@ -54,6 +54,8 @@
   var FAST = Math.max(1, Math.min(60, +params.get('fast') || 1));
 
   var sc = CW.createScene($('cv'), $('ov')), fx = CW.createFx(sc), snd = CW.sound;
+  // 보스 스킬 · 냥법사 체력 (2026-12-05, js/boss-fight.js): 스테이지 보스 · 던전 골렘 · 겨울 눈사람 · 월드 보스
+  var bfight = CW.createBossFight ? CW.createBossFight(sc, fx) : null;
   var art = {}, ready = false, rot = CW.rotation(state), castT = 0.6, nowSlot = -1, boss = null, spawnT = 0, st = CW.stats(state);
   var thumbs = null, region = -1, preview = null, pendingTier = [], saveT = 0, uiT = 0, panelT = 0, lastSlot = -2, restT = 0;
 
@@ -61,6 +63,7 @@
     st = CW.stats(state);
     // 펫 버프 (2026-11-23): multiplied on top while it lasts, like a potion (petBuff is set further down)
     if (typeof petBuff !== 'undefined' && petBuff && CW.petBuffApply) CW.petBuffApply(st, petBuff);
+    if (typeof bfight !== 'undefined' && bfight) bfight.setMax(st.hpMax);   // 체력 물약 등으로 최대 체력이 바뀌면 남은 비율 그대로
     // titles earned along the way (2026-11-14)
     var got = CW.titleCheck ? CW.titleCheck(state) : [];
     if (got.length && typeof ui !== 'undefined' && ui && ui.toast) got.forEach(function (id) { ui.toast('새 칭호 획득 · ' + CW.titleById(id).name + ' — 프로필에서 장착할 수 있어요.'); });
@@ -192,6 +195,7 @@
   }
   function aliveMobs() { return sc.mobs().filter(function (m) { return m.alive; }); }
   function clearField(silent) {
+    if (bfight) bfight.stop();
     fx.clear();
     if (silent) sc.clearMobs(); else aliveMobs().forEach(function (m) { sc.killMob(m, 0xffffff, false); });
     boss = null; pendingBossEntry = null; wave.left = 0;
@@ -255,6 +259,8 @@
     // bosses are drawn clearly bigger than the crowd: a stage boss about twice a monster, the region boss more
     var mob = sc.spawnMob({ art: a, id: sb.art, height: fitHeight(a, info.isRegionBoss ? 2.45 : 2.0), hp: CW.stageBossHp(state), boss: true, regionBoss: info.isRegionBoss, name: name });
     boss = { mob: mob, time: info.timeLimit, info: info, name: name, stage: stage, diff: diff, manual: manual };
+    if (bfight) bfight.start({ key: sb.art, kind: info.isRegionBoss ? 'region' : 'mini', p: diff * 310 + stage, timeLimit: info.timeLimit, mob: mob, hpMax: st.hpMax,
+      onDown: function () { if (boss && boss.mob === mob && mob.alive) bossFail('down'); } });
     fx.bossEnter(mob, info.isRegionBoss);
     snd.play('boss');
   }
@@ -387,6 +393,7 @@
     else autoRetry();
   }
   function bossWin(pos) {
+    if (bfight) bfight.stop();
     var stage = state.stage, key = CW.clearKey(state, stage), first = !state.firstClear[key];
     var gems = CW.bossGems(stage, first) * CW.diffOf(state).gemMul; state.firstClear[key] = true; state.gems += gems;
     var gold = CW.stageGold(state, stage, st.goldMul) * CW.BOSS_GOLD * st.goldMul; state.gold += gold;
@@ -451,7 +458,9 @@
   function bossPower(stage) {
     var key = stage + '|' + (state.diff || 0) + '|' + state.stage + '|' + (state.slots || []).join(',');
     if (powerMemo && powerMemo.st === st && powerMemo.key === key) return powerMemo.v;
-    var v = CW.bossDpsTypical(state, st, CW.stageInfo(stage).timeLimit || 30);
+    var inf = CW.stageInfo(stage), tl = inf.timeLimit || 30, v = CW.bossDpsTypical(state, st, tl);
+    // 보스 스킬 (2026-12-05): 체력이 먼저 바닥나면 그때까지만 — 체력이 모자라 진 판은 체력이 늘어야 다시 도전
+    if (CW.bossSurviveSec) v *= Math.min(1, CW.bossSurviveSec(st.hpMax, (state.diff || 0) * 310 + stage, inf.isRegionBoss ? 'region' : 'mini', tl) / tl);
     powerMemo = { st: st, key: key, v: v };
     return v;
   }
@@ -467,12 +476,14 @@
     ui.toast('더 강해졌어요 · 보스에 다시 도전해요');
     return true;
   }
-  function bossFail() {
+  // why: 'down' = 냥법사 체력이 다 떨어짐 (보스 스킬, 2026-12-05), 없으면 시간이 끝남
+  function bossFail(why) {
+    if (bfight) bfight.stop();
     var fight = boss, mob = fight.mob, previous = state.bossResult;
     var pct = Math.min(100, (mob.hp / mob.maxHp) * 100);
     if (validBossPct(pct)) {
       state.bossResult = {
-        stage: fight.stage, diff: fight.diff, art: mob.id, pct: pct, power: bossPower(fight.stage), dv: CW.DMG_VER,   // 새 숫자로 잰 기록 (state.js migrateV2)
+        stage: fight.stage, diff: fight.diff, art: mob.id, pct: pct, power: bossPower(fight.stage), dv: CW.DMG_VER, down: why === 'down',   // 새 숫자로 잰 기록 (state.js migrateV2) · down: 냥법사 체력이 다 떨어져서 짐
         previous: sameBossResult(previous, fight) && validBossPct(previous.pct) ? previous.pct : null
       };
     }
@@ -483,7 +494,8 @@
     sc.killMob(mob, 0x777788, false);
     snd.play('lose');
     restT = 0.8; save();
-    if (!(fight.manual && ui.showBossResult())) ui.banner('도전 시간이 끝났어요');
+    if (!(fight.manual && ui.showBossResult())) ui.banner(why === 'down' ? '체력이 다 떨어졌어요' : '도전 시간이 끝났어요');
+    if (why === 'down') ui.toast('훈련에서 체력을 키우면 보스 스킬을 더 버텨요');
   }
   // 전직 (2026-12-02 이야기 퀘스트, spec 6-8): the effects at once — a fight goes on with the new skill even while a story line
   // waits for a tap — and the celebration later, when the story has shown the page and the 보스 뒤 대사 (tick: calm)
@@ -550,6 +562,7 @@
   function petCast(id) {
     var B = CW.petBuffOf(state, id); if (!B) return;
     petBuff = Object.assign({ left: B.secs, age: 0 }, B); refreshStats();
+    if (B.stat === 'heal' && bfight) bfight.heal(B.val);   // 별빛 펫: 보스전 체력을 채움 (2026-12-05)
     var T3 = sc.THREE.Vector3, col = PET_COL[B.fam] || 0xffffff, hc = sc.heroCenter(), from = petFx && petFx.shown() ? petFx.center() : hc, vx = fx.vfx;
     var E = function (o) { if (vx) vx.emit(o); }, rnd = function (a) { return (Math.random() - 0.5) * a; };
     // 펫이 뛰고(전설은 포효하며 부풀고), 머리 위에 기술 아이콘이 빛으로 피어났다가 냥법사 쪽으로 녹아듦 (GPT 그림 art/sk-pet-*,
@@ -620,6 +633,7 @@
     var spec=CW.expeditions.inhabitants.mana[index],a=art[spec[0]];
     dun.guardianIndex=index;
     dun.golem=sc.spawnMob({id:spec[0],art:a,height:fitHeight(a,2.4),hp:1e300,boss:true,name:spec[1],gait:spec[2],flyer:index===1});
+    dunSkills(spec[0], 'dungeon');
   }
   function dungeonStart(kind) {
     var def = dunDef(kind); if (!def) return 'none';
@@ -874,6 +888,14 @@
     return r;
   }
 
+  // 던전 골렘 · 겨울 눈사람 · 월드 보스도 스킬을 씀 (2026-12-05): 체력이 다 떨어지면 거기서 끝 (그때까지 준 피해로 기록)
+  function dunSkills(key, kind) {
+    if (!bfight || !dun) return;
+    var d = dun, keep = bfight.on() ? bfight.hp() : 0;   // 마력의 탑: 수호자가 바뀌어도 체력은 이어서
+    bfight.start({ key: key, kind: kind, p: (state.diff || 0) * 310 + Math.max(0, state.best), timeLimit: d.def && d.def.time || 30, mob: d.golem, hpMax: st.hpMax, always: true,
+      onDown: function () { if (dun === d && d.t > 0) { d.t = 0; ui.banner('체력이 다 떨어졌어요'); } } });
+    if (keep > 0 && keep < st.hpMax) bfight.heal((keep - st.hpMax) / st.hpMax);
+  }
   function dunTick(dt) {
     if (dun.library) { libraryTick(dt); return; }
     if (dun.tower) { towerTick(dt); return; }
@@ -916,6 +938,7 @@
     dun = { kind: 'winter', t: WINTER_BOSS.time, kills: 0, dmg: 0, golem: null, sp: 0, def: WINTER_BOSS, finds: 0, spawnCount: 0, plain: CW.wePlain(state) };   // 보스 체력 기준은 시작할 때 한 번
     var a = art[id];
     dun.golem = sc.spawnMob({ id: id, art: a, height: fitHeight(a, 2.4), hp: 1e300, boss: true, name: WINTER_BOSS.name, gait: 'stomp' });
+    dunSkills(id, 'dungeon');
     var R0 = CW.regionAt(state.diff, CW.stageInfo(Math.max(0, state.best)).region), decor = Object.assign({}, R0, { bg: WINTER_BG });
     sc.setRegion(50, decor); fx.setRegion(decor); fx.setBright(isBright(decor));
     ui.banner(WINTER_BOSS.name); snd.play('boss'); save();
@@ -1078,7 +1101,7 @@
     dun.golem = sc.spawnMob({ id: b.id, art: a, height: h, hp: 1e300, boss: true, name: b.name, gait: 'stomp', pin: L.pin, stand: h * 0.75 });
     dun.art = a;   // kept for a re-fit when the phone turns mid-fight (wbRepin)
     wbAim.h = h;
-    if (killed) sc.downMob(dun.golem);
+    if (killed) sc.downMob(dun.golem); else dunSkills('wb:' + b.id, 'world');
     var R0 = CW.regionAt(state.diff, CW.stageInfo(Math.max(0, state.best)).region), decor = Object.assign({}, R0, WB_DECOR);
     sc.setRegion(51, decor); fx.setRegion(decor); fx.setBright(isBright(decor));
     if (wbMates) wbMates.show(t ? t.mates : CW.wbVirtMates(dun.day, 3));
@@ -1570,6 +1593,7 @@
       trimT -= dt; if (trimT <= 0) { trimT = 0.25; if (CW.excessMobs(alive, crowdMax()) > 0) dismissFarthest(); }   // the quality dropped mid-wave: fill only up to the new field size
       if (wave.left > 0) { wave.t -= dt; if (wave.t <= 0) { spawnNormal(); wave.left--; wave.t = (0.05 + Math.random() * 0.12) * 3 / CROWD; } }   // smaller monsters come that much faster: the same health per second walks in as when three made a stage (2026-11-15)
     }
+    if (bfight) bfight.tick(dt);   // 보스 스킬 (2026-12-05)
     petTick(dt);
     if (preview) { preview.t += dt; if (preview.t > 1.5) preview = null; }
     castT -= dt;

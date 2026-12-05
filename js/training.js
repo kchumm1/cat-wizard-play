@@ -76,7 +76,7 @@
   }
   // 특성 하나의 효과 (2026-12-02 성장 예산표·최종 검토): 크리티컬 특성은 최대까지, 골드·경험치 특성은 최대의 2배까지 그대로,
   // 나머지(대미지)는 최대를 넘은 몫(2배까지)이 반 — 골드 경제는 안 건드림
-  var FULL = { goldMul: 1, xpMul: 1 };
+  var FULL = { hp: 1, xpMul: 1 };   // 2026-12-05: 황금 수염(골드) → 강철 수염(체력), 계산은 그대로
   function talentValue(id, n) {
     var x = talentById(id); if (!x || !n) return 0;
     if (x.crit !== undefined) return Math.min(n, x.max) * x.per;
