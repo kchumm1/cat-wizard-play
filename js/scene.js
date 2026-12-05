@@ -1221,8 +1221,10 @@
       var stag = false;
       if (mob.boss) { if (p > 1.4 && !(mob.stunCd > 0)) { stag = true; mob.stun = Math.max(mob.stun, 0.35); mob.stunCd = 1.8; } heavy = stag ? 0.6 : 0.05; }
       mob.flash = Math.min(0.5, 0.28 + 0.12 * p);
-      d.bend.v += 2.6 * p * heavy; d.sq.v -= 2.2 * p * heavy;
-      mob.kx.v += 2.2 * p * heavy;
+      // 맞은 쪽 반대로 휘청 (2026-12-06): 예전엔 어느 쪽에서 맞아도 늘 화면 오른쪽으로 휘었음
+      var hside = scrX(mob.x - HB.x, mob.z - HB.z) >= 0 ? 1 : -1;
+      d.bend.v += 2.6 * p * heavy * hside; d.sq.v -= 2.2 * p * heavy;
+      mob.kx.v += 2.2 * p * heavy * hside;
       if (mob.pull === undefined && mob.arrived && !mob.pin) {   // a pinned boss (월드 보스) is not shoved off its spot
         var hx = mob.x - HB.x, hz = mob.z - HB.z, hl = Math.sqrt(hx * hx + hz * hz) || 1, push = 1.7 * p * heavy;
         mob.pvx += hx / hl * push; mob.pvz += hz / hl * push * 0.8;
@@ -1548,6 +1550,8 @@
       if (HB.lock > 0 && !(HB.threat && HB.threat.going && HB.threat.esc)) { wx *= 0.05; wz *= 0.05; }
       if (HB.dash > 0) {
         HB.dash -= dt; HB.vx = HB.dvx; HB.vz = HB.dvz; var dk = Math.exp(-dt * 4); HB.dvx *= dk; HB.dvz *= dk;
+        // 대시가 끝나는 순간 발은 서고 윗몸은 가던 쪽으로 쏠렸다 돌아옴 (2026-12-06)
+        if (HB.dash <= 0) { hd.bend.v += Math.max(-1.6, Math.min(1.6, scrX(HB.dvx, HB.dvz) * 0.4)); hd.sq.v -= 0.6; }
         HB.ghostT -= dt; if (HB.ghostT <= 0) { HB.ghostT = 0.055; ghost(0xbfe9ff, true); }
       } else {
         // 무게감 (2026-12-05): 출발은 조금 천천히, 멈춤은 조금 빨리 — 초 단위라 30·60fps 같음. 속도가 바뀐 만큼 몸이 반대로 쏠림(멈출 때 앞으로)
@@ -1571,7 +1575,8 @@
       lt += HB.inert || 0;
       HB.lean += (lt - HB.lean) * (1 - Math.exp(-dt * 6));
       HB.y += HB.vy * dt; HB.vy -= 17 * dt;
-      if (HB.y <= 0) { if (HB.vy < -3.2) { hd.sq.v -= 2.4; if (hooks.land) hooks.land(new T.Vector3(HB.x, 0.03, HB.z), false); } HB.y = 0; HB.vy = 0; }
+      // 착지 (2026-12-06): 작은 뜀·대시 끝에도 떨어진 속도만큼 무릎을 굽혀 받음 (예전엔 큰 점프만)
+      if (HB.y <= 0) { if (HB.vy < -3.2) { hd.sq.v -= 2.4; if (hooks.land) hooks.land(new T.Vector3(HB.x, 0.03, HB.z), false); } else if (HB.vy < -1) hd.sq.v -= 0.5 * -HB.vy; HB.y = 0; HB.vy = 0; }
       heroGroup.position.set(HB.x, 0, HB.z);
       return moving;
     }
@@ -1722,7 +1727,14 @@
           else if (gait === 'skitter') {
             m.dartT -= dt; if (m.dartT <= 0) { m.dartOn = !m.dartOn; m.dartT = m.dartOn ? rr(0.22, 0.42) : rr(0.1, 0.28); }
             mul = m.dartOn || st === 'charge' || st === 'flee' ? 1.7 : 0;
+          } else if (!m.flyer && gait !== 'float' && st !== 'charge') {
+            // 발로 밀며 걷기 (2026-12-06, 형: 그림 한 장이 두둥실 떠다니는 느낌): 예전엔 같은 속도로 쭉 미끄러졌음 —
+            // 발이 땅에 닿는 순간(걸음 박자 0)엔 느리고, 발을 내딛는 동안 빨라짐. 평균 속도는 그대로(≈1), 보스일수록 차이가 큼
+            var sa = Math.abs(Math.sin(d.anim.ph));
+            mul = m.boss ? 0.5 + 0.78 * sa : gait === 'waddle' ? 0.6 + 0.63 * sa : 0.72 + 0.44 * sa;
           }
+          // 방향을 바꿀 때는 잠깐 멈칫했다가 다시 감 (보스는 더 오래)
+          if (m.turnHold > 0 && gait !== 'hop') mul *= 0.2;
           m.x += m.vx * mul * dt; m.z += m.vz * mul * dt; moving = mul > 0;
           if (gait === 'skitter' && moving) { var zz = Math.sin(time * 13 + m.phase) * 0.9 * dt; m.x += -dz / dist * zz; m.z += dx / dist * zz; }
           if (st === 'flee' && m.coinsLeft && Math.hypot(m.x - m.trailX, m.z - m.trailZ) >= 0.5) {
@@ -1786,7 +1798,8 @@
       // hero
       if (hero) {
         var moving = heroBrain(dt);
-        var hd = hero.userData, fs = HB.faceT, rest = { bend: Math.sin(time * 1.3) * 0.018 + scrX(HB.vx, HB.vz) * 0.036 + HB.lean + (HB.dash > 0 ? scrX(HB.dvx, HB.dvz) * 0.03 : 0), sq: Math.sin(time * 2.4) * 0.016 - (HB.dash > 0 ? 0.12 : 0), lift: 0, slide: 0 };
+        var hd = hero.userData, fs = HB.faceT, hbw = time * 2.0, rest = { bend: scrX(HB.vx, HB.vz) * 0.036 + HB.lean + (HB.dash > 0 ? scrX(HB.dvx, HB.dvz) * 0.03 : 0), sq: Math.sin(hbw + 0.45 * Math.sin(hbw)) * 0.016 * (1 - Math.min(1, hd.anim.walk * 1.5)) - (HB.dash > 0 ? 0.12 : 0), lift: 0, slide: 0 };
+        // 가만히 서 있을 때 (2026-12-06): 예전엔 늘 좌우로 흔들려 그림이 떠 보였음 → 발은 두고 숨만 쉼(걸으면 줄어듦)
         if (actRoot && actRoot.visible) rest.bend *= 0.1;   // 그려진 컷을 보여 주는 동안은 기울지 않게 (그림이 비스듬해 보인다)
         // 걸음 박자는 움직인 거리로 (2026-12-05): 예전엔 초당 박자 바닥(4)이 있어 천천히 갈 때 발이 몸보다 빨랐음
         var arms = { walk: HB.walk, speed: HB.sp, stride: 0.4, distance: HB.sp * dt, strideLen: 0.8, air: HB.y > 0.08, armR: 0, armL: 0, head: 0, wag: 0, cheer: HB.cheer > 0 ? 1 : 0 };
@@ -1855,7 +1868,17 @@
             m.y = 0; m.vy = 0;
           }
         }
-        var hopper = m.gait === 'hop', rest = { bend: Math.sin(time * 1.7 + m.phase) * (d.rig ? 0.02 : 0.03), sq: Math.sin(time * (hopper ? 3.4 : 2.6) + m.phase) * (hopper ? 0.05 : d.rig ? 0.02 : 0.03) };
+        var hopper = m.gait === 'hop', floaty = m.flyer || m.gait === 'float', rest;
+        if (floaty) rest = { bend: Math.sin(time * 1.7 + m.phase) * (d.rig ? 0.02 : 0.03), sq: Math.sin(time * 2.6 + m.phase) * (d.rig ? 0.02 : 0.03) };
+        else {
+          // 땅에 선 몸 (2026-12-06, 형: 그림 한 장이 두둥실 떠다니는 느낌): 예전엔 가만히 있어도 온몸이 사인파로 좌우로 휘고
+          // 늘었다 줄었다 해서 풍선처럼 보였음 — 이제 발은 바닥에 두고 숨만 쉼(들이쉬기 길게·내쉬기 짧게, 걸으면 줄어듦),
+          // 2~5초마다 무게를 한쪽 발로 옮겨 실음. 말랑한 뛰는 몬스터는 늘 조금 출렁임
+          var bw = time * (m.boss ? 1.5 : 2.1) + m.phase, br = Math.sin(bw + 0.45 * Math.sin(bw)), still = 1 - Math.min(1, d.anim.walk * 1.5);
+          if (!(m.shiftT > 0)) { m.shiftT = rr(2.2, 5); m.shiftTo = Math.random() < 0.4 ? 0 : (Math.random() < 0.5 ? -1 : 1) * rr(0.02, 0.045); }
+          m.shiftT -= dt; m.shiftV = (m.shiftV || 0) + ((m.shiftTo || 0) * still - (m.shiftV || 0)) * (1 - Math.exp(-dt * 3));
+          rest = { bend: m.shiftV, sq: br * (hopper ? 0.04 : m.boss ? 0.026 : 0.02) * (hopper ? 1 : still) };
+        }
         // knocked back by a hit: a real shove over the ground that dies away
         if (m.pull === undefined && (m.pvx || m.pvz)) {
           m.x += m.pvx * dt; m.z += m.pvz * dt; var pd = Math.max(0, 1 - dt * 6.5); m.pvx *= pd; m.pvz *= pd;
@@ -1882,24 +1905,40 @@
         }
         rest.bend += scrX(m.vx, m.vz) * 0.035 + Math.sin(d.anim.ph) * 0.04 * d.anim.walk;
         if (m.state === 'windup') { rest.sq = -0.17; rest.bend = (scrX(m.x - HB.x, m.z - HB.z) > 0 ? 1 : -1) * 0.14; }
+        // 할퀴기 3단계 (2026-12-06): 팔을 들며 뒤로 젖혀 힘을 모았다가 → 냥법사 쪽으로 몸을 뻗으며 내리치고 반 걸음 들어감 → 천천히 제자리
+        d.lungeK = 0;
+        if (m.state === 'swipe' && !frozen) {
+          var sAll = m.boss ? 0.55 : 0.4, sk = 1 - Math.max(0, m.st) / sAll, hitAt = 1 - (m.boss ? 0.3 : 0.22) / sAll, sdir = scrX(HB.x - m.x, HB.z - m.z) > 0 ? 1 : -1;
+          if (sk < hitAt) { var pa = sk / hitAt; pa = pa * pa * (3 - 2 * pa); rest.bend = -sdir * 0.09 * pa; rest.sq = -0.1 * pa; }
+          else { var pr = (sk - hitAt) / (1 - hitAt), pk = pr < 0.2 ? pr / 0.2 : 1 - (pr - 0.2) / 0.8; pk = Math.max(0, pk); rest.bend = sdir * 0.16 * pk; rest.sq = 0.08 * pk; d.lungeK = pk * (m.boss ? 0.26 : 0.18); }
+        }
         // 스킬 준비: 앞 45%는 숨 들이켜듯 웅크리고, 그 뒤 몸을 펴며 뒤로 젖힘 (내리치기 직전이 가장 높음)
         var ck = m.castT > 0 ? 1 - m.castT / m.castAll : -1;
         if (ck >= 0) { var cu = ck < 0.45 ? ck / 0.45 : 1, cr = ck < 0.45 ? 0 : Math.min(1, (ck - 0.45) / 0.4), ce = cr * cr * (3 - 2 * cr); rest.sq = -0.16 * cu * (1 - ce) + 0.12 * ce; rest.bend = (scrX(m.x - HB.x, m.z - HB.z) > 0 ? 1 : -1) * 0.1 * ce; if (d.glow) d.glow.material.opacity = Math.min(1, d.glow.material.opacity + 0.4 * ce); }
         m.hurt = Math.max(0, m.hurt - dt * 3);
-        var travel = Math.hypot(m.x - (d.lastStrideX ?? m.x), m.z - (d.lastStrideZ ?? m.z));
+        var px0 = d.lastStrideX ?? m.x, pz0 = d.lastStrideZ ?? m.z, travel = Math.hypot(m.x - px0, m.z - pz0);
         d.lastStrideX = m.x; d.lastStrideZ = m.z;
+        if (!floaty && !frozen && m.pull === undefined && dt > 0) {
+          // 무게 (2026-12-06): 실제로 움직인 속도가 바뀐 만큼 윗몸이 뒤처지거나(출발) 앞으로 쏠림(멈춤) — 무거울수록 덜 흔들림
+          var svx = Math.max(-6, Math.min(6, scrX(m.x - px0, m.z - pz0) / dt)), ov = d.svx || 0; d.svx = ov + (svx - ov) * (1 - Math.exp(-dt * 10));
+          d.inert = (d.inert || 0) + (Math.max(-0.08, Math.min(0.08, -(d.svx - ov) / dt * (m.boss ? 0.006 : 0.01))) - (d.inert || 0)) * (1 - Math.exp(-dt * 8));
+          rest.bend += d.inert;
+          // 발이 땅에 닿는 순간(걸음 박자 0) 몸무게가 실려 살짝 눌림
+          if (!hopper && m.y <= 0.01) { var c2 = Math.cos(d.anim.ph); c2 *= c2; c2 *= c2; rest.sq -= (m.boss ? 0.05 : 0.035) * c2 * c2 * d.anim.walk; }
+        }
         var P = { distance: m.stun || m.pull !== undefined ? 0 : travel, heavy: m.boss, walk: frozen ? 0 : m.walk, speed: m.sp, stride: m.boss ? 0.42 : 0.22, air: m.y > 0.12, armL: -m.atk * 1.15, armR: m.atk * 0.3, hurt: m.hurt, cheer: m.cheer, stepRate: m.boss ? 0.65 : 1,
           flap: m.flyer ? 0.32 : m.boss ? 0.16 : 0.1, flapF: m.flyer ? 9 : 6, wingOpen: m.state === 'roar' ? 0.25 : 0, windup: m.state === 'windup' ? 1 : 0 };
         if (m.pull !== undefined) { P.cheer = 1; P.hurt = 0.8; }
         if (ck >= 0) { P.walk = 0; P.distance = 0; P.armL = -1.25 * Math.min(1, ck * 2); P.armR = 0.9 * Math.min(1, ck * 2); P.wingOpen = 0.3 * ck; }
         var stepped = d.puppet ? CW.expeditionPuppet.pose(m, frozen ? 0 : dt, cY, sY, SIN_T) : !frozen && animRig(g, dt, P);
-        if (stepped && m.boss && !m.flyer) { shake(0.05); if (hooks.step) hooks.step(new T.Vector3(m.x, 0.03, m.z), true); }
+        if (stepped && m.boss && !m.flyer) { shake(0.05); d.sq.v -= 1.3; if (hooks.step) hooks.step(new T.Vector3(m.x, 0.03, m.z), true); }
         else if (stepped && m.gait === 'stomp') { d.sq.v -= 1.5; if (hooks.step) hooks.step(new T.Vector3(m.x, 0.03, m.z), false); }
         if (frozen) { var fk = Math.pow(0.5, dt * 60); d.bend.v *= fk; d.sq.v *= fk; }
         m.freezeFace = m.face;
         // monsters also turn in one clean flip, and not more than a few times a second
         m.flipHold = (m.flipHold || 0) - dt;
-        if (m.face !== d.face && m.flipHold <= 0) { d.face = m.face; m.flipHold = 0.3; d.sq.v -= 0.5; }
+        m.turnHold = (m.turnHold || 0) - dt;
+        if (m.face !== d.face && m.flipHold <= 0) { d.face = m.face; m.flipHold = 0.3; d.sq.v -= m.boss ? 0.9 : 0.5; if (m.arrived && !floaty) m.turnHold = m.boss ? 0.3 : 0.12; }
         driveBillboard(g, frozen ? dt * 0.15 : dt, rest, d.face);
         stepSpring(m.kx, dt);
         var hover = m.flyer ? 0.4 + Math.sin(time * 2.4 + m.phase) * 0.12 : m.gait === 'float' ? 0.2 + Math.sin(time * 2.2 + m.phase) * 0.08 : 0;
@@ -1910,7 +1949,9 @@
           bounce = 0;  // The planted limb holds the floor; shift the torso above it.
           if (m.id === 'exmob-core') hover += Math.sin(d.anim.t * 2.8) * .07;
         }
-        g.position.set(m.x + m.kx.x * 0.12 * cY, m.y + hover + bounce, m.z - m.kx.x * 0.12 * sY);
+        var lgx = 0, lgz = 0;
+        if (d.lungeK > 0) { var lgd = Math.hypot(HB.x - m.x, HB.z - m.z) || 1; lgx = (HB.x - m.x) / lgd * d.lungeK; lgz = (HB.z - m.z) / lgd * d.lungeK; }
+        g.position.set(m.x + lgx + m.kx.x * 0.12 * cY, m.y + hover + bounce, m.z + lgz - m.kx.x * 0.12 * sY);
         // the body rocks with the way it moves: waddlers sway from foot to foot, heavy ones lurch, gliders bank into their turns
         var gz = 0, wkA = d.anim.walk, phA = d.anim.ph;
         if (m.pull !== undefined) gz = Math.sin(time * 9 + m.phase) * 0.12;
@@ -1932,7 +1973,10 @@
         }
         g.rotation.z = d.expeditionMob && !m.flyer ? gz * .35 : gz;
         d.shadow.position.y = 0.012 - g.position.y;
-        d.shadow.scale.setScalar(Math.max(0.35, 1 - g.position.y * 0.35));
+        // 땅에 붙은 그림자 (2026-12-06): 떠오르면 빨리 작아지고 옅어짐, 몸이 눌리면 옆으로 퍼짐 — 몸이 바닥을 딛고 있는 게 보이게
+        var shy = Math.max(0, g.position.y), shs = Math.max(0.3, 1 - shy * 0.6), shw = 1 + Math.max(0, -d.sq.x) * 0.5;
+        d.shadow.scale.set(shs * shw, shs, 1);
+        if (!(d.printRole && desertLight.value) && !d.expeditionMob) d.shadow.material.opacity = 0.27 / (1 + shy * 2.5);
         if (d.expeditionMob) {
           const height = Math.max(0, g.position.y);
           const spread = 1.24 + Math.min(.24, height * .2);
