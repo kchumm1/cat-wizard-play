@@ -112,8 +112,8 @@
       // 보스가 첫 예고가 터질 때까지 준비 자세 (2026-12-05)
       var first = 9; Z.forEach(function (z) { first = Math.min(first, (z.at + z.warn) * wm); }); if (sc.bossWindup) sc.bossWindup(m, first);
       if (sc.heroAvoid) sc.heroAvoid(Z.map(function (z) { return { at: z.at * wm, boom: (z.at + z.warn) * wm, shape: z.shape, hit: z.hit }; }));
-      // 스킬 이름: 보스 머리 위에, 보스 색으로
-      if (bfx) bfx.windup(m, sk, Math.min(0.6, 0.35 + 0.25 * wm));   // 스킬 이름은 띄우지 않음 (형 2026-12-05)
+      // 기운 덩어리는 첫 공격이 출발할 때까지(첫 예고가 다 차기 0.6초 전) 보스 위에 머묾 — 0.6~1.4초 (형 12/06)
+      if (bfx) bfx.windup(m, sk, Math.min(0.6, 0.35 + 0.25 * wm), Math.max(0.6, Math.min(1.4, first - 0.6)));   // 스킬 이름은 띄우지 않음 (형 2026-12-05)
       if (opts.onCast) opts.onCast(sk);
     }
     function heal(frac) { if (!cur || cur.down) return; cur.hp = Math.min(cur.max, cur.hp + cur.max * frac); drawBar(cur.hp, cur.max); }
@@ -140,7 +140,7 @@
         if (bfx) bfx.impact(z);
         if (z.hit > 0 && !cur.down) {
           if (CW.inBossZone(z.shape, H.x, H.z)) { hurt(cur.dmg * z.hit, z.sk); if (!cur) return; if (cur.down) break; }   // 쓰러지면 main.js 가 싸움을 끝내며 stop()(스테이지) 또는 시간을 0으로(던전) — 여기서 멈춤
-          else { sc.damageText(sc.heroCenter().add(V(0, 0.4, 0)), '회피!', 0, '#ffffff'); if (bfx) bfx.dodge(); }   // 냥법사가 몸을 피해 예고 밖으로 나갔음
+          else if (bfx) bfx.dodge();   // 냥법사가 몸을 피해 예고 밖으로 나갔음 (「회피!」 글자는 뺌, 형 12/06)
         }
       }
       drawBar(cur.hp, cur.max);

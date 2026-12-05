@@ -1434,12 +1434,14 @@
       if (mateList.length || (mateShadow && mateShadow.count)) mateShadows();
       if (painted && painted.turn) painted.turn(y);
     }
-    function driveBillboard(g, dt, rest, face) {
-      var d = g.userData;
+    // soft (0~1): 눌림·기울기를 그만큼만 — 코스튬 입은 냥법사는 0.35 (형 12/06 「코스튬 입혀 놓으면 찌그러져 보여」: 마법 · 착지 ·
+    // 방향 바꿀 때 키가 35%까지 줄고 옆으로 19% 넓어졌음 — 단순한 기본 옷은 젤리처럼 귀여웠지만 그림이 자세한 옷은 찌그러져 보였음)
+    function driveBillboard(g, dt, rest, face, soft) {
+      var d = g.userData, k = soft === undefined ? 1 : soft;
       d.bend.target = rest.bend || 0; d.sq.target = rest.sq || 0; d.lift.target = rest.lift || 0; d.slide.target = rest.slide || 0;
       stepSpring(d.bend, dt); stepSpring(d.sq, dt); stepSpring(d.lift, dt); stepSpring(d.slide, dt);
-      var sq = Math.max(-0.35, Math.min(0.45, d.sq.x));
-      d.u.uBend.value = Math.max(-0.5, Math.min(0.5, d.bend.x));
+      var sq = Math.max(-0.35, Math.min(0.45, d.sq.x)) * k;
+      d.u.uBend.value = Math.max(-0.5, Math.min(0.5, d.bend.x)) * (0.4 + 0.6 * k);
       d.u.uScale.value.set((1 - sq * 0.55) * (face === undefined ? 1 : face), 1 + sq);
     }
 
@@ -1828,7 +1830,7 @@
         if (HB.hurtT > 0) { var hk = HB.hurtT / 0.38; rest.bend += HB.hurtDir * 0.2 * HB.hurtP * hk * hk; rest.sq -= 0.06 * HB.hurtP * hk; }
         HB.downK = (HB.downK || 0) + ((HB.down > 0 ? 1 : 0) - (HB.downK || 0)) * (1 - Math.exp(-dt * (HB.down > 0 ? 7 : 4)));
         if (HB.downK > 0.001) { rest.bend = rest.bend * (1 - HB.downK) + 0.2 * HB.face * HB.downK; rest.sq -= 0.3 * HB.downK; arms.walk = 0; }
-        driveBillboard(hero, dt, rest, HB.face);
+        driveBillboard(hero, dt, rest, HB.face, views && !views.staff ? 0.35 : 1);
         var bounce = HB.y <= 0.01 ? Math.abs(Math.sin(hd.anim.ph)) * (0.025 + 0.035 * Math.min(1, HB.sp / 2.2)) * hd.anim.walk : 0;
         hero.position.y = Math.max(0, hd.lift.x) * 0.12 + HB.y + bounce; hero.position.x = hd.slide.x * 0.12 * cY; hero.position.z = -hd.slide.x * 0.12 * sY;
         hd.shadow.position.y = 0.012 - hero.position.y;
