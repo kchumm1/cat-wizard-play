@@ -5,7 +5,12 @@
   var B = DATA.balance;
   function xpNeed(lv) { return Math.round(B.levelXpBase * Math.pow(lv, B.levelXpPow)); }
   // a harder difficulty counts as levelXpPerDiff more stages for experience (100: about 1.5x each; was 310 = 3.4x, 2026-11-15)
-  function effStage(state) { return (state.stage || 0) + B.levelXpPerDiff * (state.diff || 0); }
+  // 이어지게 (2026-12-05 밸런스·움직임 정비): 다음 난이도 1-1 은 앞 난이도 끝(309 + perDiff × (d-1))에서 시작해 그 난이도 끝은 309 + perDiff × d (perDiff 85라 예전 100일 때보다 약 6% 적음) —
+  // 예전엔 난이도를 올리면 사냥 경험치가 37%로 뚝 떨어졌음
+  function effStage(state) {
+    var s = state.stage || 0, d = state.diff || 0, P = B.levelXpPerDiff;
+    return d ? 309 + P * (d - 1) + s * P / 309 : s;
+  }
   function killXp(state) { var e = effStage(state); return (3 + e / 10) * Math.pow(B.levelXpStage, e); }
   function bossXp(state) { return killXp(state) * B.levelBossXp; }
   // returns { levels, gems } gained

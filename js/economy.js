@@ -51,9 +51,38 @@
   // that difficulty's own simulated play (tools/crit-walls.cjs), not copied from 일반
   // 보스 체력: 옛 벽 구조(rawBossHp)를 그대로 줄인 값, 단 그 자리 필드 몬스터의 bossOverField 배보다는 셈 (2026-12-02 —
   // 난이도 첫 미니 보스처럼 옛날에도 한 방감이던 보스가 1 밑으로 내려가 「0」으로 보이지 않게)
+  // 보스 체력 고르게 (2026-12-05 밸런스·움직임 정비, 형: 갑자기 쉬워지거나 막히는 곳 없게):
+  //  지역 보스 = 앞의 어느 지역 보스보다 regionChain 배 이상 (난이도 첫 지역이 앞 난이도 끝 보스의 1/100이던 것)
+  //  하위 보스 = 그 지역 지역 보스의 miniOfRegion[0] → [1] 몫 (지역 안 차례대로) — 예전엔 대부분 필드 몬스터 5배(바닥값)라 한 방감
+  var chainMemo = null;
+  // regionChain = [한 난이도 안에서, 난이도 첫 지역에서] — 안에서는 거의 그대로 두고(이미 맞춘 벽 리듬), 경계에서만 확실히 이어 붙임
+  function chainStep(j) { var c = B.regionChain || 1; return typeof c === 'number' ? c : c[j % 10 === 0 ? 1 : 0]; }
+  function regionBossHp(d, r) {
+    if (!chainMemo || chainMemo.R !== B.hpRescale) chainMemo = { R: B.hpRescale, v: [] };
+    var v = chainMemo.v, k = d * 10 + r;
+    function own(j) { var dj = Math.floor(j / 10), i = (j % 10) * 31 + 30, s = { diff: dj }; return Math.max(rawBossHp(s, i), fieldHp(s, i) * B.bossOverField); }
+    for (var j = v.length; j <= k; j++) {
+      var hp = own(j);
+      // 난이도 첫 지역: 앞 난이도 끝 보스 × 경계 배율에서 시작해, 제 값이 그보다 커지는 지역까지 매끄럽게 오르는 경사 (평평한 고원 없이)
+      if (j >= 10 && j % 10 < 9) {
+        var base = v[j - (j % 10) - 1] * chainStep(j - (j % 10)), r = j % 10, top = r;
+        while (top < 9 && own(j - r + top) <= base) top++;
+        if (top > 0) hp = Math.max(hp, base * Math.pow(own(j - r + top) / base, r / top));
+        else hp = Math.max(hp, base);
+      }
+      v[j] = Math.max(hp, j ? v[j - 1] * chainStep(j) : 0);
+    }
+    return v[k];
+  }
   function stageBossHp(state, i) {
     i = i === undefined ? state.stage || 0 : i;
-    return cap(Math.max(rawBossHp(state, i), fieldHp(state, i) * B.bossOverField));
+    var d = state.diff || 0, r = Math.min(9, Math.floor(i / 31));
+    if (isRegionBoss(i)) return cap(regionBossHp(d, r));
+    // 몫이 있으면 옛 벽 구조(rawBossHp)는 안 봄 — 첫 지역에서 270 → 150 으로 오히려 줄던 옛 값 때문에 지역 안에서 거꾸로 쉬워졌음
+    var M = B.miniOfRegion, hp = fieldHp(state, i) * B.bossOverField;
+    if (M) { var j = Math.min(29, i - r * 31); hp = Math.max(hp, regionBossHp(d, r) * (M[0] + (M[1] - M[0]) * j / 29)); }
+    else hp = Math.max(hp, rawBossHp(state, i));
+    return cap(hp);
   }
   function rawBossHp(state, i) {
     var d = state.diff || 0, hp = d ? bossHp(i, B.diffWallMul, (B.diffWallBoost && B.diffWallBoost[d - 1]) || null) : bossHp(i);
@@ -68,7 +97,7 @@
   // 한 번 센 값은 기억 (2026-12-02): 앞 지역 보스를 매번 다 다시 세면 필드 몬스터 하나에 보스 체력 계산이 최대 200번 —
   // 표(balance.hpRescale)를 바꾸는 도구는 바꾼 뒤 hpMemoReset() 을 부름
   var envMemo = null;
-  function hpMemoReset() { envMemo = null; }
+  function hpMemoReset() { envMemo = null; chainMemo = null; }
   function bossEnvelope(k) {   // k = 난이도 × 10 + 지역 (지역 보스 차례), log10
     if (!envMemo || envMemo.R !== B.hpRescale) envMemo = { R: B.hpRescale, v: [] };
     var v = envMemo.v;
@@ -459,7 +488,9 @@
     });
     return time > 0 ? cap(dmg / time) : 0;
   }
-  function killsPerSecond(state, st) { st = st || stats(state); return Math.max(0.02, Math.min(dps(state, st) / stageMonsterHp(state), 2.5)); }
+  // 2026-12-05 밸런스·움직임 정비: 화면에서 싸우는 체력(fieldHp)으로 — 옛 stageMonsterHp 는 뒤로 갈수록 1 밑(10^-8)이라 늘 상한이었음
+  // 2026-12-06 (형: 이거 먼저해): 오프라인 보상·패키지 「사냥 N분치」·물약 값이 약한 사람에게 예전보다 줄지 않게 — 예전 계산(stageMonsterHp) 밑으로는 안 내려감
+  function killsPerSecond(state, st) { st = st || stats(state); var p = dps(state, st); return Math.max(0.02, Math.min(Math.max(p / fieldHp(state), p / stageMonsterHp(state)), 2.5)); }
   // ---------- gold read in Korean units, at most 9999경 (2026-11-15 9999조, 2026-11-16 the user: 9999경까지) ----------
   // The game's gold grows ×1.2 a stage, so by 엘리멘탈 it is 10^120 and more. What the player sees and holds is that gold
   // divided by goldScale. Rewards and every price are divided by the same number, so what a reward buys is exactly as
@@ -501,7 +532,7 @@
     return cap(killsPerSecond(state, st) * stageGold(state, undefined, st.goldMul) * st.goldMul * B.killPay);
   }
   return {
-    stageMonsterHp: stageMonsterHp, stageBossHp: stageBossHp, rawBossHp: rawBossHp, fieldHp: fieldHp, hpMemoReset: hpMemoReset, curveMul: curveMul, stageGold: stageGold, huntGoldMul: huntGoldMul, goldCapBoost: goldCapBoost, diffOf: diffOf,
+    stageMonsterHp: stageMonsterHp, stageBossHp: stageBossHp, regionBossHp: regionBossHp, rawBossHp: rawBossHp, fieldHp: fieldHp, hpMemoReset: hpMemoReset, curveMul: curveMul, stageGold: stageGold, huntGoldMul: huntGoldMul, goldCapBoost: goldCapBoost, diffOf: diffOf,
     monsterHp: monsterHp, bossHp: bossHp, monsterGold: monsterGold, bossGems: bossGems,
     hpRescale: hpRescale, critTierOpen: critTierOpen, tierRates: tierRates, tierDmgs: tierDmgs,
     isWeak: isWeak, regionOf: regionOf, surgeTick: surgeTick, surgeFactor: surgeFactor, weakFactor: weakFactor, upgradeBonus: upgradeBonus, bonusBySource: bonusBySource, upgradeCostN: upgradeCostN, upgradeRoom: upgradeRoom, bulkBuy: bulkBuy, tryUpgradeN: tryUpgradeN, upgradeOpen: upgradeOpen, upgradeNeed: upgradeNeed, rollCrit: rollCrit, critFactor: critFactor, upgradeCost: upgradeCost, tryUpgrade: tryUpgrade, stats: stats, overInfo: overInfo, overAdd: overAdd, overBonus: overBonus, chainRates: chainRates, speedSplit: speedSplit, surgeSpill: surgeSpill, hitDamage: hitDamage, hitParts: hitParts, atkLevelGain: atkLevelGain,

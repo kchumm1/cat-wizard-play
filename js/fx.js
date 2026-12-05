@@ -25,7 +25,8 @@
     // their blows). Now the picture turns after the same monster the damage goes to.
     var realSc = sc;
     function standIn(m) {
-      if (!m || m.alive) return m;
+      // 이긴 보스(2026-12-06)는 쓰러진 게 아니라 서서 우는 중 — 울음 효과를 다른 몬스터에게 넘기지 않음
+      if (!m || m.alive || m.won) return m;
       if (m.standIn && m.standIn.alive) return m.standIn;
       var f = m.fellAt || m, s = near(liveMobs(), f.x, f.z);
       if (s) m.standIn = s;

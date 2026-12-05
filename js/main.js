@@ -259,6 +259,7 @@
     // bosses are drawn clearly bigger than the crowd: a stage boss about twice a monster, the region boss more
     var mob = sc.spawnMob({ art: a, id: sb.art, height: fitHeight(a, info.isRegionBoss ? 2.45 : 2.0), hp: CW.stageBossHp(state), boss: true, regionBoss: info.isRegionBoss, name: name });
     boss = { mob: mob, time: info.timeLimit, info: info, name: name, stage: stage, diff: diff, manual: manual };
+    if (sc.heroRevive) sc.heroRevive();
     if (bfight) bfight.start({ key: sb.art, kind: info.isRegionBoss ? 'region' : 'mini', p: diff * 310 + stage, timeLimit: info.timeLimit, mob: mob, hpMax: st.hpMax,
       onDown: function () { if (boss && boss.mob === mob && mob.alive) bossFail('down'); } });
     fx.bossEnter(mob, info.isRegionBoss);
@@ -491,9 +492,12 @@
     CW.onBossResult(state, false);
     // Drop pending impacts from the expired fight before the farming wave comes back.
     fx.clear();
-    sc.killMob(mob, 0x777788, false);
+    // 보스가 이긴 것 (2026-12-05 밸런스·움직임 정비): 예전엔 진 쪽인데도 보스가 회색으로 쓰러졌음 → 보스는 한 번 울고 물러나고,
+    // 체력이 다 떨어졌으면 냥법사는 주저앉았다가 일어남 (그동안 사냥 쉼)
+    if (sc.bossVictory) sc.bossVictory(mob); else sc.killMob(mob, 0x777788, false);
+    if (why === 'down' && sc.heroDown) sc.heroDown();
     snd.play('lose');
-    restT = 0.8; save();
+    restT = why === 'down' ? 1.8 : 0.8; save();
     if (!(fight.manual && ui.showBossResult())) ui.banner(why === 'down' ? '체력이 다 떨어졌어요' : '도전 시간이 끝났어요');
     if (why === 'down') ui.toast('훈련에서 체력을 키우면 보스 스킬을 더 버텨요');
   }
@@ -893,7 +897,7 @@
     if (!bfight || !dun) return;
     var d = dun, keep = bfight.on() ? bfight.hp() : 0;   // 마력의 탑: 수호자가 바뀌어도 체력은 이어서
     bfight.start({ key: key, kind: kind, p: (state.diff || 0) * 310 + Math.max(0, state.best), timeLimit: d.def && d.def.time || 30, mob: d.golem, hpMax: st.hpMax, always: true,
-      onDown: function () { if (dun === d && d.t > 0) { d.t = 0; ui.banner('체력이 다 떨어졌어요'); } } });
+      onDown: function () { if (dun === d && d.t > 0) { d.t = 0; if (sc.heroDown) sc.heroDown(); ui.banner('체력이 다 떨어졌어요'); } } });
     if (keep > 0 && keep < st.hpMax) bfight.heal((keep - st.hpMax) / st.hpMax);
   }
   function dunTick(dt) {

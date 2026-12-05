@@ -114,8 +114,9 @@
         var m = list[i]; if (m.state === 'in' && Math.abs(m.x) > ctx.halfX(m.z) + 0.2) continue;   // still off screen
         if (!inReach(m.x, m.z, x, z, r)) continue;
         list.splice(i, 1); n++; sx += m.x; sz += m.z; hits.push({ x: m.x, y: (m.y || 0) + m.h * 0.85, z: m.z });
-        var dx = m.x - x, dz = m.z - z, dl = Math.sqrt(dx * dx + dz * dz) || 1, push = rr(2.2, 3.6);
-        dying.push({ mesh: m.mesh, h: m.h, w: m.w, x: m.x, y: m.y, z: m.z, face: m.face, vx: dx / dl * push + rr(-0.4, 0.4), vz: dz / dl * push * 0.5, vy: rr(3.2, 5.2), spin: (dx > 0 ? -1 : 1) * rr(7, 13), t: 0, life: rr(0.45, 0.6) });
+        // 몬스터처럼 쓰러짐 (2026-12-05): 예전엔 빙글 돌며 높이 날아감 → 움찔하며 한 걸음 밀리고, 주저앉아 작아지며 사라짐
+        var dx = m.x - x, dz = m.z - z, dl = Math.sqrt(dx * dx + dz * dz) || 1, push = rr(0.9, 1.4), ssx = ctx.scrX ? ctx.scrX(dx, dz) : dx;   // (sx 는 위에서 x 합으로 씀 — 검토 I1)
+        dying.push({ mesh: m.mesh, h: m.h, w: m.w, x: m.x, y: m.y, z: m.z, face: m.face, fly: m.fly, vx: dx / dl * push, vz: dz / dl * push * 0.7, vy: m.fly ? 0 : rr(0.8, 1.3), lean: (ssx > 0 ? -1 : 1) * rr(0.35, 0.5), t: 0, life: rr(0.6, 0.75) });
       }
       return { n: n, x: n ? sx / n : x, z: n ? sz / n : z, hits: hits };
     }
@@ -137,12 +138,21 @@
         var m = list[i];
         m.retarget -= dt; if (m.state === 'mill' && m.retarget <= 0) spot(m);
         var dx = m.tx - m.x, dz = m.tz - m.z, d = Math.sqrt(dx * dx + dz * dz), moving = d > 0.06;
+        // 출발은 천천히·도착 전엔 속도를 줄임 (2026-12-05 밸런스·움직임 정비): 예전엔 첫 걸음부터 끝까지 같은 속도로 미끄러짐
+        var top = m.sp * (m.state === 'mill' ? 0.55 : 1), wantV = moving ? Math.min(top, d * 2.5 + 0.15) : 0;
+        m.v = m.v || 0; m.v += (wantV - m.v) * (1 - Math.exp(-dt * (wantV > m.v ? 4 : 9)));
+        // 서로 비켜 섬: 0.6 안의 졸개에게서 조금씩 밀려남 (도망가는 중엔 안 함)
+        if (m.state !== 'flee') {
+          var px = 0, pz = 0;
+          for (var o = 0; o < list.length; o++) { if (o === i) continue; var n2 = list[o], ax = m.x - n2.x, az = m.z - n2.z, a2 = ax * ax + az * az; if (a2 < 0.36 && a2 > 1e-8) { var al = Math.sqrt(a2), kk = (0.6 - al) / 0.6; px += ax / al * kk; pz += az / al * kk; } }
+          if (px || pz) { m.x += px * dt * 1.8; m.z += pz * dt * 1.8; }
+        }
         if (moving) {
-          var step = Math.min(d, m.sp * (m.state === 'mill' ? 0.55 : 1) * dt); m.x += dx / d * step; m.z += dz / d * step; m.ph += step / Math.max(.16, m.h * .47) * Math.PI;
+          var step = Math.min(d, m.v * dt); m.x += dx / d * step; m.z += dz / d * step; m.ph += step / Math.max(.16, m.h * .47) * Math.PI;
           var sdx = ctx.scrX ? ctx.scrX(dx, dz) : dx; if (Math.abs(sdx) > 0.05) { var f = sdx > 0 ? 1 : -1; m.faceHold -= dt; if (f !== m.face && m.faceHold <= 0) { m.face = f; m.faceHold = 0.3; } }
         } else if (m.state === 'in') m.state = 'mill';
         if (m.state === 'flee' && !moving) { free(m.mesh); list.splice(i, 1); continue; }
-        m.stride += ((moving ? 1 : 0) - m.stride) * Math.min(1, dt * 10);
+        m.stride += ((moving ? Math.min(1, m.v / Math.max(0.1, top * 0.6)) : 0) - m.stride) * (1 - Math.exp(-dt * 10));
         var foot = Math.sin(m.ph), lift = foot * foot;
         var hop = lift * .037 * m.h * m.stride;
         var sq = (lift - 0.5) * 0.08 * m.stride + Math.sin(m.ph * 0.4) * 0.012;
@@ -155,14 +165,17 @@
       }
       for (var j = dying.length - 1; j >= 0; j--) {
         var q = dying[j]; q.t += dt; var k = q.t / q.life;
-        q.vy -= 16 * dt; q.x += q.vx * dt; q.z += q.vz * dt; q.y = Math.max(0, q.y + q.vy * dt);
-        var sc = Math.max(0.01, 1 - k * k);
-        q.mesh.position.set(q.x, q.y, q.z); q.mesh.rotation.y = yaw; q.mesh.rotation.z += q.spin * dt; q.mesh.scale.set(q.w * q.face * sc, q.h * sc, 1);
+        var fr = Math.exp(-dt * 7); q.vx *= fr; q.vz *= fr; q.x += q.vx * dt; q.z += q.vz * dt;
+        q.vy -= 16 * dt; q.y = Math.max(0, q.y + q.vy * dt); if (q.y === 0 && q.vy < 0) q.vy = 0;
+        var sp2 = Math.max(0, Math.min(1, (q.t - 0.1) / 0.25)), sl = 1 - Math.pow(1 - sp2, 3), fq = Math.max(0, Math.min(1, (k - 0.5) / 0.5)), fade = fq * fq * (3 - 2 * fq);
+        var shud = q.t < 0.1 ? Math.sin(q.t * 60) * 0.06 : 0, sc = Math.max(0.01, 1 - fade);
+        q.mesh.position.set(q.x, q.y, q.z); q.mesh.rotation.y = yaw; q.mesh.rotation.z = q.lean * sl + shud;
+        q.mesh.scale.set(q.w * q.face * (1 + 0.06 * sl) * sc, q.h * (1 - 0.15 * sl) * sc, 1);
         if (k >= 1) { free(q.mesh); dying.splice(j, 1); }
       }
       shadows.count = si; shadows.instanceMatrix.needsUpdate = true;
     }
-    return { setWant: setWant, update: update, hitArea: hitArea, scatter: scatter, clear: clear, count: function () { return list.length; }, list: function () { return list; } };
+    return { setWant: setWant, update: update, hitArea: hitArea, scatter: scatter, clear: clear, count: function () { return list.length; }, list: function () { return list; }, dying: function () { return dying; } };
   }
   CW.minionCap = minionCap; CW.createMinions = createMinions; CW.minionInReach = inReach; CW.MINION_KINDS = KINDS; CW.minionKinds = kindsOf; CW.pickMinionKind = pickKind;
   if (typeof module !== 'undefined' && module.exports) module.exports = { minionCap: minionCap, createMinions: createMinions, inReach: inReach, KINDS: KINDS, KINDS_SKY: KINDS_SKY, kindsOf: kindsOf, pickKind: pickKind };

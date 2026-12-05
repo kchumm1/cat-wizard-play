@@ -92,11 +92,12 @@
       var set = CW.bossSkillsOf(o.key); if (!set || !(o.hpMax > 0)) return false;
       var B = CW.DATA.balance.bossSkill;
       if (bfx) bfx.warm(set);
-      cur = { o: o, set: set, hp: o.hpMax, max: o.hpMax, t: -B.firstAt, n: 0, zones: [], dmg: CW.bossCastDamage(o.p, o.kind, o.timeLimit), down: false };
+      cur = { o: o, set: set, hp: o.hpMax, max: o.hpMax, t: -B.firstAt, n: 0, zones: [], dmg: CW.bossCastDamage(o.p, o.kind, o.timeLimit, o.hpMax), down: false };
       drawBar(cur.hp, cur.max);
       return true;
     }
     function stop() {
+      var H = sc.heroState ? sc.heroState() : null; if (H) H.threat = null;   // 끝난 싸움의 예고를 계속 피하지 않게 (검토)
       if (cur) cur.zones.forEach(function (z) { if (z.g) dropShape(z.g); });
       if (cur && bfx) bfx.cancel();
       cur = null; if (bar) bar.hidden = true;
@@ -107,13 +108,17 @@
       var Z = CW.bossZones(sk.pat, { x: H.x, z: H.z }, { x: m.x, z: m.z });
       var wm = CW.DATA.balance.bossSkill.warnMul || 1;
       Z.forEach(function (z) { cur.zones.push({ at: z.at * wm, warn: z.warn * wm, shape: z.shape, hit: z.hit, t: 0, sk: sk, g: null, pool: sk.pat === 'pool' }); });
+      // 냥법사가 예고를 보고 피할 수 있게 (2026-12-05 장판 피하기, js/scene.js heroAvoid)
+      // 보스가 첫 예고가 터질 때까지 준비 자세 (2026-12-05)
+      var first = 9; Z.forEach(function (z) { first = Math.min(first, (z.at + z.warn) * wm); }); if (sc.bossWindup) sc.bossWindup(m, first);
+      if (sc.heroAvoid) sc.heroAvoid(Z.map(function (z) { return { at: z.at * wm, boom: (z.at + z.warn) * wm, shape: z.shape, hit: z.hit }; }));
       // 스킬 이름: 보스 머리 위에, 보스 색으로
       if (bfx) bfx.windup(m, sk, Math.min(0.6, 0.35 + 0.25 * wm));   // 스킬 이름은 띄우지 않음 (형 2026-12-05)
       if (opts.onCast) opts.onCast(sk);
     }
     function heal(frac) { if (!cur || cur.down) return; cur.hp = Math.min(cur.max, cur.hp + cur.max * frac); drawBar(cur.hp, cur.max); }
     // 체력이 끝(최대 체력)을 바꾸면 (물약 · 펫 버프) 남은 비율 그대로
-    function setMax(m) { if (!cur || !(m > 0) || m === cur.max) return; cur.hp = cur.hp / cur.max * m; cur.max = m; }
+    function setMax(m) { if (!cur || !(m > 0) || m === cur.max) return; cur.hp = cur.hp / cur.max * m; cur.max = m; cur.dmg = CW.bossCastDamage(cur.o.p, cur.o.kind, cur.o.timeLimit, m); }
     function tick(dt) {
       if (bfx) bfx.tick(dt);   // 효과는 싸움이 끝나도 마저 사라지게
       if (!cur) return;
@@ -146,6 +151,9 @@
       var c = sc.heroCenter();
       sc.damageText(c.clone().add(V(0, 0.4, 0)), '-' + (CW.fmt ? CW.fmt(d) : Math.round(d)), 0, '#ff4a5a');
       if (bfx) bfx.hurt(d >= cur.max * 0.3); else { sc.flash('rgba(255,40,60,0.28)', 0.16); sc.shake(0.22); }
+      // 몸이 맞은 쪽 반대로 젖혀짐 (2026-12-05 밸런스·움직임 정비)
+      var bm = cur.o.mob, H = sc.heroState ? sc.heroState() : null;
+      if (sc.heroHurt && H) sc.heroHurt(bm ? H.x - bm.x : 1, bm ? H.z - bm.z : 0, d / Math.max(1, cur.max));
       drawBar(cur.hp, cur.max, true);
       if (cur.hp <= 0) { cur.hp = 0; cur.down = true; cur.zones.forEach(function (z) { if (z.g) dropShape(z.g); }); cur.zones = []; var od = cur.o.onDown; if (od) od(); }
     }

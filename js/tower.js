@@ -20,7 +20,7 @@
   // firstSpawn · spawnGap · eliteGap · pause: how a floor runs on the phone (js/main.js) — the first monster comes after
   // firstSpawn, the next ones every spawnGap (a 정예 every eliteGap), and the next floor starts pause after the last one
   // falls; the ranking server reads them for the quickest real fight of a floor (minSec)
-  var C = { step: 3, span: 310, hard: 1.01270, runKills: 300, blessEvery: 10, bless: 0.01, blessMax: 0.1, blessK: 30, quickMax: 300,
+  var C = { step: 3, span: 310, ratio: [[1, 0.3], [430, 0.42], [470, 0.62], [1034, 1]], beyond: 1.02, runKills: 300, blessEvery: 10, bless: 0.01, blessMax: 0.1, blessK: 30, quickMax: 300,
     firstSpawn: 0.2, spawnGap: 0.22, eliteGap: 0.45, pause: 1.1,
     share: { normal: { gold: 0.3 }, curse: { gold: 0.4 }, elite: { gold: 0.5 }, boss: { gold: 0.5, mana: 0.3 }, big: { gold: 1, mana: 0.6, runeStone: 1 } } };
   // count: monsters on the floor; hp: each one's health in normal tower monsters; sec: the time; quick: how many ordinary
@@ -71,11 +71,23 @@
   function kind(floor) { return KINDS[PATTERN[floor % 10]]; }
   function isBoss(floor) { return !!kind(floor).boss; }
   // one normal tower monster of this floor, and one monster of the floor as it really is (정예·보스 are tougher)
-  function mobHp(floor) {
-    var at = place(floor), E = dep('economy');
-    // 2026-12-02 성장 예산표: 보이고 싸우는 체력(economy.fieldHp — 앞으로 갈수록 줄지 않음) 위에 층마다 hard
-    return E.fieldHp(at, at.stage) / (dep('stage-rewards').DUN_CROWD || 3) * Math.pow(C.hard, Math.max(1, floor));
+  // 층 체력 (2026-12-05 밸런스·움직임 정비, 형: 갑자기 쉬워지거나 막히는 곳 없게): 예전엔 그 자리 필드 몬스터 × hard^층 이라
+  // 104층은 같은 자리 지역 보스의 1/125, 1034층은 1000배, 콘텐츠 끝(1034층) 뒤로는 옛 체력 구조가 튀어나와 층마다 ×1.31 폭발.
+  // 이제 큰 보스(10층마다) = 그 자리 지역 보스 수준 × ratio(층) — 앞 지역 보스 → 이 지역 보스로 매끄럽게, ratio 는 처음 0.3 에서
+  // 형이 막히던 층(447)의 값을 지나 디바인 끝 1.0 까지 천천히, 콘텐츠 끝 뒤로는 3스테이지(한 층)마다 beyond 배
+  function bossLevel(at) {
+    var E = dep('economy'), last = DATA.difficulties.length - 1, d = at.diff, s = at.stage;
+    if (s > C.span - 1) return E.regionBossHp(last, 9) * Math.pow(C.beyond, (s - (C.span - 1)) / C.step);
+    var r = Math.min(9, Math.floor(s / 31)), k = d * 10 + r, f = Math.min(1, (s - r * 31) / 31);
+    var b = E.regionBossHp(d, r), a = k > 0 ? E.regionBossHp(Math.floor((k - 1) / 10), (k - 1) % 10) : b * 0.5;
+    return Math.pow(10, Math.log10(a) + f * (Math.log10(b) - Math.log10(a)));
   }
+  function ratioAt(floor) {
+    var R = C.ratio; if (floor <= R[0][0]) return R[0][1];
+    for (var k = 1; k < R.length; k++) if (floor <= R[k][0]) { var a = R[k - 1], b = R[k], t = (floor - a[0]) / (b[0] - a[0]); return Math.exp(Math.log(a[1]) + t * (Math.log(b[1]) - Math.log(a[1]))); }
+    return R[R.length - 1][1];
+  }
+  function mobHp(floor) { floor = Math.max(1, floor); return bossLevel(place(floor)) * ratioAt(floor) / KINDS.big.hp; }
   function unitHp(floor) { return mobHp(floor) * kind(floor).hp; }
   // 던전 한 판: what this player gets from one run of each dungeon right now (gold·룬석 for runKills monsters, 마력석 from
   // their 마력의 탑 record, or its first level when there is none). Worked out once and handed to reward() for many floors.

@@ -133,6 +133,8 @@
     var head = spring(50, 9.5), headTo = 0, headT = rnd(1, 3), look = null, bend = spring(55, 7), sq = spring(240, 14), shake = spring(160, 6);
     var blinkT = rnd(1, 3), blinkK = -1, dbl = false, happy = 0, happyT = 0, roar = 0, roarT = 0, wave = 0, waveT = rnd(7, 13);
     var doze = 0, dozeTo = 0, flutT = 0, jump = null, lastVy = 0, swim = 0, airK = 0;
+    // 걸음 박자 (2026-12-05 밸런스·움직임 정비): walk(=속도 ÷ 보통 속도)에 비례 — 움직인 거리만큼 발이 감. 뛸 땐(1 넘으면) 걸음이 길어져 박자는 덜 빨라짐
+    function cad(w) { return w <= 1 ? w : w / (1 + 0.55 * (w - 1)); }
     function jumpNow(h, dur) { if (jump && jump.k < 0.75) return; jump = { k: -0.1, h: h, dur: dur || 0.5 }; }
     function update(dt, inp) {
       dt = Math.min(dt, 0.05); inp = inp || {}; t += dt;
@@ -143,21 +145,21 @@
       if (kind === 'walk' && !heavy && !hopper) {
         // a walk: one stride is two steps; the feet take turns (kind 'foot' below), the body bobs at each step and rolls
         var hz = (slow ? 1.0 : fast ? 2.0 : 1.45) * (0.65 + 0.35 * Math.min(walk, 2.2));
-        if (walk > 0.03) ph += dt * Math.PI * 2 * hz;
+        if (walk > 0.03) ph += dt * Math.PI * 2 * (slow ? 1.0 : fast ? 2.0 : 1.45) * cad(walk);
         var bob = Math.abs(Math.sin(ph)); lift += bob * 0.038 * w; vy = Math.cos(ph) * (Math.sin(ph) >= 0 ? 1 : -1) * 0.026 * w * hz * 6;
         var cont = Math.pow(1 - bob, 4) * w; sy -= 0.03 * cont; sx += 0.02 * cont;
         sway = Math.sin(ph) * 0.022 * w;
         var sS = Math.sin(ph) >= 0 ? 1 : -1; if (walk > 0.1 && sS !== lastS) kick(0.35 * w); lastS = sS;
       } else if (kind === 'walk' && hopper) {
         // a hopper: little hops, the feet tucked up in the air
-        if (walk > 0.03) ph += dt * Math.PI * 2.1 * (0.7 + 0.3 * Math.min(walk, 2.2));
+        if (walk > 0.03) ph += dt * Math.PI * 2.1 * cad(walk);
         var hp = Math.abs(Math.sin(ph)); lift += hp * 0.055 * w; vy = Math.cos(ph) * 0.055 * w * 6;
         var c2 = Math.pow(1 - hp, 6) * w; sy += 0.025 * hp * w - 0.045 * c2; sx += 0.035 * c2 - 0.012 * hp * w;
         airK = hp * w;
         var sH = hp > 0.2 ? 1 : -1; if (walk > 0.1 && sH !== lastS && sH < 0) kick(0.5 * w); lastS = sH;
       } else if (kind === 'walk') {
         // a legend's heavy walk: slow strides, legs in turn, the body sways
-        if (walk > 0.03) ph += dt * 1.1 * Math.PI * 2 * (0.7 + 0.3 * Math.min(walk, 2));
+        if (walk > 0.03) ph += dt * 1.1 * Math.PI * 2 * cad(walk);
         lift += (1 - Math.abs(Math.cos(ph))) * 0.011 * w; var c3 = Math.pow(Math.abs(Math.cos(ph)), 8) * w;
         sy -= 0.016 * c3; sx += 0.012 * c3; sway = Math.sin(ph) * 0.008 * w;
       } else if (kind === 'fly') {
@@ -266,6 +268,7 @@
       shake: function () { shake.v += (Math.random() < 0.5 ? -1 : 1) * 0.55; kick(0.8); },
       blink: function () { if (blinkK < 0) { blinkK = 0; blinkT = rnd(2, 5); } },
       busy: function () { return !!jump; },
+      phase: function () { return ph; },
       dozing: function () { return dozeTo > 0; }
     };
   }

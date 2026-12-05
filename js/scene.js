@@ -447,7 +447,7 @@
       if (!sharedPose) {
         an.t += dt; an.walk += ((P.walk || 0) - an.walk) * Math.min(1, dt * 10);
         if (P.distance !== undefined) {
-          if (an.walk > .02 && !P.air) an.ph += P.distance * Math.PI * 2 / Math.max(.22, d.h * (P.heavy ? .60 : .48));
+          if (an.walk > .02 && !P.air) an.ph += P.distance * Math.PI * 2 / (P.strideLen || Math.max(.22, d.h * (P.heavy ? .60 : .48)));
         } else if (an.walk > 0.02) an.ph += dt * (P.speed !== undefined ? Math.max(4, P.speed / (P.stride || 0.32) * Math.PI) : (5 + 9 * an.walk) * (P.stepRate || 1));
         var cheer = P.cheer || 0;
         an.aR.target = (P.armR || 0) + cheer * (0.35 + Math.sin(an.t * 15) * 0.4);
@@ -880,9 +880,10 @@
       else if (lx * lx + lz * lz > 0.02) {
         var a = Math.atan2(-lz, Math.abs(lx)) * 57.3;   // + is up the screen (away from the camera)
         want = a < -55 ? 0 : a < -20 ? 1 : a < 40 ? 2 : 3;
-        if (Math.abs(lx) > 0.15) V.face = lx < 0 ? -1 : 1;
+        // 옆모습도 바로 뒤집지 않음 (2026-12-05): 0.12초 넘게 그쪽이고 지난번 뒤 0.45초가 지났을 때만, 살짝 움츠리며
+        if (Math.abs(lx) > 0.15) { var nf = lx < 0 ? -1 : 1; if (nf !== V.face) { V.flipT = (V.flipT || 0) + dt; if (V.flipT > 0.12 && !(V.faceHold > 0)) { V.face = nf; V.faceHold = 0.45; V.flipT = 0; hd.sq.v -= 0.6; } } else V.flipT = 0; }
       } else { want = f ? V.cur : 1; V.face = HB.faceT; }   // standing and looking around: three-quarter, the way it turned
-      V.hold -= dt;
+      V.hold -= dt; V.faceHold = (V.faceHold || 0) - dt;
       if (want !== V.cur) { V.wantT += dt; if (V.wantT > 0.1 && V.hold <= 0) { V.cur = want; V.hold = 0.22; V.wantT = 0; hd.sq.v -= 0.5; } }
       else V.wantT = 0;
       var g = V.list[V.cur], d = g.userData, u = d.u, hu = hd.u;
@@ -1000,20 +1001,58 @@
       focus: null, focusT: 0, orbit: 1, orbitT: 3, px: 0, pz: 0, pt: 0, dash: 0, dvx: 0, dvz: 0, dashCd: 0, ghostT: 0, kx: 0, kz: 0, cheer: 0,
       // hunting like a person (the user, 2026-11-15): with nobody around the wizard looks around (look, lookT); a monster it
       // newly spots makes it stop, turn to it and start ("!" mark, spot); a moving boss is followed, not circled
-      look: 0, lookT: 0, lookS: 0, spot: 0, spotM: null, lost: 9, seen: null, lean: 0 };
+      look: 0, lookT: 0, lookS: 0, spot: 0, spotM: null, lost: 9, seen: null, lean: 0,
+      // 서서 쏘기 → 짧게 옮기기 (2026-12-05 밸런스·움직임 정비): plantT 동안 한 자리에 서 있고, 0 밑으로 moveDur 만큼 옮김
+      plantT: 1, moveDur: 0.6, hurtT: 0, down: 0 };
     var HERO_ZONE = { x0: -2.0, x1: 1.8, z0: -3.0, z1: 2.2 };
     // turning: one quick snap with a little squash, at most every 0.8 s, so the wizard does not keep flipping in a fight
     function heroTurn(dir) { if (dir === HB.faceT || HB.turnT > 0) return; HB.faceT = dir; HB.turnT = 0.8; if (hero) hero.userData.sq.v -= 0.8; }
     function heroFaceTo(x, z) { HB.aim = 0.75; var s = scrX(x - HB.x, z === undefined ? 0 : z - HB.z); if (Math.abs(s) > 0.3) heroTurn(s < 0 ? -1 : 1); }
     function heroCheer(sec) { HB.cheer = Math.max(HB.cheer, sec || 1.2); }
+    // 보스 예고를 봄 (js/boss-fight.js cast): list [{ at, boom, shape, hit }] 지금부터 초. 늘 알아채지는 않음(dodge.notice) — 마법에 빠져 있으면 맞음
+    function heroAvoid(list) {
+      var D = CW.DATA && CW.DATA.balance.bossSkill.dodge || {}, R = D.react || [0.35, 0.6];
+      if (!list || !list.length || Math.random() >= (D.notice === undefined ? 1 : D.notice)) return;
+      var end = 0; list.forEach(function (q) { end = Math.max(end, q.boom); });
+      HB.threat = { t: 0, wait: rr(R[0], R[1]), zones: list, esc: null, safe: false, end: end + 0.05 };
+    }
+    // 보스 스킬에 맞음 (2026-12-05 밸런스·움직임 정비): 맞은 쪽 반대로 몸이 젖혀지고 반 걸음 밀림, 하얗게 번쩍, 아주 짧은 히트 스톱 —
+    // power = 이번 피해 ÷ 최대 체력 (0~1), 클수록 더 크게
+    function heroHurt(dx, dz, power) {
+      if (!hero) return;
+      var p = Math.max(0.15, Math.min(1, power || 0)), l = Math.sqrt(dx * dx + dz * dz) || 1, sx = scrX(dx / l, dz / l);
+      HB.hurtT = 0.38; HB.hurtDir = sx >= 0 ? 1 : -1; HB.hurtP = p;
+      HB.kx += dx / l * (0.8 + 1.4 * p); HB.kz += dz / l * (0.8 + 1.4 * p);
+      hero.userData.bend.v += HB.hurtDir * (2 + 3 * p); hero.userData.sq.v -= 1 + 1.6 * p;
+      heroGlowPulse(0xffffff, 0.7 + 0.3 * p); hitStop(0.03 + 0.05 * p);
+    }
+    // 체력이 다 떨어짐: 무릎 꿇듯 주저앉아 잠깐 있다가(1.7초) 털고 일어남. 다음 보스가 나오면 바로 일어남(heroRevive)
+    // 보스가 스킬을 준비함 (js/boss-fight.js cast): sec 초 뒤 첫 예고가 터짐
+    // 걸어 들어오는 중(아직 도착 전)이면 자세를 잡지 않음 — 도착 처리가 끊기면 겨누지도 못함 (검토 C1)
+    function bossWindup(mob, sec) { if (mob && mob.alive && mob.arrived && sec > 0.2 && ['enter', 'roar', 'unseal', 'burrow', 'surface'].indexOf(mob.state) < 0) { mob.castT = mob.castAll = sec; if (mob.state === 'charge' || mob.state === 'swipe') mob.state = 'idle'; } }
+    function heroDown() { if (!hero) return; HB.down = 1.7; HB.threat = null; HB.hurtT = 0; HB.dash = 0; HB.vx = HB.vz = 0; hero.userData.sq.v -= 3; }
+    function heroRevive() { if (HB.down > 0) { HB.down = 0; if (hero) hero.userData.sq.v += 2.2; } }
+    // 보스가 이김 (지거나 시간이 끝남): 쓰러지지 않고 한 번 크게 울고 천천히 흐려지며 물러남
+    function bossVictory(mob) {
+      if (!mob || !mob.alive) return;
+      var at = mobs.indexOf(mob); mob.alive = false; if (at >= 0) mobs.splice(at, 1); if (HB.focus === mob) HB.focus = null;
+      mob.won = true; mob.deadT = 0; mob.deadLife = 2.4; mob.fadeAt = 1.5; mob.roared = false;
+      var dx = mob.x - HB.x, dz = mob.z - HB.z, dl = Math.sqrt(dx * dx + dz * dz) || 1; mob.fvx = dx / dl * 0.5; mob.fvz = dz / dl * 0.5; mob.fvy = 0;
+      mob.y = Math.max(0, mob.group.position.y); mob.group.userData.face = scrX(-dx, -dz) > 0 ? 1 : -1;
+      dying.push(mob);
+    }
     function heroDodge(from) {
-      if (!hero || HB.dash > 0 || HB.dashCd > 0 || HB.cheer > 0) return;
+      if (!hero || HB.dash > 0 || HB.dashCd > 0 || HB.cheer > 0 || HB.down > 0) return;
       var ax = from ? HB.x - from.x : rr(-1, 1), az = from ? HB.z - from.z : rr(-1, 1), al = Math.sqrt(ax * ax + az * az) || 1, Z = heroZone();
       ax /= al; az /= al;
+      // 휘두를 때마다 홱 피하던 것 (2026-12-05): 작은 몬스터는 대개 몸만 뒤로 젖히며 반 걸음 물러남, 대시는 가끔·보스만 자주
+      if (!(from && from.boss) && Math.random() < 0.65) {
+        HB.dashCd = rr(0.7, 1.3); hero.userData.bend.v += scrX(ax, az) * 2.2; hero.userData.sq.v -= 0.7; HB.kx += ax * 1.5; HB.kz += az * 1.5; return;
+      }
       // slip out sideways, toward whichever side has more room
       var side = Math.random() < 0.5 ? 1 : -1, dx = ax * 0.5 - az * side * 0.87, dz = az * 0.5 + ax * side * 0.87, tx = HB.x + dx * 1.3, tz = HB.z + dz * 1.3;
       if (tx < Z.x0 || tx > Z.x1 || tz < Z.z0 || tz > Z.z1) { dx = ax * 0.5 + az * side * 0.87; dz = az * 0.5 - ax * side * 0.87; }
-      HB.dash = 0.2; HB.dvx = dx * 6.4; HB.dvz = dz * 6.4; HB.dashCd = rr(1.2, 2.0); HB.ghostT = 0; HB.vy = Math.max(HB.vy, 2.4);
+      HB.dash = 0.2; HB.dvx = dx * 6.4; HB.dvz = dz * 6.4; HB.dashCd = rr(2.2, 3.5); HB.ghostT = 0; HB.vy = Math.max(HB.vy, 2.4);
       hero.userData.sq.v -= 2.4; hero.userData.bend.v += scrX(dx, dz) * 3;
       if (hooks.land) hooks.land(new T.Vector3(HB.x, 0.03, HB.z), false);
     }
@@ -1405,7 +1444,9 @@
     // ---------- hero brain ----------
     function heroBrain(dt) {
       var hd = hero.userData, Z = heroZone(), i, m;
-      HB.lock = Math.max(0, HB.lock - dt); HB.turnT -= dt; HB.aim = Math.max(0, HB.aim - dt); HB.dashCd -= dt; HB.orbitT -= dt; HB.focusT -= dt; HB.cheer = Math.max(0, HB.cheer - dt);
+      HB.lock = Math.max(0, HB.lock - dt); HB.turnT -= dt; HB.aim = Math.max(0, HB.aim - dt); HB.dashCd -= dt; HB.orbitT -= dt; HB.focusT -= dt; HB.cheer = Math.max(0, HB.cheer - dt); HB.plantT -= dt; HB.fidgetT = (HB.fidgetT === undefined ? rr(5, 12) : HB.fidgetT) - dt;
+      // 살아 있는 서 있기 (2026-12-05): 서서 쏘는 틈에 5~12초마다 지팡이를 고쳐 잡듯 몸을 한 번 추스름
+      if (HB.fidgetT <= 0) { HB.fidgetT = rr(5, 12); if (hero && HB.plantT > 0.3 && HB.lock <= 0 && !(HB.down > 0) && HB.sp < 0.3) { hero.userData.sq.v += 0.9; hero.userData.bend.v -= 0.6 * HB.face; } }
       // who to hunt: the nearest monster, kept for a moment so the wizard does not dither between two
       var f = HB.focus;
       if (!f || !f.alive || HB.focusT <= 0) {
@@ -1429,7 +1470,11 @@
       HB.lost = f ? 0 : HB.lost + dt; if (!f) HB.seen = null;
       HB.spot = Math.max(0, HB.spot - dt);
       var wx = 0, wz = 0, top = 1.4;
-      if (HB.cheer > 0) {
+      HB.hurtT = Math.max(0, HB.hurtT - dt);
+      if (HB.down > 0) {
+        // 주저앉아 있는 동안은 그 자리에 (다 지나면 털고 일어남)
+        HB.down -= dt; if (HB.down <= 0) { HB.down = 0; hero.userData.sq.v += 2.2; }
+      } else if (HB.cheer > 0) {
         // a win: stop and bounce for joy
         if (HB.y <= 0.01 && HB.vy === 0) HB.vy = 3.6;
       } else if (HB.spot > 0 && HB.spotM) {
@@ -1449,8 +1494,10 @@
         if (chase) r1 = 2.4;
         if (d > r1) { var a = Math.min(chase ? 3.3 : 2.9, (d - r1) * 2.4 + 0.9); wx += nx * a; wz += nz * a; top = chase ? 3.3 : 2.9; }
         else if (d < r0) { var b = Math.min(2.4, (r0 - d) * 3 + 0.8); wx -= nx * b; wz -= nz * b; top = 2.4; }
-        // in range: keep circling, so the wizard is never planted on one spot (gently while chasing)
-        var ob = chase ? 0.25 : d > r1 + 0.8 ? 0.35 : 1;
+        // 서서 쏘기 → 짧게 옮기기 (2026-12-05 밸런스·움직임 정비, 형: 모바일 게임처럼 자연스럽게): 예전엔 늘 옆걸음으로 돌아 미끄러져 보였음 —
+        // 사정거리 안이면 한 자리에 0.9~2.2초 서서 쏘고, 0.45~0.85초 옆으로 자리를 옮김(가끔 반대쪽으로)
+        if (HB.plantT <= -HB.moveDur) { HB.plantT = rr(0.9, 2.2); HB.moveDur = rr(0.45, 0.85); if (Math.random() < 0.35) HB.orbit = -HB.orbit; }
+        var ob = chase ? 0.25 : d > r1 + 0.8 ? 0.35 : HB.plantT <= 0 ? 1 : 0;
         wx += -nz * HB.orbit * 0.95 * ob; wz += nx * HB.orbit * 0.95 * ob;
         // eyes stay on the target: it turns to face it, whichever way the feet go (unless a spell aims elsewhere)
         var fsx = scrX(dx, dz); if (HB.aim <= 0 && Math.abs(fsx) > 0.8) heroTurn(fsx < 0 ? -1 : 1);
@@ -1475,18 +1522,41 @@
       if ((ex || ez) && HB.orbitT < 1.5) { HB.orbit = -HB.orbit; HB.orbitT = rr(2.5, 5); }
       if (HB.orbitT <= 0) { HB.orbit = -HB.orbit; HB.orbitT = rr(2.5, 5.5); }
       wx += ex; wz += ez;
+      // 장판 피하기 (2026-12-05 밸런스·움직임 정비, js/boss-skills.js bossEscape): 알아챈 예고면 반응 시간 뒤(마법 쓰는 중이면 끝나고)
+      // 그 안에 서 있을 때 가장 가까운 밖으로 걸어 나감 — 터지기 전에 못 닿으면 그냥 맞음. 나간 뒤엔 터질 때까지 그 자리에서 쏨
+      var TH = HB.threat;
+      if (TH && hero) {
+        TH.t += dt;
+        var live = TH.zones.filter(function (q) { return q.at <= TH.t && q.boom > TH.t; });
+        if (TH.t > TH.end) HB.threat = null;
+        else if (live.length && TH.t >= TH.wait && !(HB.down > 0)) {   // 마법을 쓰는 중에도 계속 나감 (검토 I2: 시전마다 멈추면 맞는 몫이 51% 넘게 늘어남)
+          var D = CW.DATA.balance.bossSkill.dodge || {}, spd = D.speed || 2.2;
+          if (!TH.esc || live.some(function (q) { return q.hit > 0 && CW.inBossZone(q.shape, TH.esc.x, TH.esc.z); })) {
+            TH.esc = CW.bossEscape(live, HB.x, HB.z, { ok: function (x, z) { return x > Z.x0 + 0.3 && x < Z.x1 - 0.3 && z > Z.z0 + 0.3 && z < Z.z1 - 0.3; } });
+            if (TH.esc) { var left = 9; live.forEach(function (q) { if (q.hit > 0 && CW.inBossZone(q.shape, HB.x, HB.z)) left = Math.min(left, q.boom - TH.t); }); if (TH.esc.d / spd > left + 0.15) TH.esc = null; }
+          }
+          if (TH.esc) {
+            var gx = TH.esc.x - HB.x, gz = TH.esc.z - HB.z, gd = Math.sqrt(gx * gx + gz * gz);
+            if (gd > 0.05) { wx = gx / gd * spd; wz = gz / gd * spd; top = spd; TH.going = true; HB.plantT = Math.max(HB.plantT, 0.4); if (gx) heroTurn(scrX(gx, gz) < 0 ? -1 : 1); }
+            else { TH.esc = null; TH.safe = true; }
+          }
+          if (!TH.esc && TH.safe) { wx = 0; wz = 0; }
+        }
+      }
       var wl = Math.sqrt(wx * wx + wz * wz); if (wl > top) { wx *= top / wl; wz *= top / wl; }
-      // the wind-up of a spell slows the feet for a moment; they never stop for long
-      if (HB.lock > 0) { wx *= 0.3; wz *= 0.3; }
+      // 마법을 쓰는 동안은 발을 멈춤 (2026-12-05: 예전엔 30% 속도로 미끄러지며 시전)
+      if (HB.lock > 0 && !(HB.threat && HB.threat.going && HB.threat.esc)) { wx *= 0.05; wz *= 0.05; }
       if (HB.dash > 0) {
-        HB.dash -= dt; HB.vx = HB.dvx; HB.vz = HB.dvz; HB.dvx *= Math.max(0, 1 - dt * 4); HB.dvz *= Math.max(0, 1 - dt * 4);
+        HB.dash -= dt; HB.vx = HB.dvx; HB.vz = HB.dvz; var dk = Math.exp(-dt * 4); HB.dvx *= dk; HB.dvz *= dk;
         HB.ghostT -= dt; if (HB.ghostT <= 0) { HB.ghostT = 0.055; ghost(0xbfe9ff, true); }
       } else {
-        var acc = Math.min(1, dt * 7);
+        // 무게감 (2026-12-05): 출발은 조금 천천히, 멈춤은 조금 빨리 — 초 단위라 30·60fps 같음. 속도가 바뀐 만큼 몸이 반대로 쏠림(멈출 때 앞으로)
+        var ovx = HB.vx, ovz = HB.vz, speedUp = wx * wx + wz * wz > ovx * ovx + ovz * ovz, acc = 1 - Math.exp(-dt * (speedUp ? 6 : 9.5));
         HB.vx += (wx - HB.vx) * acc; HB.vz += (wz - HB.vz) * acc;
+        if (dt > 0) HB.inert = Math.max(-0.09, Math.min(0.09, -scrX(HB.vx - ovx, HB.vz - ovz) / dt * 0.011));
       }
       HB.x += (HB.vx + HB.kx) * dt; HB.z += (HB.vz + HB.kz) * dt;
-      var kd = Math.max(0, 1 - dt * 7); HB.kx *= kd; HB.kz *= kd;
+      var kd = Math.exp(-dt * 7); HB.kx *= kd; HB.kz *= kd;
       HB.x = Math.max(Z.x0 - 0.25, Math.min(Z.x1 + 0.25, HB.x)); HB.z = Math.max(Z.z0 - 0.25, Math.min(Z.z1 + 0.25, HB.z));
       HB.sp = Math.sqrt(HB.vx * HB.vx + HB.vz * HB.vz); var moving = HB.sp > 0.12;
       HB.walk = Math.min(1, HB.sp / 1.1);
@@ -1498,7 +1568,8 @@
       HB.face = HB.faceT;
       // the body leans toward the monster it is fighting (more while it runs at it), like a fighter, not a picture
       var lt = 0; if (f && HB.cheer <= 0) { var ldx = scrX((f.arrived ? f.x : f.tx) - HB.x, (f.arrived ? f.z : f.tz) - HB.z); lt = Math.max(-1, Math.min(1, ldx / 1.6)) * (0.07 + 0.05 * Math.min(1, HB.sp / 2)); }
-      HB.lean += (lt - HB.lean) * Math.min(1, dt * 6);
+      lt += HB.inert || 0;
+      HB.lean += (lt - HB.lean) * (1 - Math.exp(-dt * 6));
       HB.y += HB.vy * dt; HB.vy -= 17 * dt;
       if (HB.y <= 0) { if (HB.vy < -3.2) { hd.sq.v -= 2.4; if (hooks.land) hooks.land(new T.Vector3(HB.x, 0.03, HB.z), false); } HB.y = 0; HB.vy = 0; }
       heroGroup.position.set(HB.x, 0, HB.z);
@@ -1510,7 +1581,19 @@
     function chargers() { var n = 0; mobs.forEach(function (m) { if (m.state === 'charge' || m.state === 'swipe' || m.state === 'windup') n++; }); return n; }
     // m.st: how long it may try to get there (a walk that keeps being shoved off its goal gives up and picks something else)
     function setGoal(m, x, z, speed, state) { var p = clampField({ x: x, z: z }); m.tx = p.x; m.tz = p.z; m.speed = speed; m.state = state; m.st = 3.5; }
-    function nearHero(m, dist) { var dx = m.x - HB.x, dz = (m.z - HB.z) / 1.15, d = Math.sqrt(dx * dx + dz * dz) || 1; return { x: HB.x + dx / d * dist, z: HB.z + dz / d * dist * 1.15 }; }
+    // 빈자리 찾기 (2026-12-05 밸런스·움직임 정비): 예전엔 늘 온 방향 그대로 냥법사 옆에 서서 같은 쪽에서 온 몬스터들이 한 자리에 겹쳤다가
+    // 서로 밀려났음 → 그 방향에서 양옆으로 조금씩 돌려 보며, 다른 몬스터(가는 곳 포함)와 0.85 넘게 떨어진 첫 자리로
+    function nearHero(m, dist) {
+      var dx = m.x - HB.x, dz = (m.z - HB.z) / 1.15, a0 = Math.atan2(dz, dx), first = null;
+      for (var k = 0; k < 7; k++) {
+        var a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.38, p = { x: HB.x + Math.cos(a) * dist, z: HB.z + Math.sin(a) * dist * 1.15 };
+        if (!first) first = p;
+        var free = true;
+        for (var i = 0; free && i < mobs.length; i++) { var o = mobs[i]; if (o === m || !o.alive) continue; if (Math.hypot(o.x - p.x, o.z - p.z) < 0.85 || (o.tx !== undefined && o.state !== 'idle' && Math.hypot(o.tx - p.x, o.tz - p.z) < 0.85)) free = false; }
+        if (free) return p;
+      }
+      return first;
+    }
     function fleeMouse(m) {
       var angle = Math.atan2(m.z - HB.z, m.x - HB.x);
       var turns = [0, 0.95, -0.95, 1.6, -1.6], best, farthest = -1;
@@ -1564,10 +1647,21 @@
     function mobBrain(m, dt) {
       var g = m.group, d = g.userData, gait = m.gait;
       m.atk = Math.max(0, m.atk - dt * 3); m.cheer = 0; m.hopCd -= dt;
-      if (m.stunCd > 0) m.stunCd -= dt; if (m.frzCd > 0) m.frzCd -= dt;      if (m.frozen > 0 || m.pull !== undefined) { m.walk = 0; m.vx = m.vz = m.sp = 0; return; }
-      if (m.stun > 0) { m.stun -= dt; m.walk *= 0.8; m.vx *= 0.8; m.vz *= 0.8; m.sp = 0; return; }
+      if (m.stunCd > 0) m.stunCd -= dt; if (m.frzCd > 0) m.frzCd -= dt;
+      // 얼거나 기절·끌려가는 동안에도 예고 시간은 흘러감 (2026-12-06): 장판은 제때 터지는데 풀린 뒤에야 내리치던 것 — 묶인 채 끝나면 내리치지 않고 넘어감
+      if (m.castT > 0 && (m.frozen > 0 || m.pull !== undefined || m.stun > 0)) m.castT = Math.max(0, m.castT - dt);
+      if (m.frozen > 0 || m.pull !== undefined) { m.walk = 0; m.vx = m.vz = m.sp = 0; return; }
+      // 초 단위 (2026-12-05): 예전엔 프레임마다 ×0.8이라 30fps 폰에서 두 배 천천히 멈춤
+      if (m.stun > 0) { m.stun -= dt; var sk = Math.pow(0.8, dt * 60); m.walk *= sk; m.vx *= sk; m.vz *= sk; m.sp = 0; return; }
       m.st -= dt;
       var st = m.state, moving = false, grounded = m.y <= 0.01;
+      // 보스 스킬 준비 (2026-12-05 밸런스·움직임 정비, bossWindup): 예고가 차는 동안 제자리에서 냥법사를 보고 몸을 낮췄다 들어 올리고,
+      // 터지는 순간 내리침 — 그동안은 걷거나 덤비지 않음
+      if (m.castT > 0) {
+        m.castT -= dt; m.vx = m.vz = 0; m.sp = 0; m.walk = 0; m.face = scrX(m.x - HB.x, m.z - HB.z) > 0 ? 1 : -1;
+        if (m.castT <= 0) { m.castT = 0; d.sq.v -= 3.2; shake(0.14); m.state = 'idle'; m.st = rr(0.5, 0.9); }
+        return;
+      }
       // 월드 보스 (2026-12-03, js/main.js wbEnter): pinned to one spot in the upper middle — once in (and done roaring) it
       // neither walks nor rushes; it stands, faces the wizard and eases back to its spot if anything moved it
       if (m.pin && m.arrived && st !== 'roar') {
@@ -1636,7 +1730,7 @@
             m.trailX = m.x; m.trailZ = m.z; m.coinsLeft--;
           }
           var msx = scrX(m.vx, m.vz); if (gait !== 'hop' && Math.abs(msx) > 0.25) m.face = msx < 0 ? 1 : -1;
-          if (st === 'enter' && dist < 1.2 && m.boss) m.speed = Math.max(0.9, m.speed * 0.98);
+          if (st === 'enter' && dist < 1.2 && m.boss) m.speed = Math.max(0.9, m.speed * Math.pow(0.98, dt * 60));
         } else if (grounded || m.flyer || gait === 'float') {
           var fh = scrX(m.x - HB.x, m.z - HB.z) > 0 ? 1 : -1;
           if (st === 'enter') { m.arrived = true; m.face = fh; m.state = 'idle'; m.st = rr(0.15, 0.6); if (m.boss && hooks.roar) { m.state = 'roar'; m.st = 1.3; m.roared = false; } }
@@ -1694,7 +1788,8 @@
         var moving = heroBrain(dt);
         var hd = hero.userData, fs = HB.faceT, rest = { bend: Math.sin(time * 1.3) * 0.018 + scrX(HB.vx, HB.vz) * 0.036 + HB.lean + (HB.dash > 0 ? scrX(HB.dvx, HB.dvz) * 0.03 : 0), sq: Math.sin(time * 2.4) * 0.016 - (HB.dash > 0 ? 0.12 : 0), lift: 0, slide: 0 };
         if (actRoot && actRoot.visible) rest.bend *= 0.1;   // 그려진 컷을 보여 주는 동안은 기울지 않게 (그림이 비스듬해 보인다)
-        var arms = { walk: HB.walk, speed: HB.sp, stride: 0.4, air: HB.y > 0.08, armR: 0, armL: 0, head: 0, wag: 0, cheer: HB.cheer > 0 ? 1 : 0 };
+        // 걸음 박자는 움직인 거리로 (2026-12-05): 예전엔 초당 박자 바닥(4)이 있어 천천히 갈 때 발이 몸보다 빨랐음
+        var arms = { walk: HB.walk, speed: HB.sp, stride: 0.4, distance: HB.sp * dt, strideLen: 0.8, air: HB.y > 0.08, armR: 0, armL: 0, head: 0, wag: 0, cheer: HB.cheer > 0 ? 1 : 0 };
         if (pose) {
           var P = pose.P; pose.t += dt;
           if (pose.t < pose.a) { var k = pose.t / pose.a, e = k * k * (3 - 2 * k); rest.bend += P.ab * e * fs; rest.sq += P.as * e; rest.slide = P.ax * e * fs; arms.armR = P.aR * e; arms.armL = P.aL * e; }
@@ -1716,6 +1811,10 @@
         var stepped = animRig(hero, dt, arms);
         if (stepped && hooks.step) hooks.step(new T.Vector3(HB.x, 0.03, HB.z), false);
         rest.bend += Math.sin(hd.anim.ph) * 0.035 * hd.anim.walk;
+        // 맞음: 맞은 반대쪽으로 젖혀졌다 돌아옴 / 쓰러짐: 낮게 웅크리고 앞으로 수그림 (부드럽게 들어가고 나옴)
+        if (HB.hurtT > 0) { var hk = HB.hurtT / 0.38; rest.bend += HB.hurtDir * 0.2 * HB.hurtP * hk * hk; rest.sq -= 0.06 * HB.hurtP * hk; }
+        HB.downK = (HB.downK || 0) + ((HB.down > 0 ? 1 : 0) - (HB.downK || 0)) * (1 - Math.exp(-dt * (HB.down > 0 ? 7 : 4)));
+        if (HB.downK > 0.001) { rest.bend = rest.bend * (1 - HB.downK) + 0.2 * HB.face * HB.downK; rest.sq -= 0.3 * HB.downK; arms.walk = 0; }
         driveBillboard(hero, dt, rest, HB.face);
         var bounce = HB.y <= 0.01 ? Math.abs(Math.sin(hd.anim.ph)) * (0.025 + 0.035 * Math.min(1, HB.sp / 2.2)) * hd.anim.walk : 0;
         hero.position.y = Math.max(0, hd.lift.x) * 0.12 + HB.y + bounce; hero.position.x = hd.slide.x * 0.12 * cY; hero.position.z = -hd.slide.x * 0.12 * sY;
@@ -1783,16 +1882,20 @@
         }
         rest.bend += scrX(m.vx, m.vz) * 0.035 + Math.sin(d.anim.ph) * 0.04 * d.anim.walk;
         if (m.state === 'windup') { rest.sq = -0.17; rest.bend = (scrX(m.x - HB.x, m.z - HB.z) > 0 ? 1 : -1) * 0.14; }
+        // 스킬 준비: 앞 45%는 숨 들이켜듯 웅크리고, 그 뒤 몸을 펴며 뒤로 젖힘 (내리치기 직전이 가장 높음)
+        var ck = m.castT > 0 ? 1 - m.castT / m.castAll : -1;
+        if (ck >= 0) { var cu = ck < 0.45 ? ck / 0.45 : 1, cr = ck < 0.45 ? 0 : Math.min(1, (ck - 0.45) / 0.4), ce = cr * cr * (3 - 2 * cr); rest.sq = -0.16 * cu * (1 - ce) + 0.12 * ce; rest.bend = (scrX(m.x - HB.x, m.z - HB.z) > 0 ? 1 : -1) * 0.1 * ce; if (d.glow) d.glow.material.opacity = Math.min(1, d.glow.material.opacity + 0.4 * ce); }
         m.hurt = Math.max(0, m.hurt - dt * 3);
         var travel = Math.hypot(m.x - (d.lastStrideX ?? m.x), m.z - (d.lastStrideZ ?? m.z));
         d.lastStrideX = m.x; d.lastStrideZ = m.z;
         var P = { distance: m.stun || m.pull !== undefined ? 0 : travel, heavy: m.boss, walk: frozen ? 0 : m.walk, speed: m.sp, stride: m.boss ? 0.42 : 0.22, air: m.y > 0.12, armL: -m.atk * 1.15, armR: m.atk * 0.3, hurt: m.hurt, cheer: m.cheer, stepRate: m.boss ? 0.65 : 1,
           flap: m.flyer ? 0.32 : m.boss ? 0.16 : 0.1, flapF: m.flyer ? 9 : 6, wingOpen: m.state === 'roar' ? 0.25 : 0, windup: m.state === 'windup' ? 1 : 0 };
         if (m.pull !== undefined) { P.cheer = 1; P.hurt = 0.8; }
+        if (ck >= 0) { P.walk = 0; P.distance = 0; P.armL = -1.25 * Math.min(1, ck * 2); P.armR = 0.9 * Math.min(1, ck * 2); P.wingOpen = 0.3 * ck; }
         var stepped = d.puppet ? CW.expeditionPuppet.pose(m, frozen ? 0 : dt, cY, sY, SIN_T) : !frozen && animRig(g, dt, P);
         if (stepped && m.boss && !m.flyer) { shake(0.05); if (hooks.step) hooks.step(new T.Vector3(m.x, 0.03, m.z), true); }
         else if (stepped && m.gait === 'stomp') { d.sq.v -= 1.5; if (hooks.step) hooks.step(new T.Vector3(m.x, 0.03, m.z), false); }
-        if (frozen) { d.bend.v *= 0.5; d.sq.v *= 0.5; }
+        if (frozen) { var fk = Math.pow(0.5, dt * 60); d.bend.v *= fk; d.sq.v *= fk; }
         m.freezeFace = m.face;
         // monsters also turn in one clean flip, and not more than a few times a second
         m.flipHold = (m.flipHold || 0) - dt;
@@ -1846,6 +1949,19 @@
       });
       for (var i = dying.length - 1; i >= 0; i--) {
         var m = dying[i], g = m.group, dd = g.userData; m.deadT += dt; var k2 = m.deadT / m.deadLife, t = m.deadT;
+        if (m.won) {
+          // 이긴 보스: 숨 들이켜며 웅크림 → 크게 울음 → 뒤로 천천히 물러나며 흐려짐 (쓰러지는 모습·반짝이 없음)
+          if (!m.roared && t > 0.35) { m.roared = true; dd.sq.v += 3.5; shake(0.3); if (hooks.roar) hooks.roar(m); }
+          var wq = Math.max(0, Math.min(1, (t - m.fadeAt) / (m.deadLife - m.fadeAt))), wf = wq * wq * (3 - 2 * wq);
+          driveBillboard(g, dt, { bend: 0, sq: t < 0.35 ? -0.14 * t / 0.35 : t < 1.2 ? 0.06 : 0 }, dd.face);
+          if (!dd.puppet) animRig(g, dt, { cheer: t > 0.35 && t < 1.3 ? 1 : 0, walk: t > m.fadeAt ? 0.5 : 0, distance: t > m.fadeAt ? 0.5 * dt : 0, air: false });
+          if (t > m.fadeAt) { m.x += m.fvx * dt; m.z += m.fvz * dt; }
+          g.position.set(m.x, m.y, m.z);
+          dd.u.uOpacity.value = 1 - wf; dd.u.uFlash.value = 0;
+          dd.shadow.position.y = 0.012 - m.y; dd.shadow.material.opacity = 0.2 * (1 - wf);
+          if (k2 >= 1) { mobGroup.remove(g); disposeGroup(g); dying.splice(i, 1); }
+          continue;
+        }
         var sp = Math.max(0, Math.min(1, (t - m.slumpAt) / m.slumpDur)), slump = 1 - Math.pow(1 - sp, 3), done = sp >= 1;
         var fq = Math.max(0, Math.min(1, (t - m.fadeAt) / (m.deadLife - m.fadeAt))), fade = fq * fq * (3 - 2 * fq);
         // the jolt, then the strength goes: knees give, the body sags toward the side it slumps to, head and arms hang
@@ -2021,7 +2137,7 @@
     return {
       THREE: T, scene: scene, camera: camera, renderer: renderer, fxGroup: fxGroup, desertLight: desertLight, glow: GLOW, hooks: hooks,
       size: size, setRegion: setRegion, setHero: setHero, setHeroTexture: setHeroTexture, setHeroViews: setHeroViews, setHeroFrames: setHeroFrames, setCostumeFx: setCostumeFx, heroTip: heroTip, heroActPic: heroActPic, heroPart: function (u, v, staff, toward) { return hero ? heroPart(u, v, staff, toward) : heroCenter(); }, heroFront: function (sec) { frontT = Math.max(0, sec || 0); if (hero) hero.userData.sq.v -= 0.5; }, heroShadow: function (on) { if (hero) hero.userData.shadow.visible = !!on; }, heroPaw: heroPaw, heroCenter: heroCenter, heroPose: heroPose, heroBeatAt: function () { return beatT; }, heroGlow: heroGlowPulse, ghost: ghost,
-      castPulse: function () { heroGlow = 1; }, heroState: function () { return HB; }, heroFaceTo: heroFaceTo, heroCheer: heroCheer, setViewShift: setViewShift, setLandView: setLandView, landView: function () { return landView; },
+      castPulse: function () { heroGlow = 1; }, heroState: function () { return HB; }, heroFaceTo: heroFaceTo, heroCheer: heroCheer, heroHurt: heroHurt, heroAvoid: heroAvoid, bossWindup: bossWindup, heroDown: heroDown, heroRevive: heroRevive, bossVictory: bossVictory, setViewShift: setViewShift, setLandView: setLandView, landView: function () { return landView; },
       minions: minions, spawnMob: spawnMob, hitMob: hitMob, killMob: killMob, dismissMob: dismissMob, clearMobs: clearMobs, mobs: function () { return mobs; }, mobPos: mobPos, mobTop: mobTop, inView: inView,
       addMate: addMate, heroPos: heroPos, downMob: downMob, resizeMob: resizeMob, homeYaw: homeYaw, laneSpot: laneSpot,   // 월드 보스 동료·처치됨 (js/wboss-mates.js, js/main.js); the camera's usual turn
       setTierAura: setTierAura, setDamageHidden: setDamageHidden, damageText: damageText, screenPos: screenPos, flash: flash, dim: dim, shake: shake, punch: camPunch, light: light,

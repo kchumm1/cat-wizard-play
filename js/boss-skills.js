@@ -189,6 +189,27 @@
     return false;
   }
 
+  // 장판 피하기 (2026-12-05 밸런스·움직임 정비): zones [{shape, hit}] 안에 (x, z)가 있으면 가장 가까운 밖 {x, z, d}, 밖이면 null.
+  // 다른 예고(맞아도 안 아픈 장식 포함)에도 안 들어가는 자리를 먼저 찾고, 없으면 아픈 예고만 피함. 같은 거리면 이미 서 있던 쪽(가운데에서 먼 쪽).
+  // o.ok(x, z): 갈 수 있는 땅인지 (scene 의 필드 경계)
+  function escape(zones, x, z, o) {
+    var ok = o && o.ok, any = function (list, px, pz) { for (var i = 0; i < list.length; i++) if (inZone(list[i].shape, px, pz)) return true; return false; };
+    var hurt = zones.filter(function (q) { return q.hit > 0; });
+    if (!any(hurt.length ? hurt : zones, x, z)) return null;
+    var cx = 0, cz = 0; zones.forEach(function (q) { var s = q.shape; cx += s.x !== undefined ? s.x : (s.x1 + s.x2) / 2; cz += s.z !== undefined ? s.z : (s.z1 + s.z2) / 2; });
+    cx /= zones.length; cz /= zones.length;
+    var lean = Math.atan2(z - cz, x - cx), best = null;
+    for (var pass = 0; pass < 2 && !best; pass++) {
+      var avoid = pass ? hurt : zones;
+      for (var r = 0.25; r <= 4.5 && !best; r += 0.15) for (var k = 0; k < 24; k++) {
+        var a = lean + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        if (ok && !ok(px, pz)) continue;
+        if (!any(avoid, px, pz)) { best = { x: px, z: pz, d: r }; break; }
+      }
+    }
+    return best;
+  }
+
   // ---------- 피해 크기 ----------
   // 그 자리 평균 플레이어의 체력 배율(사냥 골드 곡선과 같은 표 — 예전 골드 배율의 평균 = 지금 체력 배율의 평균, tools/sim.cjs)에
   // 맞춰서, 평균 체력이면 제한 시간 내내 맞아도 fightShare 만 깎임 (지역 보스·월드 보스는 조금 더 아픔)
@@ -198,21 +219,37 @@
     var E = dep('economy'); return E.huntGoldMul ? E.huntGoldMul(p) : 1;
   }
   // 초당 들어오는 피해: p 전체 스테이지 번호 (난이도 × 310 + 스테이지), kind 'mini' | 'region' | 'world' | 'dungeon'
-  function bossHeroDps(p, kind, timeLimit) {
+  // 기대 체력 (2026-12-05 밸런스·움직임 정비): balance.refHp 표([전체 번호 p, log10 체력])가 있으면 그 값, 없으면 예전 곡선
+  function refHp(p) {
+    var T = DATA.balance.refHp;
+    if (!T || T.length < 2) return DATA.balance.heroHp * refHpMul(p);
+    if (p <= T[0][0]) return Math.pow(10, T[0][1]);
+    for (var k = 1; k < T.length; k++) if (p <= T[k][0]) { var a = T[k - 1], b = T[k], f = (p - a[0]) / (b[0] - a[0]); return Math.pow(10, a[1] + f * (b[1] - a[1])); }
+    var l = T[T.length - 1], m = T[T.length - 2], g = (l[1] - m[1]) / (l[0] - m[0]);   // 표 끝 뒤로는 마지막 기울기
+    return Math.pow(10, l[1] + g * (p - l[0]));
+  }
+  // 항상 조금 위협적 (형 2026-12-05): 기대보다 센 냥법사는 기준 체력이 (내 체력 ÷ 기대)^hpExp 만큼만 따라 올라감 —
+  // 키운 만큼 덜 아프지만 0이 되지는 않음. 기대보다 약하면 기대 체력 그대로(지금처럼 아픔). hp 를 안 주면 기대 체력
+  function baseHp(p, hp) {
+    var e = refHp(p), x = BC().hpExp || 0;
+    return hp > e && x ? e * Math.pow(hp / e, x) : e;
+  }
+  function bossHeroDps(p, kind, timeLimit, hp) {
     var c = BC(), share = c.share[kind] || c.share.mini;
-    return DATA.balance.heroHp * refHpMul(p) * share / Math.max(1, timeLimit || 30);
+    return baseHp(p, hp) * share / (c.taken || 1) / Math.max(1, timeLimit || 30);   // 피하는 만큼 한 번은 더 아프게 (taken)
   }
   // 한 번 쓰는 스킬의 피해 = 초당 피해 × 스킬 사이 시간
   function everyOf(kind) { var e = BC().every; return typeof e === 'number' ? e : e[kind] || e.mini; }
-  function castDamage(p, kind, timeLimit) { return bossHeroDps(p, kind, timeLimit) * everyOf(kind); }
+  function castDamage(p, kind, timeLimit, hp) { return bossHeroDps(p, kind, timeLimit, hp) * everyOf(kind); }
   // 냥법사가 버티는 초 (시뮬 · 자동 재도전): 체력 ÷ 초당 피해
   // 스킬은 firstAt 초에 처음, 그 뒤 every 초마다 — 한 번에 최대 체력의 maxHit 까지만 깎이므로 적어도 1/maxHit 번은 맞아야 쓰러짐
   function surviveSec(hpMax, p, kind, timeLimit) {
-    var c = BC(), cast = castDamage(p, kind, timeLimit); if (!(cast > 0) || !(hpMax > 0)) return Infinity;
+    var c = BC(), cast = castDamage(p, kind, timeLimit, hpMax); if (!(cast > 0) || !(hpMax > 0)) return Infinity;
     var hits = Math.ceil(hpMax / Math.min(cast, hpMax * (c.maxHit || 1)) - 1e-9);
+    hits = Math.ceil(hits / (c.taken || 1) - 1e-9);   // 절반쯤은 피하므로 그만큼 더 많이 써야 쓰러짐 (평균)
     return (c.firstAt || 0) + (hits - 1) * everyOf(kind) + 1;
   }
 
-  return { BOSS_SKILL_TABLE: BY, BOSS_PATTERNS: PATTERNS, BOSS_MOTIFS: MOTIFS, bossSkillsOf: bossSkillsOf, bossZones: zonesFor, inBossZone: inZone,
-    bossRefHpMul: refHpMul, bossHeroDps: bossHeroDps, bossCastDamage: castDamage, bossSkillEvery: everyOf, bossSurviveSec: surviveSec };
+  return { BOSS_SKILL_TABLE: BY, BOSS_PATTERNS: PATTERNS, BOSS_MOTIFS: MOTIFS, bossSkillsOf: bossSkillsOf, bossZones: zonesFor, inBossZone: inZone, bossEscape: escape,
+    bossRefHpMul: refHpMul, bossRefHp: refHp, bossHeroDps: bossHeroDps, bossCastDamage: castDamage, bossSkillEvery: everyOf, bossSurviveSec: surviveSec };
 });
