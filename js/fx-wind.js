@@ -118,6 +118,23 @@
       E({ sys: 'norm', pos: p, frame: 'star', color: [WHITE, PALE], size: [0.45 * b, 1.4 * b], ease: 1, life: 0.2, spin: rr(-6, 6), alpha: 1 });
       E({ sys: 'norm', pos: p, frame: 'ring', color: WHITE, size: [0.3 * b, 1.1 * b], ease: 1, life: 0.18, alpha: 0.9 });
       chips(p, 6, 3.6 * b);
+      if (m.boss) bossJolt(m, k);
+    }
+    // (2026-12-06, 형: 보스에게 타격감 있게) a boss is barely moved by a blow (so a barrage does not carry it off), so the
+    // blow shows on it here instead: it flashes white, jolts and squashes on its spot and springs back, a burst of light and
+    // a shock ring on the ground under it, and the picture catches for a moment (not more than once in 0.14 s)
+    function bossJolt(m, k) {
+      k = k || 1; var p = sc.mobPos(m), d = m.group && m.group.userData, side = Math.random() < 0.5 ? -1 : 1;
+      m.flash = Math.max(m.flash || 0, 0.5);
+      if (m.kx) m.kx.v += 3.2 * k * side;
+      if (d && d.sq) d.sq.v -= 3.0 * k;
+      if (d && d.bend) d.bend.v += 1.6 * k;
+      E({ sys: 'norm', pos: p.clone(), frame: 'flare', color: [WHITE, PALE], size: [1.2 * k, 3.4 * k], ease: 1, life: 0.14, alpha: 0.95 });
+      for (var i = 0; i < 6; i++) { var a = rr(0, 6.283), v = V(Math.cos(a) * rr(4, 8), rr(1, 4), Math.sin(a) * rr(2, 4));
+        E({ sys: 'norm', pos: p.clone(), vel: v, frame: 'shard', color: [WHITE, pick(SPARK)], size: [0.34, 0.08], life: rr(0.2, 0.32), drag: 3, spin: rr(-14, 14), alpha: 1 }); }
+      ringAt(V(m.x, 0.06, m.z), UPV, 0.3, 2.4 * k, 0.24, WHITE, 0.4);
+      var t = Date.now();
+      if (!(m._wjT > t - 140)) { m._wjT = t; sc.hitStop(0.045 * Math.min(1.4, k)); sc.shake(0.2 * Math.min(1.4, k)); }
     }
     // the thick of the crowd (the rule 하늘 폭포 found, 2026-11-23): the monster with the most others round it, the ones that
     // have arrived counting double, a spot far from the middle of the picture counting for less
@@ -490,7 +507,7 @@
       var list = c.pool(); if (!list.length) return;
       c.plain = true;
       // (2nd) the cut lands just after the last blade has crossed (0.68 s before, after the next skill had begun)
-      var WIND = c.D(0.14), GAP = c.D(0.05), FLY0 = c.D(0.7), CUT;   // (2026-12-02, 형: 칼날 지나가는 게 빨라서 안 보여 — the blade flies 0.3 s and the cut waits for the last one)
+      var WIND = c.D(0.14), GAP = c.D(0.05), FLY0 = c.D(0.95), CUT;   // (2026-12-02, 형: 칼날 지나가는 게 빨라서 안 보여 — the blade flies 0.3 s and the cut waits for the last one)
       sc.heroPose('gale', WIND, c.col);
       if (!(CW.fxOff && CW.fxOff.dim)) sc.dim(0.22, CUT + c.D(0.2));
       var dir = sc.heroState && sc.heroState().faceT < 0 ? -1 : 1, cam = sc.camera;
@@ -533,6 +550,11 @@
           // wizard out through the middle of its row, to the edge of the picture - a fan of crescents, one a row
           var O = sc.heroTip().clone(), fly = screenAng(O, P);
           if (O.clone().project(cam).distanceTo(P.clone().project(cam)) < 0.12) fly = ang + (dir > 0 ? 0 : Math.PI);
+          // (2026-12-06, 형: 초승달이 대각선이라 세로 화면에선 너무 짧아 안 보여) in an upright picture it is turned toward straight
+          // up (or down) - by the picture's width to its height - so it flies the long way across it (on a diagonal it left by
+          // the narrow side in a moment)
+          var asp0 = cam.aspect || 1;
+          if (asp0 < 1) { var upA = Math.sin(fly) >= 0 ? Math.PI / 2 : -Math.PI / 2, dfA = Math.atan2(Math.sin(fly - upA), Math.cos(fly - upA)); fly = upA + dfA * Math.max(0.4, asp0); }
           // (2026-12-03 3rd, 형: 너무 안 보여·임팩트 부족 → 세세하게) five beats: drawn out of the staff white-hot and opening
           // in one beat (a flash, a ring of air bursting, a jolt) → flying fast then slowing, two afterimages behind, a spark and
           // a held beat on every monster it goes through → stopping a little past the last of its row, flashing and shattering
@@ -544,7 +566,9 @@
           // it flies from just outside one edge of the picture to just outside the other (it ran 13 past either edge in 0.2 s, so it
           // was on the picture for 2-3 frames)
           var span = screenSpan(O, blade.d), far = from.reduce(function (b, o) { return Math.max(b, (now.length ? sc.mobPos(o.m) : o.p).clone().sub(O).dot(blade.d)); }, 0);
-          var A0 = 0.3, A1 = Math.max(A0 + 3, Math.min(Math.min(L, span[1]) - 0.6, Math.max(4.5, far + 2.4)));
+          // (2026-12-06, 형: 날아가는 게 너무 짧아 쓰는 느낌이 없어) out to the edge of the picture and past it (it stopped 2.4 past
+          // the last of its row and shattered there)
+          var A0 = 0.3, A1 = Math.max(A0 + 6, Math.min(L, span[1]) + 1.5);
           // (2026-12-04, 형: 나오는 게 부자연스럽고 너무 빨리 지나가) it grows out of the staff tip as a small point of light,
           // swinging round into its way while it opens (no pop, no grey ring), leaves with a push and glides out more slowly
           var EM = 0.32;   // the part of its flight spent coming out of the staff
@@ -614,7 +638,8 @@
             slashAt(mp, fly + 1.25, m.boss ? 2.4 : 1.7, m.boss ? 0.42 : 0.32, c.D(0.2), 0);
             E({ sys: 'norm', pos: mp, frame: 'star', color: [WHITE, PALE], size: [0.4, 1.2], ease: 1, life: 0.12, spin: 6, alpha: 1 });
             chips(mp, 4, 4, WHITE);
-            if (holds++ < 3) { sc.hitStop(0.025); sc.shake(0.12); }
+            if (m.boss) bossJolt(m, 1.1);
+            else if (holds++ < 3) { sc.hitStop(0.025); sc.shake(0.12); }
           }
         });
       });
@@ -1041,7 +1066,7 @@
       ringAt(GC.clone(), UPV, 0.3, GR, OPEN, WHITE);
       after(OPEN * 0.3, function () { ringAt(GC.clone(), UPV, 0.2, GR * 0.72, OPEN * 0.8, PALE); });
       after(OPEN * 0.55, function () { ringAt(GC.clone(), UPV, 0.1, GR * 0.45, OPEN * 0.7, WHITE); });
-      var tg = 0, gateLife = c.D(1.0), shut = false, disc = gateDisc(GC, GR);
+      var tg = 0, gateLife = c.D(1.25), shut = false, disc = gateDisc(GC, GR);
       tick(function (dt) {
         tg += dt;
         if (shut || tg > gateLife) { disc.kill(); return true; }
@@ -1059,22 +1084,37 @@
       });
       var hit = [], H0 = sc.heroState ? sc.heroState() : null, hx = H0 ? H0.x : 0, hz = H0 ? H0.z : 0;
       var order = list.slice().sort(function (a, b) { return Math.hypot(a.x - hx, a.z - hz) - Math.hypot(b.x - hx, b.z - hz); });
-      var STEP = Math.min(0.04, 0.22 / Math.max(1, order.length - 1));
+      // (2026-12-06, 형: 우수수 떨어져야 하는데 그런 느낌이 없고, 보스한테는 하나만 떨어져) a rain of swords: never fewer than
+      // RAIN of them - when there are fewer monsters than that, the rest come down on them again, a little apart (a boss alone
+      // takes all of them), each with its share of the blow, so the whole blow is the same; spread over a longer beat
+      var RAIN = N(9, c), strikes = order.map(function (m) { return { m: m }; }), cnt = {};
+      for (var rk = 0; order.length && strikes.length < RAIN; rk++) strikes.push({ m: order[rk % order.length], extra: true });
+      strikes.forEach(function (st) { cnt[st.m.id || order.indexOf(st.m)] = (cnt[st.m.id || order.indexOf(st.m)] || 0) + 1; });
+      strikes.forEach(function (st) { st.frac = 1 / cnt[st.m.id || order.indexOf(st.m)]; });
+      var STEP = Math.min(0.06, 0.42 / Math.max(1, strikes.length - 1));
       // the mark on the ground under each: a ring closing in while the gate opens
       // (the first eight get the full spear and rings with their teal line; the rest, lighter ones — see drop)
       order.forEach(function (m, i) { var sz = m.boss ? 1.5 : 1; airRing(V(m.x, 0, m.z), 0.75 * sz, 0.2 * sz, OPEN + c.D(0.05), PALE, i < 8 ? 0.3 : 0); });
-      order.forEach(function (m, i) { after(OPEN + c.D(i * STEP), function () { drop(m, i === order.length - 1); }); });
+      strikes.forEach(function (st, i) { after(OPEN + c.D(i * STEP), function () { drop(st.m, i === strikes.length - 1, st.frac, st.extra); }); });
       after(OPEN + c.D(0.16), function () { K.lateComers(c, hit.concat(order), c.D(0.25), function (m) { drop(m, false); }); });
       // anyone the spears missed (moved, or came in late) is struck before the end
-      after(c.D(0.95), function () { order.forEach(function (m) { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); windHit(m); } }); });
+      after(c.D(1.15), function () { order.forEach(function (m) { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); windHit(m); } }); });
       // every one of them fell to something else before a spear came down (a wide spell swept the field just before): the
       // blow is not lost — it waits for the next monster to come (fx.js c.recover; nothing if any spear landed)
-      after(c.D(1.02), function () { c.recover(); });
-      function drop(m, last) {
-        if (!m.alive || hit.indexOf(m) >= 0) return;
+      after(c.D(1.22), function () { c.recover(); });
+      function drop(m, last, frac, extra) {
+        frac = frac || 1;
+        function canHit(q) { return q.alive && (frac < 1 || hit.indexOf(q) < 0); }
+        function strike(q, pw) { if (hit.indexOf(q) < 0) hit.push(q); c.hit(q, frac, pw); }
+        // (2026-12-06, 형: 일반 몬스터는 나오다가 마는 느낌) one whose monster has already fallen still comes down where it stood and
+        // lands with its blow on the ground (no damage of its own; one standing right there takes it) - it was dropped, so with
+        // every monster falling to the first blow most of the rain never came
+        var dead0 = !canHit(m);
         // one off the picture (still walking in) is struck when its spear would land, with no spear crossing the screen to it
-        if (!onScreen(m)) { after(c.D(0.4), function () { if (m.alive && hit.indexOf(m) < 0) { hit.push(m); c.hit(m, 1, 1.2); } }); return; }
-        var p = sc.mobPos(m), sz = m.boss ? 1.5 : 1, G = V(m.x, 0, m.z), FALL = c.D(0.18), tf = 0, landed = false;   // (2026-12-02, 형: 위에서 떨어지는 게 빨라서 안 보여 — 0.12 → 0.22 s)
+        if (!onScreen(m)) { if (!dead0) after(c.D(0.4), function () { if (canHit(m)) strike(m, 1.2); }); return; }
+        var sz = m.boss ? 1.5 : 1, jx = extra ? rr(-1.1, 1.1) * sz : 0, jz = extra ? rr(-0.5, 0.5) * sz : 0;
+        // (another of the rain on the same one comes down a little to the side of the first)
+        var p = (m.alive ? sc.mobPos(m).clone() : V(m.x, 0.7 * sz, m.z)).add(V(jx, extra ? rr(-0.2, 0.3) * sz : 0, jz)), G = V(m.x + jx, 0, m.z + jz), FALL = c.D(0.18), tf = 0, landed = false;   // (2026-12-02, 형: 위에서 떨어지는 게 빨라서 안 보여 — 0.12 → 0.22 s)
         // where it leaves the gate: over the monster, drawn in toward the gate's middle
         // (2026-12-04 2nd, 형: 칼 나오는 게 제각각) every sword leaves from one line across the front of the hole, as on the
         // 시안: across it by where its monster stands across the screen (so they keep their order, fanned, never crossing),
@@ -1105,7 +1145,7 @@
         // only one right under the hole's edge, almost level with it on the screen, gets a gust from the rim, not a sword lying flat
         if (Math.abs(screenAng(S0, p) + Math.PI / 2) > 0.8 || S0.clone().project(cam).y - pY < 0.08) {
           streak(S0.clone(), p.clone(), { w: 0.1, life: c.D(0.22), tail: 0.6, col: WHITE, bend: V(0, 0.4, 0) });
-          after(c.D(0.16), function () { if (!m.alive || hit.indexOf(m) >= 0) return; hit.push(m); c.hit(m, 1, 1.4); windHit(m); airRing(G, 0.2, 1.1 * sz, c.D(0.26), WHITE, 0); });
+          after(c.D(0.16), function () { if (!dead0 && canHit(m)) { strike(m, 1.4); windHit(m); } airRing(G, 0.2, 1.1 * sz, c.D(0.26), WHITE, 0); });
           return;
         }
         var dd = p.clone().sub(S0).normalize(), ang = screenAng(S0, p), CLIP = SKY - 0.02;
@@ -1175,9 +1215,10 @@
         function thud() {
           // its monster fell while the spear came down: the blow goes to one standing right by where it lands, if any (it went
           // to the nearest one anywhere on the field)
-          if (!m.alive) { var nb = nearLive(G.x, G.z, 2.0); if (nb && hit.indexOf(nb) < 0) { hit.push(nb); c.hit(nb, 1, 1.2); windHit(nb); } return; }
-          hit.push(m); c.hit(m, 1, last ? 2.0 : 1.5); windHit(m, 1.2);
-          var gd = m.group && m.group.userData; if (gd && gd.sq) gd.sq.v -= m.boss ? 4.5 : 9;
+          // ... and with none there, it still strikes the ground: the ring, the dust and the shake as ever (it vanished silently)
+          var own = !dead0 && m.alive;
+          if (own) { strike(m, last ? 2.0 : 1.5); windHit(m, 1.2); var gd = m.group && m.group.userData; if (gd && gd.sq) gd.sq.v -= m.boss ? 4.5 : 9; }
+          else { var nb = nearLive(G.x, G.z, 2.0); if (nb && canHit(nb)) { strike(nb, 1.2); windHit(nb); } }
           if (last) { sc.hitStop(0.1); sc.shake(0.6); if (sc.punch) sc.punch(0.12); if (sc.climax) sc.climax(0.4, c.D(0.24)); after(c.D(0.14), shutGate); }
           else { sc.hitStop(0.025); sc.shake(0.14); }
           airRing(G, 0.2, 1.3 * sz, c.D(0.28), WHITE, big ? 0.5 : 0); if (last) airRing(G, 0.4, 4.5, c.D(0.36), PALE, 0.4);
