@@ -204,12 +204,6 @@
     }
 
     // ---------- 격파: 보스를 이긴 순간 ----------
-    var bannerEl = null;
-    function bigWord(text) {
-      var ov = document.getElementById('ov'); if (!ov) return;
-      if (!bannerEl) { bannerEl = document.createElement('div'); bannerEl.className = 'bossbreak'; ov.appendChild(bannerEl); }
-      bannerEl.textContent = text; bannerEl.classList.remove('on'); void bannerEl.offsetWidth; bannerEl.classList.add('on');
-    }
     function defeat(mob, set, region) {
       if (!mob) return;
       var sk = set && set.skills && set.skills[0] || { motif: 'star', col: 0xffe08a }, p = sc.mobPos ? sc.mobPos(mob) : V(mob.x, 1, mob.z), m = M(sk);
@@ -228,7 +222,6 @@
           size: [rr(0.25, 0.5), 0.05], life: rr(0.7, 1.3), grav: 6, drag: 1.1, spin: rr(-6, 6), stretch: 0.05, fadeOut: 0.35 });
       }
       if (sc.light) sc.light(p, sk.col, 3, 0.8);
-      bigWord(region ? '보스 격파!' : '격파!');
     }
 
     function tick(dt) { tickLater(dt); tickFlyers(dt); tickSprites(dt); }
