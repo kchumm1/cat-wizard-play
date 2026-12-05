@@ -393,7 +393,7 @@
     else autoRetry();
   }
   function bossWin(pos) {
-    if (bfight) bfight.stop();
+    if (bfight) { bfight.defeat(boss && boss.mob, boss && boss.info && boss.info.isRegionBoss); bfight.stop(); }   // 격파 연출 (js/boss-fx.js)
     var stage = state.stage, key = CW.clearKey(state, stage), first = !state.firstClear[key];
     var gems = CW.bossGems(stage, first) * CW.diffOf(state).gemMul; state.firstClear[key] = true; state.gems += gems;
     var gold = CW.stageGold(state, stage, st.goldMul) * CW.BOSS_GOLD * st.goldMul; state.gold += gold;
@@ -2052,5 +2052,5 @@
     for (var n = Math.round(sec / dt); n > 0; n--) { coinBox = null; var g = sc.scaleDt(dt) * FAST; tick(g); fx.update(g); sc.update(g, dt); updateCoins(dt); }
     applyLook(); ui.hud(); ui.slots(); ui.renderPanel(); sc.render();
   }
-  root.GAME = { G: G, sc: sc, fx: fx, ui: ui, step: step, isReady: function () { return ready; }, get state() { return state; } };
+  root.GAME = { G: G, sc: sc, fx: fx, bfight: bfight, ui: ui, step: step, isReady: function () { return ready; }, get state() { return state; } };
 })(this);

@@ -147,6 +147,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 /* 냥법사 체력 (2026-12-05, js/boss-fight.js): 보스전 동안 머리 위 */
 .herohp{position:absolute;left:0;top:0;width:84px;height:12px;border-radius:7px;background:rgba(24,10,36,.78);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);will-change:transform;z-index:2}
 .herohp i{position:absolute;left:1px;top:1px;bottom:1px;width:100%;max-width:calc(100% - 2px);border-radius:4px;background:linear-gradient(#9dff8a,#3fc84a);transition:width .18s}
+.bossbreak{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font-family:inherit;font-size:clamp(38px,12vw,64px);font-weight:900;color:#fff;letter-spacing:2px;white-space:nowrap;pointer-events:none;opacity:0;z-index:5;text-shadow:0 0 14px #ffd84a,0 0 30px #ff8a3a,0 3px 0 #b0401a,0 6px 10px rgba(0,0,0,.5);-webkit-text-stroke:2px #7a2a10}
+.bossbreak.on{animation:bbreak 1.25s ease-out forwards}
+@keyframes bbreak{0%{opacity:0;transform:translate(-50%,-50%) scale(2.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(.92)}20%{transform:translate(-50%,-50%) scale(1.06)}28%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1;transform:translate(-50%,-50%) scale(1.02)}100%{opacity:0;transform:translate(-50%,-62%) scale(1.08)}}
 .herohp.low i{background:linear-gradient(#ff9a8a,#ff3a4a)}
 .herohp.low{animation:hlow .8s infinite alternate}
 @keyframes hlow{to{box-shadow:0 0 10px 2px rgba(255,60,80,.8)}}
@@ -4212,6 +4215,7 @@ html.shortv #sheet,html.shortv #sheet.tall{height:calc(100% - var(--tabh) - 108p
 <script src="js/fx3d.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/boss-skills.js"></script>
+<script src="js/boss-fx.js"></script>
 <script src="js/boss-fight.js"></script>
 <script src="js/fx-more.js"></script>
 <script src="js/fx-wood.js"></script>

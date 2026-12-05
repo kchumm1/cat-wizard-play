@@ -61,45 +61,8 @@
       });
     }
 
-    // ---------- 터짐: 보스 기운의 입자 ----------
-    var MOTIF = {
-      petal: { f: ['crescent', 'dot'], c: [0xffffff, 0xffc8dc] }, thorn: { f: ['shard', 'streak'], c: [0x3a5a1a, 0x8aba4a] }, sting: { f: ['streak', 'dot'], c: [0xffe070, 0x3a2a10] },
-      leaf: { f: ['crescent', 'fluff'], c: [0x8ae06a, 0x3a8a3a] }, feather: { f: ['crescent', 'fluff'], c: [0xffffff, 0xd8e8ff] }, wind: { f: ['crescent', 'streak'], c: [0xffffff, 0xc8f0ff] },
-      fire: { f: ['flame', 'flame', 'dot'], c: [0xffe080, 0xff7a1a, 0xc8301a] }, ice: { f: ['frost', 'shard'], c: [0xffffff, 0xbfefff] }, crystal: { f: ['shard', 'star'], c: [0xffffff, 0x9fe8ff] },
-      poison: { f: ['circle', 'smoke', 'dot'], c: [0xb0ff6a, 0x7a3ab0] }, gold: { f: ['star', 'dot'], c: [0xfff0a0, 0xffc21a] }, sand: { f: ['smoke', 'dot'], c: [0xf0d8a0, 0xc8a060] },
-      water: { f: ['circle', 'dot', 'streak'], c: [0xffffff, 0x7fd8ff] }, bubble: { f: ['circle', 'glow'], c: [0xffffff, 0xd8f4ff] }, ink: { f: ['smoke', 'circle'], c: [0x2a1a4a, 0x6a4aaa] },
-      star: { f: ['star', 'glow'], c: [0xffffff, 0xd0b8ff] }, moon: { f: ['crescent', 'glow'], c: [0xffffff, 0xe0e0ff] }, sun: { f: ['flare', 'glow', 'star'], c: [0xffffff, 0xffe08a] },
-      shadow: { f: ['smoke', 'crescent'], c: [0x2a1a3a, 0x8a5ac8] }, bolt: { f: ['streak', 'flare'], c: [0xffffff, 0xd8f0ff] }, gear: { f: ['ring', 'shard'], c: [0xe8d0a0, 0xa88a5a] },
-      ghost: { f: ['smoke', 'glow'], c: [0xe0f0ff, 0x8aa0c8] }, rock: { f: ['shard', 'smoke'], c: [0x8a7a6a, 0x5a4a3a] }, light: { f: ['flare', 'star'], c: [0xffffff, 0xfff4c0] },
-      cloud: { f: ['smoke', 'fluff'], c: [0xffffff, 0xe8f0ff] }, rainbow: { f: ['star', 'glow'], c: [0xff9a9a, 0xffe08a, 0x9affb0, 0x9ad8ff, 0xd09aff] }, paper: { f: ['shard', 'crescent'], c: [0xfff4e0, 0xd8c8a0] },
-      chain: { f: ['ring', 'streak'], c: [0xd0d0e0, 0x7a7a90] }, time: { f: ['ring', 'star'], c: [0xfff0c0, 0xd8b870] }, blood: { f: ['dot', 'crescent'], c: [0xff4a5a, 0x8a0a1a] }
-    };
-    function burst(x, z, r, skill, big) {
-      var m = MOTIF[skill.motif] || MOTIF.star, col = skill.col, n = Math.round((big ? 14 : 9) * (vx && vx.quality ? vx.quality() : 1)) || 4;
-      var G = V(x, 0.04, z);
-      E({ sys: 'gadd', pos: G, frame: 'shock', color: col, size: [r * 0.3, Math.min(r * 1.25, 6)], ease: 1, life: 0.45, fadeOut: 0.3, rot: 0, alpha: 0.85 });
-      E({ sys: 'gadd', pos: G, frame: 'glow', color: col, size: [Math.min(r * 1.6, 4), Math.min(r * 1.9, 4.6)], life: 0.35, fadeOut: 0.25, alpha: 0.7 });
-      E({ pos: V(x, 0.5, z), frame: 'glow', color: [0xffffff, col], size: [Math.min(1.6 * r, 3.2), 0.2], ease: 1, life: 0.25 });
-      for (var i = 0; i < n; i++) {
-        var a = Math.random() * 6.283, sp = rr(1.2, 3.2) * Math.min(1.6, 0.6 + r * 0.4);
-        E({ pos: V(x + Math.cos(a) * r * 0.4, rr(0.1, 0.5), z + Math.sin(a) * r * 0.4), vel: V(Math.cos(a) * sp, rr(1.5, 4.2), Math.sin(a) * sp), frame: pick(m.f), color: m.c.concat([col]),
-          size: [rr(0.18, 0.32), 0.04], life: rr(0.45, 0.8), grav: 6, drag: 1.5, spin: rr(-4, 4), stretch: 0.06, fadeOut: 0.3 });
-      }
-    }
-    function lineBurst(sh, skill) {
-      var dx = sh.x2 - sh.x1, dz = sh.z2 - sh.z1, L = Math.sqrt(dx * dx + dz * dz) || 1, k = Math.max(3, Math.min(9, Math.round(L / 1.1)));
-      for (var i = 0; i < k; i++) (function (i) { setTimeout(function () { var t = (i + 0.5) / k; burst(sh.x1 + dx * t, sh.z1 + dz * t, sh.w * 0.7, skill, false); }, i * 22); })(i);
-    }
-    function zoneBurst(sh, skill) {
-      if (sh.k === 'circle') burst(sh.x, sh.z, sh.r, skill, sh.r > 1.4);
-      else if (sh.k === 'line') lineBurst(sh, skill);
-      else if (sh.k === 'ring') {
-        E({ sys: 'gadd', pos: V(sh.x, 0.04, sh.z), frame: 'shock', color: skill.col, size: [Math.max(0.2, sh.r0), Math.min(sh.r1, 10)], ease: 1, life: 0.5, fadeOut: 0.3, rot: 0, alpha: 0.85 });
-        for (var i = 0; i < 8; i++) { var a = i / 8 * 6.283, rm = (sh.r0 + sh.r1) / 2; burst(sh.x + Math.cos(a) * rm, sh.z + Math.sin(a) * rm * 0.85, 0.5, skill, false); }
-      } else if (sh.k === 'fan') {
-        for (var j = 0; j < 7; j++) { var fa = sh.dir - sh.ang / 2 + sh.ang * (j + 0.5) / 7, fr = sh.r * rr(0.45, 0.9); burst(sh.x + Math.cos(fa) * fr, sh.z + Math.sin(fa) * fr, 0.6, skill, false); }
-      }
-    }
+    // ---------- 터짐 · 준비 동작 · 격파: js/boss-fx.js (2026-12-05, 형: 우리 스킬처럼 화려하게) ----------
+    var bfx = CW.createBossFx ? CW.createBossFx(sc, fx) : null;
 
     // ---------- 냥법사 체력 막대 (머리 위) ----------
     var bar = null;
@@ -128,12 +91,14 @@
       stop();
       var set = CW.bossSkillsOf(o.key); if (!set || !(o.hpMax > 0)) return false;
       var B = CW.DATA.balance.bossSkill;
+      if (bfx) bfx.warm(set);
       cur = { o: o, set: set, hp: o.hpMax, max: o.hpMax, t: -B.firstAt, n: 0, zones: [], dmg: CW.bossCastDamage(o.p, o.kind, o.timeLimit), down: false };
       drawBar(cur.hp, cur.max);
       return true;
     }
     function stop() {
       if (cur) cur.zones.forEach(function (z) { if (z.g) dropShape(z.g); });
+      if (cur && bfx) bfx.cancel();
       cur = null; if (bar) bar.hidden = true;
     }
     function cast() {
@@ -141,16 +106,16 @@
       var H = sc.heroState();
       var Z = CW.bossZones(sk.pat, { x: H.x, z: H.z }, { x: m.x, z: m.z });
       var wm = CW.DATA.balance.bossSkill.warnMul || 1;
-      Z.forEach(function (z) { cur.zones.push({ at: z.at * wm, warn: z.warn * wm, shape: z.shape, hit: z.hit, t: 0, sk: sk, g: null }); });
+      Z.forEach(function (z) { cur.zones.push({ at: z.at * wm, warn: z.warn * wm, shape: z.shape, hit: z.hit, t: 0, sk: sk, g: null, pool: sk.pat === 'pool' }); });
       // 스킬 이름: 보스 머리 위에, 보스 색으로
-      var top = sc.mobTop ? sc.mobTop(m) : V(m.x, 2, m.z);
-      sc.damageText(top.clone().add(V(0, 0.5, 0)), sk.name, 0, '#' + ('00000' + sk.col.toString(16)).slice(-6));
+      if (bfx) bfx.windup(m, sk, Math.min(0.6, 0.35 + 0.25 * wm));   // 스킬 이름은 띄우지 않음 (형 2026-12-05)
       if (opts.onCast) opts.onCast(sk);
     }
     function heal(frac) { if (!cur || cur.down) return; cur.hp = Math.min(cur.max, cur.hp + cur.max * frac); drawBar(cur.hp, cur.max); }
     // 체력이 끝(최대 체력)을 바꾸면 (물약 · 펫 버프) 남은 비율 그대로
     function setMax(m) { if (!cur || !(m > 0) || m === cur.max) return; cur.hp = cur.hp / cur.max * m; cur.max = m; }
     function tick(dt) {
+      if (bfx) bfx.tick(dt);   // 효과는 싸움이 끝나도 마저 사라지게
       if (!cur) return;
       var m = cur.o.mob;
       if (!m || !m.alive) { stop(); return; }
@@ -163,14 +128,14 @@
       for (var i = cur.zones.length - 1; i >= 0; i--) {
         var z = cur.zones[i]; z.t += dt;
         if (z.t < z.at) continue;
-        if (!z.g) z.g = warnShape(z.shape);
+        if (!z.g) { z.g = warnShape(z.shape); if (bfx) bfx.incoming(z, m); }
         var f = Math.min(1, (z.t - z.at) / z.warn); z.g.grow(f);
         if (f < 1) continue;
         dropShape(z.g); cur.zones.splice(i, 1);
-        zoneBurst(z.shape, z.sk);
+        if (bfx) bfx.impact(z);
         if (z.hit > 0 && !cur.down) {
           if (CW.inBossZone(z.shape, H.x, H.z)) { hurt(cur.dmg * z.hit, z.sk); if (!cur) return; if (cur.down) break; }   // 쓰러지면 main.js 가 싸움을 끝내며 stop()(스테이지) 또는 시간을 0으로(던전) — 여기서 멈춤
-          else sc.damageText(sc.heroCenter().add(V(0, 0.4, 0)), '회피!', 0, '#ffffff');   // 냥법사가 몸을 피해 예고 밖으로 나갔음
+          else { sc.damageText(sc.heroCenter().add(V(0, 0.4, 0)), '회피!', 0, '#ffffff'); if (bfx) bfx.dodge(); }   // 냥법사가 몸을 피해 예고 밖으로 나갔음
         }
       }
       drawBar(cur.hp, cur.max);
@@ -180,13 +145,15 @@
       cur.hp -= d;
       var c = sc.heroCenter();
       sc.damageText(c.clone().add(V(0, 0.4, 0)), '-' + (CW.fmt ? CW.fmt(d) : Math.round(d)), 0, '#ff4a5a');
-      sc.flash('rgba(255,40,60,0.28)', 0.16); sc.shake(0.22);
+      if (bfx) bfx.hurt(d >= cur.max * 0.3); else { sc.flash('rgba(255,40,60,0.28)', 0.16); sc.shake(0.22); }
       drawBar(cur.hp, cur.max, true);
       if (cur.hp <= 0) { cur.hp = 0; cur.down = true; cur.zones.forEach(function (z) { if (z.g) dropShape(z.g); }); cur.zones = []; var od = cur.o.onDown; if (od) od(); }
     }
-    return { start: start, stop: stop, tick: tick, heal: heal, setMax: setMax, on: function () { return !!cur; }, hp: function () { return cur ? cur.hp : 0; }, max: function () { return cur ? cur.max : 0; },
+    // 보스를 이긴 순간 (main.js bossWin · 던전 보스): 그 보스 기운으로 크게 터지고 「격파!」
+    function defeat(mob, region) { if (bfx) bfx.defeat(mob || (cur && cur.o.mob), cur && cur.set, region); }
+    return { start: start, stop: stop, defeat: defeat, tick: tick, heal: heal, setMax: setMax, on: function () { return !!cur; }, hp: function () { return cur ? cur.hp : 0; }, max: function () { return cur ? cur.max : 0; },
       // 시험용: 지금 깔린 예고 수
-      zones: function () { return cur ? cur.zones.length : 0; } };
+      zones: function () { return cur ? cur.zones.length : 0; }, fxCount: function () { return bfx ? bfx.count() : null; } };
   }
   CW.createBossFight = createBossFight;
 })(this);
