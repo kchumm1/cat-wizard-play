@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0f1019">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="냥법사 키우기">
+<link rel="manifest" href="/cat-wizard-play/friend.webmanifest">
+<link rel="apple-touch-icon" href="/cat-wizard-play/icons/apple-touch-icon.png">
+<title>냥법사 키우기</title>
+<style>html,body{height:100%;margin:0;background:#0f1019;color:#efe6ff;font:15px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#m{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:0;transition:opacity .4s}
+#m.on{opacity:1}#m a{color:#ffd98a}</style>
+<script>
+// 옛 주소 cat-wizard-play → 새 주소 nyang-astra (2026-12-08, 저장소 이름 바꿈). tools/old-address/README.md
+//  - 브라우저에서 연 것: 같은 파일·?·# 그대로 새 주소로 넘어감 (같은 kchumm1.github.io라 저장도 그대로)
+//  - 홈 화면 앱(그리고 그 안의 게임 틀): 주소는 옛 주소 그대로 두고 새 주소의 게임 페이지를 받아 이 자리에 그림.
+//    아이폰 홈 화면 앱은 저장 공간이 앱마다 따로라, 다른 주소로 넘기면 진행이 안 보일 수 있어서.
+(function () {
+  var OLD = '/cat-wizard-play/', NEW = '/nyang-astra/';
+  var p = location.pathname, rest = p.indexOf(OLD) === 0 ? p.slice(OLD.length) : p.replace(/^\//, '');
+  var to = NEW + rest + location.search + location.hash;
+  var mm = function (q) { try { return matchMedia(q).matches; } catch (e) { return false; } };
+  var app = !!navigator.standalone || mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)') || mm('(display-mode: minimal-ui)');
+  var frame = false; try { frame = window !== window.top; } catch (e) { frame = true; }
+  var file = rest === 'friend.html' ? 'friend.html' : (rest === '' || rest === 'index.html') ? 'index.html' : '';
+  function go() { location.replace(to); }
+  window.__cwMoved = { to: to, app: app, frame: frame, file: file };
+  if (!file || !(app || frame)) { go(); return; }
+  fetch(NEW + file, { cache: 'no-cache' }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.text();
+  }).then(function (html) {
+    if (html.indexOf('<head>') < 0) throw new Error('no head');
+    html = html.replace('<head>', '<head>\n<base href="' + location.origin + NEW + '">');
+    document.open(); document.write(html); document.close();
+  }).catch(function () {
+    var m = document.getElementById('m');
+    if (m) { m.innerHTML = '게임을 불러오지 못했어요.<br>인터넷을 확인하고 다시 열어 주세요.<br><br><a href="' + to + '">새 주소로 열기</a>'; m.className = 'on'; }
+  });
+})();
+</script>
+</head>
+<body>
+<div id="m">냥법사가 새 집으로 이사했어요. 잠깐만요…</div>
+<script>setTimeout(function () { var m = document.getElementById('m'); if (m) m.className = 'on'; }, 1500);</script>
+</body>
+</html>
